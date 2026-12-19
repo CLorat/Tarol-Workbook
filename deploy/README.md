@@ -43,7 +43,7 @@ On the VM:
 You need: the Hetzner Cloud project's API token, [OpenTofu](https://opentofu.org) on your machine, access to the DNS of
 `lorat.eu`, and admin rights on the GitHub repository.
 
-1. **Package access for this repository.** CI and the image build read the `@clorat` npm packages, the Tarol NuGet
+1. **Package access for this repository** (already in place: CI passed on 2026-12-19; only needed if a later run gets 401/403). CI and the image build read the `@clorat` npm packages, the Tarol NuGet
    packages and the mirror images (`ghcr.io/clorat/mirror/node`, `…/postgres`, `…/caddy`) with the workflow's own token.
    On GitHub, open each of these packages under the CLorat organisation → *Package settings* → *Manage Actions access* →
    add **Tarol-Workbook** with the *Read* role. The packages are `@clorat/tarol`, `@clorat/tarol-client`,
