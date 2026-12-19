@@ -49,7 +49,7 @@ jobs:
             done < <(grep -oE '\]\([^)]+\)' "$file" | sed -E 's/^\]\(//; s/\)$//')
           done < <(git ls-files '*.md')
           exit $status
-      - name: The test site's deploy keeps the data: backups, resets only by hand
+      - name: The test site's deploy keeps the data (backups, resets only by hand)
         run: deploy/staging/deploy.test.sh
 
   backend:
