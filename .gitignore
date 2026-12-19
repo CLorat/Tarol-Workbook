@@ -413,3 +413,8 @@ ui/playwright-report/
 ui/.e2e/
 # never commit secrets: a compose file's .env holds the database password
 .env
+# OpenTofu: the provider cache and the local state (it holds the server's details)
+deploy/staging/tofu/.terraform/
+deploy/staging/tofu/.terraform.lock.hcl
+deploy/staging/tofu/*.tfstate
+deploy/staging/tofu/*.tfstate.*
