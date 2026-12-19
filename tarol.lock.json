@@ -1,0 +1,322 @@
+{
+  "events": {
+    "Workbook/checklist.created": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "title",
+          "type": "ChecklistTitle",
+          "pii": false
+        },
+        {
+          "name": "customer",
+          "type": "CustomerName?",
+          "pii": false
+        },
+        {
+          "name": "description",
+          "type": "Description?",
+          "pii": false
+        },
+        {
+          "name": "draft",
+          "type": "ChecklistSource",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/checklist.described": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "customer",
+          "type": "CustomerName?",
+          "pii": false
+        },
+        {
+          "name": "description",
+          "type": "Description?",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/checklist.draft_saved": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "draft",
+          "type": "ChecklistSource",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/checklist.published": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "currentVersion",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "publishedSource",
+          "type": "ChecklistSource?",
+          "pii": false
+        },
+        {
+          "name": "definition",
+          "type": "Text",
+          "pii": false
+        },
+        {
+          "name": "itemCount",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "publishedAt",
+          "type": "DateTime?",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/checklist.reactivated": {
+      "version": 1,
+      "fields": []
+    },
+    "Workbook/checklist.renamed": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "title",
+          "type": "ChecklistTitle",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/checklist.retired": {
+      "version": 1,
+      "fields": []
+    },
+    "Workbook/run.answered": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "item",
+          "type": "ItemKey",
+          "pii": false
+        },
+        {
+          "name": "value",
+          "type": "AnswerValue",
+          "pii": false
+        },
+        {
+          "name": "note",
+          "type": "Note?",
+          "pii": false
+        },
+        {
+          "name": "deviation",
+          "type": "Bool",
+          "pii": false
+        },
+        {
+          "name": "at",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/run.cancelled": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "cancelReason",
+          "type": "Reason?",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/run.cleared": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "item",
+          "type": "ItemKey",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/run.completed": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "completedAt",
+          "type": "DateTime?",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/run.started": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "checklist",
+          "type": "Checklist",
+          "pii": false
+        },
+        {
+          "name": "title",
+          "type": "ChecklistTitle",
+          "pii": false
+        },
+        {
+          "name": "customer",
+          "type": "CustomerName?",
+          "pii": false
+        },
+        {
+          "name": "checklistVersion",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "definition",
+          "type": "Text",
+          "pii": false
+        },
+        {
+          "name": "reference",
+          "type": "Reference",
+          "pii": false
+        },
+        {
+          "name": "performedBy",
+          "type": "PersonName",
+          "pii": false
+        },
+        {
+          "name": "startedBy",
+          "type": "User",
+          "pii": false
+        },
+        {
+          "name": "startedAt",
+          "type": "DateTime",
+          "pii": false
+        }
+      ]
+    }
+  },
+  "lists": {
+    "Workbook/Checklists": {
+      "version": 1,
+      "columns": [
+        {
+          "name": "title",
+          "type": "ChecklistTitle",
+          "pii": false
+        },
+        {
+          "name": "customer",
+          "type": "CustomerName?",
+          "pii": false
+        },
+        {
+          "name": "currentVersion",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "itemCount",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "publishedAt",
+          "type": "DateTime?",
+          "pii": false
+        },
+        {
+          "name": "state",
+          "type": "ChecklistState",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/Runs": {
+      "version": 1,
+      "columns": [
+        {
+          "name": "title",
+          "type": "ChecklistTitle",
+          "pii": false
+        },
+        {
+          "name": "customer",
+          "type": "CustomerName?",
+          "pii": false
+        },
+        {
+          "name": "checklist",
+          "type": "Checklist",
+          "pii": false
+        },
+        {
+          "name": "checklistVersion",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "reference",
+          "type": "Reference",
+          "pii": false
+        },
+        {
+          "name": "performedBy",
+          "type": "PersonName",
+          "pii": false
+        },
+        {
+          "name": "startedAt",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "completedAt",
+          "type": "DateTime?",
+          "pii": false
+        },
+        {
+          "name": "answers",
+          "type": "List<Answer>",
+          "pii": false,
+          "column": "json"
+        },
+        {
+          "name": "answerCount",
+          "type": "Int",
+          "pii": false,
+          "derived": "count(answers)"
+        },
+        {
+          "name": "deviations",
+          "type": "Int",
+          "pii": false,
+          "derived": "count(answers, a => a.deviation)"
+        },
+        {
+          "name": "state",
+          "type": "RunState",
+          "pii": false
+        }
+      ]
+    }
+  }
+}

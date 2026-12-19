@@ -1,0 +1,62 @@
+# Tests
+
+A `test` becomes an xUnit test in `<Context>.Tests/<Context>.Model.Tests.cs`. It runs Tarol-Net's real change pipeline on an
+in-memory store, and the stored state goes through the generated JSON.
+
+| Line | Means |
+|---|---|
+| `given C { f <- v } by user at 2026-01-01T10:00 -> binding` | a step that must succeed; `-> binding` names what it created |
+| `when C on binding by user at …` | the step the `then` lines check; `on` defaults to the latest aggregate of that type |
+| `then ok` | it succeeded |
+| `then error E`, `then error A.E`, `then error "RentalState.NotAllowed"` | it answered that error or code |
+| `then emits E { f <- v }` | exactly one such event, of the aggregate the step acts on |
+| `then emits nothing` | it succeeded without an event (a skip) |
+| `then state S [of binding]` | the aggregate's state |
+| `then finding code [on binding] at 2026-01-09T10:00`, `then no finding code …` | the finding's rows, read at that time ([findings](findings.md)) |
+| `then list L row binding { col <- v }`, `then list L row where col == v { … }` | the list's row (projected from the test's store) holds these values |
+| `then list L [where col >= v and …] count n` | the list's filters (`==`, `>=`, `<=`, `>`, `<`) find n rows |
+| `then reactions`, `later 3 d` | run the due reactions (the clock moved first); then `then emits` reads what they emitted, of any aggregate |
+| `when upcast A.E from 1 { f <- "x" }` + `then reads { f <- v }` | a test of its own: a payload as version 1 stored it, read through the upcasters |
+
+Inputs are literals, enum members, bindings, or lists of them (`roles <- [Maker, Support]`, `tags <- []`). Times are UTC.
+`tarol check` refuses a misspelt enum member, a value of another type, a value that is no input (the aggregate changed is
+`on binding`) and a missing required input. A stored payload holds literals only: an enum member
+as the string it was stored as. A row's absent value is `null`. When two aggregates declare an error of the same name, write
+`then error SoftwareSystem.Retired`. Access isn't checked: the pipeline runs without a principal. A reaction that fails fails the test; such a test can't ask a
+list yet (N-46). Sorting isn't said in a test.
+
+```tarol
+context Rentals
+enum Level: Low, High
+aggregate Rental {
+  rider: User
+  level: Level
+  states Active initial, Returned
+  frozen in Returned raises AlreadyReturned
+  event Started version 2 { rider: User  level: Level  upcast from 1 { level <- "Low" }  -> Active }
+  event Returned { -> Returned }
+  error AlreadyReturned conflict en "Already returned."
+}
+list Rides of Rental { columns rider, level, state  filter level, state }
+command StartRental creates Rental { level: Level  emits Started { rider <- currentUser  level <- input.level } }
+command ReturnBike on Rental { transitions Active -> Returned  emits Returned }
+role Rider { can execute StartRental, ReturnBike  can read Rental }
+test ReturnOnce {
+  given StartRental { level <- High } by rita at 2026-11-02T10:00 -> ride
+  given ReturnBike on ride by rita
+  when ReturnBike on ride by rita
+  then error AlreadyReturned
+}
+test Return {
+  given StartRental { level <- Low } by rita -> ride
+  when ReturnBike on ride by rita at 2026-11-02T12:00
+  then emits Returned { }
+  then state Returned of ride
+  then list Rides row ride { level <- Low  state <- Returned }
+  then list Rides where state == Returned count 1
+}
+test StartedBeforeLevels {
+  when upcast Rental.Started from 1 { rider <- "rita" }
+  then reads { rider <- "rita"  level <- Low }
+}
+```

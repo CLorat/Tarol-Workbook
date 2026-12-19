@@ -1,0 +1,13 @@
+context Workbook
+
+/// Writes checklists and reads every run.
+role Admin claim "admin" en "Admin" {
+  can execute CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, SaveDraft, PublishChecklist, RetireChecklist, ReactivateChecklist
+  can read Checklist, Run
+}
+
+/// Fills in checklists.
+role Worker claim "worker" en "Worker" {
+  can execute StartRun, AnswerItem, ClearAnswer, CompleteRun, CancelRun
+  can read Checklist, Run
+}

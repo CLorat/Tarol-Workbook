@@ -1,0 +1,109 @@
+context Workbook
+
+test ANewChecklistIsADraft {
+  when CreateChecklist { title <- "Inbound chilled goods"  customer <- "Müller GmbH" } by ada at 2026-12-19T10:00
+  then state Draft
+}
+
+test TitlesAreUnique {
+  given CreateChecklist { title <- "Inbound chilled goods" } by ada at 2026-12-19T10:00
+  when CreateChecklist { title <- "inbound chilled goods" } by ada
+  then error TitleTaken
+}
+
+test OnlyAPublishedChecklistIsFilledIn {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  when StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim
+  then error ChecklistNotPublished
+}
+
+test PublishingNumbersTheVersions {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  given SaveDraft { draft <- "- Plate {text}\n- Seal intact {yes/no, expect yes}\n" } on inbound by ada
+  when PublishChecklist on inbound by ada
+  then state Published
+  then list Checklists row inbound { currentVersion <- 2  itemCount <- 2 }
+}
+
+test ADraftWithMistakesIsNotPublished {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given SaveDraft { draft <- "- Temperature {number 8..2}\n" } on inbound by ada
+  when PublishChecklist on inbound by ada
+  then error DraftInvalid
+}
+
+test TheSameDraftIsPublishedOnce {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  when PublishChecklist on inbound by ada
+  then error NothingToPublish
+}
+
+test ARetiredChecklistIsFrozen {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given RetireChecklist on inbound by ada
+  when SaveDraft { draft <- "- Plate {text}\n" } on inbound by ada
+  then error ChecklistRetired
+}
+
+test ARunStartsOnThePublishedVersion {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  when StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim
+  then state InProgress
+  then list Runs where state == InProgress count 1
+}
+
+test AnAnswerMustBeAnItemOfTheChecklist {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  when AnswerItem { item <- "seal-number"  value <- "4711" } on run by kim
+  then error UnknownItem
+}
+
+test ADeviationNeedsANote {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given SaveDraft { draft <- "- Temperature {number °C 2..8}\n" } on inbound by ada
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  when AnswerItem { item <- "temperature"  value <- "12" } on run by kim
+  then error NoteRequired
+}
+
+test ADeviationWithANoteIsCounted {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given SaveDraft { draft <- "- Temperature {number °C 2..8}\n" } on inbound by ada
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  when AnswerItem { item <- "temperature"  value <- "12"  note <- "Reefer off; shift lead called" } on run by kim
+  then list Runs row run { answerCount <- 1  deviations <- 1 }
+}
+
+test AChangedAnswerReplacesTheEarlierOne {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
+  when AnswerItem { item <- "delivery-note-number"  value <- "4712" } on run by kim
+  then list Runs row run { answerCount <- 1 }
+}
+
+test AnIncompleteRunIsNotCompleted {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  when CompleteRun on run by kim
+  then error Incomplete
+}
+
+test ACompletedRunIsFrozen {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
+  given CompleteRun on run by kim
+  when AnswerItem { item <- "delivery-note-number"  value <- "4712" } on run by kim
+  then error RunClosed
+}

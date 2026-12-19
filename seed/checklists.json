@@ -1,0 +1,180 @@
+{
+  "$schema": "../net/Workbook/Workbook.seed.schema.json",
+  "steps": [
+    {
+      "CreateChecklist": {
+        "title": "Inbound – standard",
+        "description": "The goods receipt every delivery gets, unless a customer has its own checklist."
+      },
+      "as": "standard"
+    },
+    {
+      "SaveDraft": {
+        "checklist": "standard",
+        "draft": "# Arrival\nCheck the truck at the dock before anything is unloaded.\n\n- Truck licence plate {text}\n- Delivery note number {text}\n- Seal intact {yes/no, expect yes}\n  > A broken or missing seal: stop and call the shift lead.\n  - when no:\n    - Seal number on the delivery note {text, optional}\n    - Shift lead informed\n- Load secured {yes/no, expect yes}\n  - when no:\n    - What was not secured {text}\n\n# Unloading\n- Pallets as per delivery note {count}\n- Pallets received {count}\n- Pallet condition {one of: ok / damaged / rejected, expect ok}\n  - when damaged / rejected:\n    - What is damaged {many of: wrapping / goods / pallet / labels}\n    - Driver signed the damage on the delivery note {yes/no, expect yes}\n- Goods dry and covered\n\n# Booking\n- Goods receipt booked in the WMS\n- Remarks {text, optional}\n"
+      }
+    },
+    {
+      "PublishChecklist": {
+        "checklist": "standard"
+      }
+    },
+    {
+      "CreateChecklist": {
+        "title": "Inbound – Müller GmbH chilled goods",
+        "customer": "Müller GmbH",
+        "description": "Chilled dairy goods: temperatures at the dock and in the sample."
+      },
+      "as": "chilled"
+    },
+    {
+      "SaveDraft": {
+        "checklist": "chilled",
+        "draft": "# Arrival\nMüller GmbH delivers chilled dairy goods: the cold chain comes first.\n\n- Truck licence plate {text}\n- Delivery note number {text}\n- Load space temperature {number °C 2..7}\n  > Out of range: do not unload; call the shift lead and Müller's dispatcher (+49 40 555 0100).\n  - when deviation:\n    - Temperature log printed and attached\n    - Decision of the shift lead {one of: unload / reject, expect unload}\n- Seal intact {yes/no, expect yes}\n  - when no:\n    - Seal number on the delivery note {text, optional}\n\n# Unloading\n- Unloaded within 20 minutes {yes/no, expect yes}\n- Core temperature of a sample {number °C 2..7}\n- Pallets received {count}\n- Pallet condition {one of: ok / damaged / rejected, expect ok}\n  - when damaged / rejected:\n    - What is damaged {many of: wrapping / goods / pallet / labels}\n- Best before of the sample {date}\n- Moved into the cold store\n\n# Booking\n- Goods receipt booked in the WMS\n- Remarks {text, optional}\n"
+      }
+    },
+    {
+      "PublishChecklist": {
+        "checklist": "chilled"
+      }
+    },
+    {
+      "CreateChecklist": {
+        "title": "Returns – Nordhafen Textil",
+        "customer": "Nordhafen Textil"
+      },
+      "as": "returns"
+    },
+    {
+      "SaveDraft": {
+        "checklist": "returns",
+        "draft": "# Returns\nReturns from shops are checked carton by carton.\n\n- Return note number {text}\n- Cartons announced {count}\n- Cartons received {count}\n- Cartons opened and checked\n- Condition of the goods {one of: as new / used / damaged, expect as new}\n  - when used / damaged:\n    - Cartons affected {count 1..}\n    - Sorted to {one of: B-stock / disposal}\n- Returns booked in the WMS\n"
+      }
+    },
+    {
+      "PublishChecklist": {
+        "checklist": "returns"
+      }
+    },
+    {
+      "CreateChecklist": {
+        "title": "Inbound – Alster Getränke (draft)",
+        "customer": "Alster Getränke"
+      },
+      "as": "drinks"
+    },
+    {
+      "StartRun": {
+        "checklist": "standard",
+        "reference": "LS-2026-04711",
+        "performedBy": "Kim Berger"
+      },
+      "as": "run1"
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "truck-licence-plate",
+        "value": "HH-NL 4711"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "delivery-note-number",
+        "value": "LS-2026-04711"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "seal-intact",
+        "value": "yes"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "load-secured",
+        "value": "yes"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "pallets-as-per-delivery-note",
+        "value": "24"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "pallets-received",
+        "value": "24"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "pallet-condition",
+        "value": "damaged",
+        "note": "One pallet with torn wrapping; goods fine, rewrapped."
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "what-is-damaged",
+        "value": "wrapping"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "driver-signed-the-damage-on-the-delivery-note",
+        "value": "yes"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "goods-dry-and-covered",
+        "value": "done"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
+        "item": "goods-receipt-booked-in-the-wms",
+        "value": "done"
+      }
+    },
+    {
+      "CompleteRun": {
+        "run": "run1"
+      }
+    },
+    {
+      "StartRun": {
+        "checklist": "chilled",
+        "reference": "MÜ-88213",
+        "performedBy": "Deniz Aydin"
+      },
+      "as": "run2"
+    },
+    {
+      "AnswerItem": {
+        "run": "run2",
+        "item": "truck-licence-plate",
+        "value": "PI-MG 220"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run2",
+        "item": "load-space-temperature",
+        "value": "4.2"
+      }
+    }
+  ]
+}

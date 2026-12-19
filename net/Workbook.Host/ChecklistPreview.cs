@@ -1,0 +1,40 @@
+using System.Text.Json.Serialization;
+using Workbook.Language;
+
+namespace Workbook.Hosting;
+
+/// <summary>What the editor sends to have a checklist's text read: the text.</summary>
+/// <param name="Source">The checklist's text.</param>
+public sealed record PreviewRequest(string Source);
+
+/// <summary>
+/// The editor's live preview: <c>POST /api/checklist-preview</c> reads a checklist's text with the parser that publishing uses
+/// (<see cref="ChecklistParser"/>) and answers the definition and the mistakes by line, without storing anything. For admins
+/// only, as the checklists they write.
+/// </summary>
+public static class ChecklistPreview
+{
+    /// <summary>The route.</summary>
+    public const string Path = "/api/checklist-preview";
+
+    /// <summary>The longest text read, as the model's checklist text.</summary>
+    public const int MaxLength = 100_000;
+
+    /// <summary>Maps the preview.</summary>
+    /// <param name="endpoints">The host's endpoints.</param>
+    /// <returns>The endpoint.</returns>
+    public static IEndpointConventionBuilder MapChecklistPreview(this IEndpointRouteBuilder endpoints) =>
+        endpoints.MapPost(Path, (PreviewRequest request) =>
+                request.Source.Length > MaxLength
+                    ? Results.Problem($"A checklist has at most {MaxLength} characters.", statusCode: StatusCodes.Status400BadRequest)
+                    : Results.Json(ChecklistParser.Parse(request.Source), ChecklistJson.Default.ParseResult))
+            .RequireAuthorization(p => p.RequireRole("admin"))
+            .WithName("previewChecklist")
+            .Produces<ParseResult>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+}
+
+/// <summary>The host's own JSON: no reflection.</summary>
+[JsonSerializable(typeof(PreviewRequest))]
+[JsonSourceGenerationOptions(System.Text.Json.JsonSerializerDefaults.Web)]
+public sealed partial class HostJson : JsonSerializerContext;

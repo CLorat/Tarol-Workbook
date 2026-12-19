@@ -1,0 +1,59 @@
+using Tarol.Changes.AspNetCore;
+using Tarol.StronglyTypedId;
+using Workbook.Hosting.Pdf;
+
+namespace Workbook.Hosting;
+
+/// <summary>
+/// <c>GET /api/runs/{run}/pdf</c>: a filled-in checklist as a PDF to download. Read as the run's view is (Tarol's
+/// <c>ChangeEndpoints.Load</c>: the caller's tenant, the role map's <c>Read&lt;Run&gt;</c>, the ETag), then written by
+/// <see cref="RunReport"/>. Times are in <c>Workbook:TimeZone</c> (default Europe/Berlin, UTC where the zone is unknown).
+/// </summary>
+public static class RunPdf
+{
+    /// <summary>The route.</summary>
+    public const string Route = "/api/runs/{run:guid}/pdf";
+
+    /// <summary>The time zone when <c>Workbook:TimeZone</c> is not set.</summary>
+    public const string DefaultTimeZone = "Europe/Berlin";
+
+    /// <summary>The time zone of the reports.</summary>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>The zone.</returns>
+    public static TimeZoneInfo Zone(IConfiguration configuration)
+    {
+        var id = configuration["Workbook:TimeZone"] is { Length: > 0 } configured ? configured : DefaultTimeZone;
+        return TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone : TimeZoneInfo.Utc;
+    }
+
+    /// <summary>Maps the download.</summary>
+    /// <param name="endpoints">The host's endpoints.</param>
+    /// <returns>The endpoint.</returns>
+    public static IEndpointConventionBuilder MapRunPdf(this IEndpointRouteBuilder endpoints)
+    {
+        var zone = Zone(endpoints.ServiceProvider.GetRequiredService<IConfiguration>());
+        return endpoints.MapGet(Route, async (HttpContext http, Guid run) =>
+            {
+                var tarol = ChangeEndpoints.Of(http);
+                if (await tarol.Load(http, (Id<Run>)run) is not { } loaded)
+                    return;                                          // the refusal, 404 or 304 is written
+                var details = RunDetails.From(loaded);
+                var bytes = new RunReport { TimeZone = zone }.Write(details);
+                http.Response.ContentType = "application/pdf";
+                http.Response.Headers.ContentDisposition = $"attachment; filename=\"{FileName(details)}\"";
+                await http.Response.Body.WriteAsync(bytes, http.RequestAborted);
+            })
+            .WithName("runPdf")
+            .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>The download's file name: the reference and the checklist, in letters, digits and hyphens.</summary>
+    /// <param name="run">The run.</param>
+    /// <returns>The name, ending in .pdf.</returns>
+    public static string FileName(RunDetails run)
+    {
+        var name = Workbook.Language.ChecklistParser.KeyOf($"{run.Reference.Value} {run.Title.Value}");
+        return (name.Length > 0 ? name : "checklist") + ".pdf";
+    }
+}

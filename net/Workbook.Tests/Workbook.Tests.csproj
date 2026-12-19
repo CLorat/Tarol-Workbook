@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the Workbook context. Workbook.Model.Tests.cs is generated from the model's tests (tarol.generated.json);
+       hand-written tests live in files of their own. -->
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Tarol" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <!-- StorageTests.cs: PostgreSQL in a container (needs Docker; Category=Integration) -->
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <ProjectReference Include="../Workbook/Workbook.csproj" />
+    <ProjectReference Include="../Workbook.Host/Workbook.Host.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,43 @@
+using Workbook.Language;
+
+namespace Workbook;
+
+// The holes the model leaves to code (`tarol generate` lists them): the checklist language decides.
+
+public static partial class WorkbookRules
+{
+    public static partial bool HasItem(string definition, ItemKey item) =>
+        ChecklistDefinition.FromJson(definition).Find(item.Value) is not null;
+
+    public static partial bool Fits(string definition, ItemKey item, AnswerValue value) =>
+        ChecklistDefinition.FromJson(definition).Find(item.Value) is { } found && ChecklistAnswers.Fits(found, value.Value);
+
+    public static partial bool Deviates(string definition, ItemKey item, AnswerValue value) =>
+        ChecklistDefinition.FromJson(definition).Find(item.Value) is { } found && ChecklistAnswers.Deviates(found, value.Value);
+
+    public static partial bool IsComplete(string definition, IReadOnlyList<Answer> answers) =>
+        ChecklistAnswers.IsComplete(ChecklistDefinition.FromJson(definition),
+            answers.Select(a => (a.Item.Value, a.Value.Value, a.Note.IsSome)));
+}
+
+public partial class Checklist
+{
+    /// <summary>
+    /// Publishes the draft as the next version when the checklist language reads it without a mistake: the definition the
+    /// runner reads, the number of items, the time. A retired checklist is refused (the model's frozen state), and so is a draft
+    /// that is the published version already.
+    /// </summary>
+    /// <param name="now">The time.</param>
+    /// <returns>The result.</returns>
+    public partial Result PublishChecklist(DateTimeOffset now)
+    {
+        if (State == ChecklistState.Retired)
+            return Error.Conflict(ChecklistErrors.ChecklistRetired);
+        if (PublishedSource.TryGetValue(out ChecklistSource published) && published == Draft)
+            return Error.Conflict(ChecklistErrors.NothingToPublish);
+        var parsed = ChecklistParser.Parse(Draft.Value);
+        if (parsed.Definition is not { } definition)
+            return Error.UnprocessableEntity(ChecklistErrors.DraftInvalid);
+        return Raise(new Published(CurrentVersion + 1, Option.Some(Draft), definition.ToJson(), parsed.ItemCount, Option.Some(now)));
+    }
+}

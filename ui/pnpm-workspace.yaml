@@ -1,0 +1,3 @@
+# No dependency may run an install script (as in Tarol-Svelte, SV-13).
+onlyBuiltDependencies: []
+strictPeerDependencies: true

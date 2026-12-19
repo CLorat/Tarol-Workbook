@@ -1,0 +1,20 @@
+{
+  "generator": "tarol",
+  "files": {
+    "SKILL.md": "24a4e6ae8eb11ed1a8635efe5486d1bfe1d330e36238a22f423d353a6cb9836d",
+    "reference/access.md": "9776d5bad398f80ccac1d5b60309ade3523f2ff4871d6d51adbc19c3611287cb",
+    "reference/aggregates.md": "48c1a81b5aad184bb12570703ed205a99158ea35cf1f1965569cdc4fd4b87d7f",
+    "reference/calendars.md": "21b700145d65903a820187bd0e73148eb035409cb5e37b283c731cd34af92a76",
+    "reference/cannot-say.md": "8d8bd75c1160fb27144dd14c838350eae0dcb0c0d96ff5e6e45162e3079a5be4",
+    "reference/commands.md": "c02207dfa29a6596b84539112fe309b8d723e785c10709bc6fe9bc332a28d144",
+    "reference/expressions.md": "5a189e9a327a1eff39b561917bb63309cb73fbf9095b211a09d567ae7b1d17c0",
+    "reference/files-and-types.md": "c4cfc6b94fdc827c74c3a8692aaf046df1e9973763ef7c5f80295733e0ba4624",
+    "reference/findings.md": "7d5a3b26d9789a05d3a1cf688491fe979162536293490d07f9128a123f605095",
+    "reference/lists.md": "76ff192a1ce7d40f641d1ea3f3a9ee76ddb5497e45f43a9f2f08a7940cb05697",
+    "reference/mistakes.md": "2081c98f420bc459384144085cb75e73c84f3448405a0b79663f856ed58e3006",
+    "reference/screens.md": "672b7fc11964008a5176b19be93dc63c0af891b6ef6ccd9713fe20fa0a961a0e",
+    "reference/search.md": "2649fc4b35d612448255e1a04e11927817dd752fa4531bb215ba2544a6ac0d52",
+    "reference/tasks.md": "64ade115f95e381e3b5c758d31d1b8295eb70472690ef67e25a22262a1a0cf54",
+    "reference/tests.md": "797c861e11fde71e42db4b38196fd4ba2205ef26c6548966900da2712737f6f6"
+  }
+}

@@ -1,0 +1,102 @@
+context Workbook
+
+/// A checklist: its title and customer, the text an admin is writing (the draft) and the version workers fill in (the
+/// published one). Publishing reads the draft with the checklist language's parser (hand-written, ChecklistLanguage); a draft
+/// with mistakes is refused with the lines they are on. Every publication is a new version; runs keep the one they started on.
+aggregate Checklist {
+  title: ChecklistTitle
+  customer: CustomerName?
+  description: Description?
+  draft: ChecklistSource
+  currentVersion: Int = 0
+  publishedSource: ChecklistSource?
+  /// The published version as the runner reads it: JSON written by the parser (ChecklistDefinition).
+  definition: Text = ""
+  itemCount: Int = 0
+  publishedAt: DateTime?
+  states en "Status" Draft initial, Published, Retired
+  frozen in Retired raises ChecklistRetired
+  unique title ignoring case raises TitleTaken released in Retired
+
+  event Created en "Created" { title: ChecklistTitle  customer: CustomerName?  description: Description?  draft: ChecklistSource  -> Draft }
+  event Renamed en "Renamed" { title: ChecklistTitle }
+  event Described en "Described" { customer: CustomerName?  description: Description? }
+  event DraftSaved en "Draft saved" { draft: ChecklistSource }
+  event Published en "Published" { currentVersion: Int  publishedSource: ChecklistSource?  definition: Text  itemCount: Int  publishedAt: DateTime?  -> Published }
+  event Retired en "Retired" { -> Retired }
+  event Reactivated en "Reactivated" { -> Published }
+
+  error ChecklistRetired conflict en "The checklist is retired."
+  error TitleTaken conflict en "A checklist with this title exists."
+  error DraftInvalid unprocessable en "The checklist has mistakes; the editor shows them at their lines."
+  error NothingToPublish conflict en "The draft is the published version."
+  error NeverPublished conflict en "The checklist was never published."
+}
+
+command CreateChecklist creates Checklist {
+  title: ChecklistTitle
+  customer: CustomerName?
+  description: Description?
+  label en "New checklist"
+  emits Created from input { draft <- "# Arrival\n\n- Delivery note number {text}\n" }
+}
+
+command CopyChecklist creates Checklist {
+  source: Checklist label en "Copy of"
+  title: ChecklistTitle
+  customer: CustomerName?
+  label en "Copy a checklist"
+  route POST "/checklists/copy"
+  reads Checklist at input.source
+  emits Created { title <- input.title  customer <- input.customer  description <- Checklist.description  draft <- Checklist.draft }
+}
+
+command RenameChecklist on Checklist {
+  title: ChecklistTitle
+  label en "Rename"
+  skip when title == input.title
+  emits Renamed from input
+}
+
+command DescribeChecklist on Checklist {
+  customer: CustomerName?
+  description: Description?
+  label en "Change customer and description"
+  emits Described from input
+}
+
+command SaveDraft on Checklist {
+  draft: ChecklistSource
+  label en "Save draft"
+  skip when draft == input.draft
+  emits DraftSaved from input
+}
+
+/// Reads the draft with the checklist language's parser and publishes it as the next version (ChecklistLanguage).
+command PublishChecklist on Checklist unfreezes implemented in code {
+  label en "Publish"
+  transitions Draft -> Published
+}
+
+command RetireChecklist on Checklist {
+  label en "Retire"
+  transitions Draft, Published -> Retired
+  emits Retired
+}
+
+command ReactivateChecklist on Checklist unfreezes {
+  label en "Reactivate"
+  transitions Retired -> Published
+  guard publishedOnce: currentVersion > 0 raises NeverPublished
+  emits Reactivated
+}
+
+view ChecklistDetails of Checklist {
+  shows title, customer, description, currentVersion, itemCount, publishedAt, state, draft, definition
+  title title
+}
+
+list Checklists of Checklist version 1 {
+  columns title sort default, customer, currentVersion, itemCount, publishedAt, state
+  filter state, customer
+}

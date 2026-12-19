@@ -1,0 +1,303 @@
+{
+  "generator": "tarol",
+  "screens": [
+    {
+      "name": "RunsScreen",
+      "context": "Workbook",
+      "route": "/runs",
+      "title": "screen.RunsScreen",
+      "reads": [
+        {
+          "kind": "list",
+          "operation": "Runs",
+          "request": "runs",
+          "aggregate": "Run",
+          "route": "/runs",
+          "tabs": [
+            {
+              "key": "open",
+              "label": "tab.RunsScreen.open",
+              "query": {
+                "state": "InProgress"
+              }
+            },
+            {
+              "key": "completed",
+              "label": "tab.RunsScreen.completed",
+              "query": {
+                "state": "Completed"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "view",
+          "operation": "RunDetails",
+          "request": "runDetails",
+          "aggregate": "Run",
+          "route": "/runs/:id"
+        }
+      ],
+      "actions": [
+        {
+          "operation": "CancelRun",
+          "request": "cancelRun",
+          "label": "command.CancelRun",
+          "aggregate": "Run",
+          "kind": "change"
+        }
+      ],
+      "roles": [
+        "admin",
+        "worker"
+      ],
+      "navigation": {
+        "hidden": false,
+        "group": "Work"
+      },
+      "icon": "run"
+    },
+    {
+      "name": "ChecklistsScreen",
+      "context": "Workbook",
+      "route": "/checklists",
+      "title": "screen.ChecklistsScreen",
+      "reads": [
+        {
+          "kind": "list",
+          "operation": "Checklists",
+          "request": "checklists",
+          "aggregate": "Checklist",
+          "route": "/checklists",
+          "tabs": [
+            {
+              "key": "published",
+              "label": "tab.ChecklistsScreen.published",
+              "query": {
+                "state": "Published"
+              }
+            },
+            {
+              "key": "drafts",
+              "label": "tab.ChecklistsScreen.drafts",
+              "query": {
+                "state": "Draft"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "view",
+          "operation": "ChecklistDetails",
+          "request": "checklistDetails",
+          "aggregate": "Checklist",
+          "route": "/checklists/:id"
+        }
+      ],
+      "actions": [
+        {
+          "operation": "CreateChecklist",
+          "request": "createChecklist",
+          "label": "command.CreateChecklist",
+          "aggregate": "Checklist",
+          "kind": "create"
+        },
+        {
+          "operation": "CopyChecklist",
+          "request": "copyChecklist",
+          "label": "command.CopyChecklist",
+          "aggregate": "Checklist",
+          "kind": "create"
+        },
+        {
+          "operation": "RenameChecklist",
+          "request": "renameChecklist",
+          "label": "command.RenameChecklist",
+          "aggregate": "Checklist",
+          "kind": "change"
+        },
+        {
+          "operation": "DescribeChecklist",
+          "request": "describeChecklist",
+          "label": "command.DescribeChecklist",
+          "aggregate": "Checklist",
+          "kind": "change"
+        },
+        {
+          "operation": "PublishChecklist",
+          "request": "publishChecklist",
+          "label": "command.PublishChecklist",
+          "aggregate": "Checklist",
+          "kind": "change"
+        },
+        {
+          "operation": "RetireChecklist",
+          "request": "retireChecklist",
+          "label": "command.RetireChecklist",
+          "aggregate": "Checklist",
+          "kind": "change"
+        },
+        {
+          "operation": "ReactivateChecklist",
+          "request": "reactivateChecklist",
+          "label": "command.ReactivateChecklist",
+          "aggregate": "Checklist",
+          "kind": "change"
+        }
+      ],
+      "roles": [
+        "admin",
+        "worker"
+      ],
+      "navigation": {
+        "hidden": false,
+        "group": "Admin"
+      },
+      "icon": "checklist"
+    }
+  ],
+  "reads": {
+    "checklistDetails": {
+      "kind": "view",
+      "aggregate": "Checklist",
+      "title": "title"
+    },
+    "checklists": {
+      "kind": "list",
+      "aggregate": "Checklist",
+      "columns": [
+        "title",
+        "customer",
+        "currentVersion",
+        "itemCount",
+        "publishedAt",
+        "state"
+      ]
+    },
+    "runDetails": {
+      "kind": "view",
+      "aggregate": "Run",
+      "title": "reference",
+      "users": [
+        "startedBy"
+      ]
+    },
+    "runs": {
+      "kind": "list",
+      "aggregate": "Run",
+      "columns": [
+        "title",
+        "customer",
+        "checklist",
+        "checklistVersion",
+        "reference",
+        "performedBy",
+        "startedAt",
+        "completedAt",
+        "answers",
+        "answerCount",
+        "deviations",
+        "state"
+      ],
+      "references": {
+        "checklist": "Checklist"
+      }
+    }
+  },
+  "pickers": {
+    "Checklist": {
+      "list": "checklists",
+      "label": "title"
+    },
+    "Run": {
+      "list": "runs",
+      "label": "reference"
+    }
+  },
+  "hints": {
+    "answerItem": {
+      "value": "multiline",
+      "note": "multiline"
+    },
+    "cancelRun": {
+      "reason": "multiline"
+    },
+    "createChecklist": {
+      "description": "multiline"
+    },
+    "describeChecklist": {
+      "description": "multiline"
+    },
+    "saveDraft": {
+      "draft": "multiline"
+    }
+  },
+  "errorFields": {
+    "copyChecklist": {
+      "Checklist.TitleTaken": "title"
+    },
+    "createChecklist": {
+      "Checklist.TitleTaken": "title"
+    },
+    "renameChecklist": {
+      "Checklist.TitleTaken": "title"
+    }
+  },
+  "access": {
+    "answerItem": {
+      "worker": "always"
+    },
+    "cancelRun": {
+      "worker": "always"
+    },
+    "checklistDetails": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "checklists": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "clearAnswer": {
+      "worker": "always"
+    },
+    "completeRun": {
+      "worker": "always"
+    },
+    "copyChecklist": {
+      "admin": "always"
+    },
+    "createChecklist": {
+      "admin": "always"
+    },
+    "describeChecklist": {
+      "admin": "always"
+    },
+    "publishChecklist": {
+      "admin": "always"
+    },
+    "reactivateChecklist": {
+      "admin": "always"
+    },
+    "renameChecklist": {
+      "admin": "always"
+    },
+    "retireChecklist": {
+      "admin": "always"
+    },
+    "runDetails": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "runs": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "saveDraft": {
+      "admin": "always"
+    },
+    "startRun": {
+      "worker": "always"
+    }
+  }
+}

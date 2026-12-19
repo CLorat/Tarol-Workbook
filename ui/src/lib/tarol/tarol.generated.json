@@ -1,0 +1,9 @@
+{
+  "generator": "tarol",
+  "files": {
+    "access.ts": "4bd2a7a8eb5faba81b6966e3b284f9ec4be4487071ccc3bb5d536e144557c080",
+    "messages.ts": "87521db43daa79d8b409be8d7ded6668c2e4756d882cf61815583070b3cd4b2d",
+    "screens.ts": "31234980d9946f7b647e05f1d40e1d3e3a045511052f0024a57bfe2ff44efafb",
+    "tarol-ui.json": "69d7d7ce4548068546e5272a4d0d8e01a20b034c26c86f240bf7c76ce807122f"
+  }
+}

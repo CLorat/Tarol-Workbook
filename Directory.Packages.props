@@ -1,0 +1,18 @@
+<Project>
+  <!-- Central package management, as in Tarol-Net: every version here is used; transitive pinning on. Tarol stays at the release
+       its generated code is verified against (TarolVersion in Directory.Build.props; @clorat/tarol in package.json, lockstep). -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Tarol" Version="$(TarolVersion)" />
+    <PackageVersion Include="Tarol.Audit" Version="$(TarolVersion)" />
+    <PackageVersion Include="Tarol.Audit.Npgsql" Version="$(TarolVersion)" />
+    <PackageVersion Include="Tarol.Persistence.Npgsql" Version="$(TarolVersion)" />
+    <PackageVersion Include="Tarol.Queries.Npgsql" Version="$(TarolVersion)" />
+    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
+  </ItemGroup>
+</Project>

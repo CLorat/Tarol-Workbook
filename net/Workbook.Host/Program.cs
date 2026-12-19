@@ -1,0 +1,68 @@
+using Workbook;
+using Workbook.Hosting;
+using Workbook.Language;
+using Tarol.Changes;
+using Tarol.Changes.AspNetCore;
+using Tarol.Kernel;
+using Tarol.Queries;
+using Tarol.Security;
+using Tarol.StronglyTypedId;
+
+// Workbook's host (hand-written). With ConnectionStrings:Workbook the data is kept in PostgreSQL, else in memory
+// (WorkbookStorage); the seed (seed/checklists.json, through the generated WorkbookSeed) is loaded when Workbook:Seed names a
+// file and the store is still empty. Development signs every request in as Workbook:Dev and Staging as the fixed test user
+// Workbook:TestUser (WorkbookSignIn); other environments refuse every call. The built app, when it is in wwwroot (the
+// container image), is served from the same origin.
+var builder = WebApplication.CreateSlimBuilder(args);
+var database = builder.Configuration.GetConnectionString(WorkbookStorage.ConnectionName);
+var tarol = builder.Services.AddTarol(Workbook.GeneratedModule.Module.With(new SecurityModule(WorkbookSecurity.Map)))
+    .UseWorkbookStore(database)
+    .AddProjections(p => p.AddModules())
+    .AddSecurity(roles => { })
+    .AddEndpoints();
+builder.Services.AddWorkbookSignIn(builder.Environment, builder.Configuration);
+builder.Services.AddAuthorization();
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.TypeInfoResolverChain.Add(HostJson.Default);
+    o.SerializerOptions.TypeInfoResolverChain.Add(ChecklistJson.Default);
+});
+builder.Services.AddOpenApi(o => tarol.Modules.ConfigureOpenApi(o));
+
+var app = builder.Build();
+if (Directory.Exists(app.Environment.WebRootPath))
+{
+    // the app's routes are hash routes (#/runs) and its assets relative: index.html and the files are all it needs
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapOpenApi();
+app.MapModules();
+app.MapTarolMe("/api/me");
+app.MapChecklistPreview();
+app.MapRunPdf();
+
+if (args is ["openapi", var file])
+{
+    app.Urls.Add("http://127.0.0.1:0");
+    await app.StartAsync();
+    using var http = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+    // the listening port is random: without the servers entry the document is the same on every run
+    var document = System.Text.Json.Nodes.JsonNode.Parse(await http.GetStringAsync("/openapi/v1.json"))!.AsObject();
+    document.Remove("servers");
+    await File.WriteAllTextAsync(file, document.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n");
+    await app.StopAsync();
+    return;
+}
+
+if (app.Configuration["Workbook:Seed"] is { Length: > 0 } seed)
+{
+    // before the host listens, so /api/me answering means the data is in; into an empty store only, so a restart or a new
+    // image keeps what was entered
+    if (!await WorkbookSeed.RunIfEmpty(app.Services, seed, (Id<ITenant>)WorkbookSignIn.SeedTenant(app.Services), app.Lifetime.ApplicationStopping))
+        app.Logger.LogInformation("The store holds data; the seed {Seed} is not loaded", seed);
+}
+
+app.Run();

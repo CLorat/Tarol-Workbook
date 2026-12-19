@@ -1,0 +1,125 @@
+context Workbook
+
+/// One checklist filled in for one delivery. It copies the checklist's published version when it starts, so it reads the
+/// same however the checklist changes later; a completed run is never changed again.
+aggregate Run {
+  checklist: Checklist
+  title: ChecklistTitle
+  customer: CustomerName?
+  checklistVersion: Int
+  definition: Text
+  reference: Reference
+  performedBy: PersonName
+  startedBy: User
+  startedAt: DateTime
+  answers: List<Answer>
+  completedAt: DateTime?
+  cancelReason: Reason?
+  derived answerCount: Int = count(answers)
+  derived deviations: Int = count(answers, a => a.deviation)
+  states en "Status" InProgress initial en "In progress", Completed, Cancelled
+  frozen in Completed, Cancelled raises RunClosed
+
+  event Started en "Started" {
+    checklist: Checklist  title: ChecklistTitle  customer: CustomerName?  checklistVersion: Int  definition: Text
+    reference: Reference  performedBy: PersonName  startedBy: User  startedAt: DateTime
+    -> InProgress
+  }
+  event Answered en "Answered" {
+    item: ItemKey  value: AnswerValue  note: Note?  deviation: Bool  at: DateTime  by: User
+    add answers { item <- event.item  value <- event.value  note <- event.note  deviation <- event.deviation  at <- event.at  by <- event.by }
+  }
+  event Cleared en "Answer cleared" {
+    item: ItemKey
+    remove answers where a => a.item == event.item
+  }
+  event Completed en "Completed" { completedAt: DateTime?  -> Completed }
+  event Cancelled en "Cancelled" { cancelReason: Reason?  -> Cancelled }
+
+  error RunClosed conflict en "The checklist is completed or cancelled and can't be changed."
+  error ChecklistNotPublished conflict en "Only a published checklist can be filled in."
+  error UnknownItem invalid en "The checklist has no such item."
+  error AnswerInvalid invalid en "This answer doesn't fit the item."
+  error NoteRequired invalid en "The answer is a deviation: say what happened in a note."
+  error Incomplete conflict en "Some required items are not answered yet, or a deviation has no note."
+}
+
+/// What the worker entered for one item.
+record Answer {
+  item: ItemKey
+  value: AnswerValue
+  note: Note?
+  deviation: Bool
+  at: DateTime
+  by: User
+}
+
+command StartRun creates Run {
+  checklist: Checklist
+  reference: Reference
+  performedBy: PersonName
+  label en "Start checklist"
+  reads Checklist at input.checklist
+  guard isPublished: Checklist.state == Published raises ChecklistNotPublished
+  emits Started {
+    checklist <- input.checklist  title <- Checklist.title  customer <- Checklist.customer  checklistVersion <- Checklist.currentVersion
+    definition <- Checklist.definition  reference <- input.reference  performedBy <- input.performedBy
+    startedBy <- currentUser  startedAt <- now
+  }
+}
+
+command AnswerItem on Run {
+  item: ItemKey
+  value: AnswerValue
+  note: Note?
+  label en "Answer"
+  guard known: hasItem(definition, input.item) raises UnknownItem at item
+  guard fits: fits(definition, input.item, input.value) raises AnswerInvalid at value
+  guard explained: not deviates(definition, input.item, input.value) or input.note != null raises NoteRequired at note
+  // a changed answer replaces the earlier one: the history keeps both
+  emits Cleared when any(answers, a => a.item == input.item) { item <- input.item }
+  emits Answered {
+    item <- input.item  value <- input.value  note <- input.note  deviation <- deviates(definition, input.item, input.value)
+    at <- now  by <- currentUser
+  }
+}
+
+command ClearAnswer on Run {
+  item: ItemKey
+  label en "Clear answer"
+  skip when not any(answers, a => a.item == input.item)
+  emits Cleared from input
+}
+
+command CompleteRun on Run {
+  label en "Complete"
+  transitions InProgress -> Completed
+  guard complete: isComplete(definition, answers) raises Incomplete
+  emits Completed { completedAt <- now }
+}
+
+command CancelRun on Run {
+  reason: Reason
+  label en "Cancel"
+  transitions InProgress -> Cancelled
+  emits Cancelled { cancelReason <- input.reason }
+}
+
+/// Whether the checklist has the item (ChecklistLanguage).
+rule hasItem(definition: Text, item: ItemKey) -> Bool implemented in code
+/// Whether the value is an answer the item takes: a number for a number, one of the options for a choice (ChecklistLanguage).
+rule fits(definition: Text, item: ItemKey, value: AnswerValue) -> Bool implemented in code
+/// Whether the answer is outside what the item expects (ChecklistLanguage).
+rule deviates(definition: Text, item: ItemKey, value: AnswerValue) -> Bool implemented in code
+/// Whether every required item that shows is answered and every deviation has a note (ChecklistLanguage).
+rule isComplete(definition: Text, answers: List<Answer>) -> Bool implemented in code
+
+view RunDetails of Run {
+  shows title, customer, checklistVersion, reference, performedBy, startedBy, startedAt, completedAt, cancelReason, answerCount, deviations, state, answers, definition
+  title reference
+}
+
+list Runs of Run version 1 {
+  columns title sort, customer, checklist, checklistVersion, reference sort, performedBy sort, startedAt sort descending default, completedAt, answers, answerCount, deviations, state
+  filter state, customer, checklist
+}

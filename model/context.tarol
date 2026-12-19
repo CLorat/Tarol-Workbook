@@ -1,0 +1,23 @@
+/// Checklists for the warehouse: admins write them in the checklist language (docs/checklist-language.md), workers fill them
+/// in on their phones, and a completed checklist is kept as it was filled in, with the version of the checklist it followed.
+context Workbook {
+  routePrefix "/api"
+  // the seed loader WorkbookSeed: seed/checklists.json, loaded into an empty store
+  seed
+  term Checklist "A list of items to check, written by an admin in the checklist language; published in numbered versions"
+  term Run "One checklist filled in by a worker for one delivery: its answers, and the checklist version it followed"
+  term Answer "What the worker entered for one item: a value and, for a deviation, a note"
+  term Deviation "An answer outside what the checklist expects: a number out of range, or an unexpected choice"
+}
+
+value ChecklistTitle: String (length 1..200) en "Title"
+value CustomerName: String (length 1..200) en "Customer"
+value Description: Text (length 1..2000) en "Description"
+/// A checklist written in the checklist language.
+value ChecklistSource: Text (length 0..100000) en "Checklist"
+value Reference: String (length 1..100) en "Reference"
+value PersonName: String (length 1..100) en "Checked by"
+value ItemKey: String (length 1..100) en "Item"
+value AnswerValue: Text (length 1..2000) en "Answer"
+value Note: Text (length 1..2000) en "Note"
+value Reason: Text (length 1..1000) en "Reason"

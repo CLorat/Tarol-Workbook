@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Workbook/Workbook.csproj" />
+  <Project Path="Workbook.Host/Workbook.Host.csproj" />
+  <Project Path="Workbook.Tests/Workbook.Tests.csproj" />
+</Solution>

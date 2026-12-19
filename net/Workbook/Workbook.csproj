@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Workbook context. Most of its code is generated from ../../model by `tarol generate` (tarol.generated.json lists those
+       files); the rest is hand-written: the holes the generator names (Workbook.Code.cs) and the checklist language (Language/). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Tarol" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+  </ItemGroup>
+</Project>

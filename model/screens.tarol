@@ -1,0 +1,26 @@
+context Workbook
+
+// The menu: the work first (what a worker does on the phone), then the checklists (what an admin writes on a laptop).
+navigation order "Work", "Admin"
+
+screen RunsScreen {
+  route "/runs"
+  title en "Filled-in checklists"
+  navigation group "Work" en "Work"
+  icon "run"
+  shows Runs, RunDetails
+  tab "open" Runs where state = InProgress en "In progress"
+  tab "completed" Runs where state = Completed en "Completed"
+  actions CancelRun
+}
+
+screen ChecklistsScreen {
+  route "/checklists"
+  title en "Checklists"
+  navigation group "Admin" en "Admin"
+  icon "checklist"
+  shows Checklists, ChecklistDetails
+  tab "published" Checklists where state = Published en "Published"
+  tab "drafts" Checklists where state = Draft en "Drafts"
+  actions CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, PublishChecklist, RetireChecklist, ReactivateChecklist
+}
