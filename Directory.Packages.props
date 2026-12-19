@@ -11,6 +11,8 @@
     <PackageVersion Include="Tarol.Audit.Npgsql" Version="$(TarolVersion)" />
     <PackageVersion Include="Tarol.Persistence.Npgsql" Version="$(TarolVersion)" />
     <PackageVersion Include="Tarol.Queries.Npgsql" Version="$(TarolVersion)" />
+    <!-- the PDF of a filled-in checklist; QuestPDF Community licence (docs/decisions.md W-12) -->
+    <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />

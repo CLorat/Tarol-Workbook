@@ -1,16 +1,21 @@
-using System.IO.Compression;
+using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Tarol.Options;
-using System.Text;
 using Workbook.Hosting;
 using Workbook.Hosting.Pdf;
 using Workbook.Language;
 
 namespace Workbook.Tests;
 
-/// <summary>The PDF of a filled-in checklist: a valid document, the items that showed with their answers, the same bytes twice.</summary>
+/// <summary>
+/// The PDF of a filled-in checklist: what it says (<see cref="RunReportContent"/>: the items that showed, answers, deviations,
+/// notes, times in Berlin) and the document QuestPDF lays out (a PDF, more pages for a long checklist, the same bytes twice).
+/// </summary>
 public sealed class RunReportTests
 {
+    static RunReportTests() => RunReport.Configure(new ConfigurationBuilder().Build());
+
     private static RunDetails Run(params (string Item, string Value, string? Note, bool Deviation)[] answers)
     {
         var definition = ChecklistParser.Parse("""
@@ -21,7 +26,7 @@ public sealed class RunReportTests
                 - Seal number {text}
             - Remarks {text, optional}
             """).Definition!.ToJson();
-        var at = new DateTimeOffset(2026, 12, 19, 9, 30, 0, TimeSpan.Zero);
+        var at = new DateTimeOffset(2026, 3, 2, 9, 30, 0, TimeSpan.Zero);
         return new RunDetails(Guid.Empty, ChecklistTitle.Create("Inbound – Müller GmbH").GetValueOrThrow(),
             CustomerName.Create("Müller GmbH").GetValueOrThrow(), 3, Reference.Create("MÜ-88213").GetValueOrThrow(),
             PersonName.Create("Deniz Aydin").GetValueOrThrow(), "dev", at, at.AddMinutes(20), Option.None, answers.Length,
@@ -36,31 +41,56 @@ public sealed class RunReportTests
     private static readonly TimeZoneInfo Berlin = RunPdf.Zone(new ConfigurationBuilder().Build());
 
     [Fact]
-    public void WritesAValidPdfWithTheAnswersThatShowed()
+    public void SaysWhatWasAnsweredWithDeviationsAndNotes()
     {
-        var bytes = new RunReport { TimeZone = Berlin }.Write(Run(("load-space-temperature", "9.5", "Reefer off", true), ("seal-intact", "yes", null, false)));
+        var content = RunReportContent.From(Run(("load-space-temperature", "9.5", "Reefer off", true), ("seal-intact", "yes", null, false)), Berlin);
 
-        var text = Encoding.Latin1.GetString(bytes);
-        Assert.StartsWith("%PDF-1.4", text, StringComparison.Ordinal);
-        Assert.EndsWith("%%EOF\n", text, StringComparison.Ordinal);
-        AssertCrossReferences(text);
-        var content = Contents(bytes);
-        Assert.Contains("(9.5 \\260C) Tj", content, StringComparison.Ordinal);      // ° in WinAnsi
-        Assert.Contains("(DEVIATION \\(expected 2 to 7 \\260C\\)) Tj", content, StringComparison.Ordinal);
-        Assert.Contains("(Note: Reefer off) Tj", content, StringComparison.Ordinal);
-        Assert.Contains("(M\\334-88213) Tj", content, StringComparison.Ordinal);         // Ü
-        Assert.Contains("(2026-12-19 10:30) Tj", content, StringComparison.Ordinal);     // Berlin, an hour ahead of UTC
-        Assert.DoesNotContain("Seal number", content, StringComparison.Ordinal);         // its condition (no) didn't hold
-        Assert.Contains("(Remarks \\(optional\\)) Tj", content, StringComparison.Ordinal);
+        Assert.Contains(new ReportField("Reference", "MÜ-88213"), content.Fields);
+        Assert.Contains(new ReportField("Completed", "2026-03-02 10:50"), content.Fields);   // Berlin, an hour ahead of UTC
+        Assert.Contains(new ReportField("Deviations", "1"), content.Fields);
+        var items = Assert.Single(content.Sections).Items;
+        Assert.Equal(["Load space temperature", "Seal intact", "Remarks (optional)"], items.Select(i => i.Label));
+        var temperature = items[0];
+        Assert.Equal("9.5 °C", temperature.Answer);
+        Assert.Equal("DEVIATION (expected 2 to 7 °C)", temperature.Deviation);
+        Assert.Equal("Reefer off", temperature.Note);
+        Assert.Equal("2026-03-02 10:30", temperature.Stamp);
+        Assert.Equal(("Yes", (string?)null), (items[1].Answer, items[1].Deviation));
+        Assert.Equal(("—", false, "not answered (optional)"), (items[2].Answer, items[2].Answered, items[2].Stamp));
+        Assert.Equal("Inbound – Müller GmbH · MÜ-88213 · times in Europe/Berlin", content.Footer);
     }
 
     [Fact]
-    public void AConditionsItemShowsForItsAnswer()
+    public void AConditionsItemShowsForItsAnswerOnly()
     {
-        var content = Contents(new RunReport { TimeZone = Berlin }.Write(Run(("seal-intact", "no", "Seal missing", true), ("seal-number", "4711", null, false))));
+        var shown = RunReportContent.From(Run(("seal-intact", "no", "Seal missing", true), ("seal-number", "4711", null, false)), Berlin);
+        var hidden = RunReportContent.From(Run(("seal-intact", "yes", null, false), ("seal-number", "4711", null, false)), Berlin);
 
-        Assert.Contains("(Seal number) Tj", content, StringComparison.Ordinal);
-        Assert.Contains("(4711) Tj", content, StringComparison.Ordinal);
+        var number = Assert.Single(shown.Sections[0].Items, i => i.Label == "Seal number");
+        Assert.Equal((1, "4711"), (number.Depth, number.Answer));
+        Assert.DoesNotContain(hidden.Sections[0].Items, i => i.Label == "Seal number");
+    }
+
+    [Fact]
+    public void ACancelledRunSaysWhy()
+    {
+        var run = Run() with { State = RunState.Cancelled, CompletedAt = Option.None, CancelReason = Option.Some(Reason.Create("Truck sent away").GetValueOrThrow()) };
+
+        var content = RunReportContent.From(run, Berlin);
+
+        Assert.Contains(new ReportField("Status", "Cancelled"), content.Fields);
+        Assert.Contains(new ReportField("Cancelled because", "Truck sent away"), content.Fields);
+    }
+
+    [Fact]
+    public void WritesAPdf()
+    {
+        var bytes = RunReport.Write(Run(("load-space-temperature", "9.5", "Reefer off", true)), Berlin);
+
+        var text = Encoding.Latin1.GetString(bytes);
+        Assert.StartsWith("%PDF-", text, StringComparison.Ordinal);
+        Assert.Contains("%%EOF", text[^32..], StringComparison.Ordinal);
+        Assert.Equal(1, Pages(text));
     }
 
     [Fact]
@@ -68,7 +98,11 @@ public sealed class RunReportTests
     {
         var run = Run(("seal-intact", "yes", null, false));
 
-        Assert.Equal(new RunReport { TimeZone = Berlin }.Write(run), new RunReport { TimeZone = Berlin }.Write(run));
+        var bytes = RunReport.Write(run, Berlin);
+
+        Assert.Equal(bytes, RunReport.Write(run, Berlin));
+        // the document's dates are the run's (completed 09:50 UTC), not the clock's: a later download gives the same file
+        Assert.Matches(@"/CreationDate\s*\(D:20260302", Encoding.Latin1.GetString(bytes));
     }
 
     [Fact]
@@ -77,55 +111,20 @@ public sealed class RunReportTests
         var items = string.Join('\n', Enumerable.Range(1, 80).Select(i => $"- Item {i} {{text, optional}}"));
         var run = Run() with { Definition = ChecklistParser.Parse(items).Definition!.ToJson() };
 
-        var content = Contents(new RunReport { TimeZone = Berlin }.Write(run));
-
-        Assert.Matches(@"\(Page 2 of [2-9]\) Tj", content);
+        Assert.True(Pages(Encoding.Latin1.GetString(RunReport.Write(run, Berlin))) >= 2);
     }
-
-    [Theory]
-    [InlineData("Größe € – ok", new byte[] { 0x47, 0x72, 0xf6, 0xdf, 0x65, 0x20, 0x80, 0x20, 0x96, 0x20, 0x6f, 0x6b })]
-    [InlineData("✓", new byte[] { 0x3f })]
-    public void EncodesWinAnsi(string text, byte[] expected) => Assert.Equal(expected, PdfDocument.Encode(text));
 
     [Fact]
-    public void WrapsAtSpacesWithinTheWidth()
+    public void AnUnknownLicenceStopsTheHost()
     {
-        var lines = PdfDocument.Wrap(PdfFont.Regular, 10, "One pallet with torn wrapping; goods fine, rewrapped.", 100);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection([new("Workbook:QuestPdfLicense", "Free")]).Build();
 
-        Assert.True(lines.Count > 1);
-        Assert.All(lines, l => Assert.True(PdfDocument.Width(PdfFont.Regular, 10, l) <= 100));
-        Assert.Equal("One pallet with torn wrapping; goods fine, rewrapped.", string.Join(' ', lines));
+        var error = Assert.Throws<InvalidOperationException>(() => RunReport.Configure(configuration));
+
+        Assert.Contains("Community, Professional or Enterprise", error.Message, StringComparison.Ordinal);
     }
 
-    // every object the cross-reference table names starts at its offset
-    private static void AssertCrossReferences(string pdf)
-    {
-        var xref = int.Parse(pdf[(pdf.LastIndexOf("startxref\n", StringComparison.Ordinal) + 10)..].Split('\n')[0], System.Globalization.CultureInfo.InvariantCulture);
-        var table = pdf[xref..].Split('\n');
-        Assert.Equal("xref", table[0]);
-        var count = int.Parse(table[1].Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture);
-        for (var i = 1; i < count; i++)
-        {
-            var offset = int.Parse(table[2 + i][..10], System.Globalization.CultureInfo.InvariantCulture);
-            Assert.StartsWith($"{i} 0 obj", pdf[offset..], StringComparison.Ordinal);
-        }
-    }
-
-    // the pages' content streams, decompressed
-    private static string Contents(byte[] pdf)
-    {
-        var text = Encoding.Latin1.GetString(pdf);
-        var all = new StringBuilder();
-        var at = 0;
-        while ((at = text.IndexOf("stream\n", at, StringComparison.Ordinal)) >= 0)
-        {
-            var start = at + 7;
-            var end = text.IndexOf("\nendstream", start, StringComparison.Ordinal);
-            using var zlib = new ZLibStream(new MemoryStream(pdf, start, end - start), CompressionMode.Decompress);
-            using var reader = new StreamReader(zlib, Encoding.Latin1);
-            all.Append(reader.ReadToEnd());
-            at = end + "\nendstream".Length;
-        }
-        return all.ToString();
-    }
+    // the page objects (/Type /Page, not /Pages)
+    private static int Pages(string pdf) => Regex.Count(pdf, @"/Type\s*/Page(?![s\w])");
 }

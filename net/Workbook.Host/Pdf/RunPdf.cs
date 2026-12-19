@@ -7,7 +7,7 @@ namespace Workbook.Hosting;
 /// <summary>
 /// <c>GET /api/runs/{run}/pdf</c>: a filled-in checklist as a PDF to download. Read as the run's view is (Tarol's
 /// <c>ChangeEndpoints.Load</c>: the caller's tenant, the role map's <c>Read&lt;Run&gt;</c>, the ETag), then written by
-/// <see cref="RunReport"/>. Times are in <c>Workbook:TimeZone</c> (default Europe/Berlin, UTC where the zone is unknown).
+/// <see cref="RunReport"/> (QuestPDF; its licence from <c>Workbook:QuestPdfLicense</c>). Times are in <c>Workbook:TimeZone</c> (default Europe/Berlin, UTC where the zone is unknown).
 /// </summary>
 public static class RunPdf
 {
@@ -31,14 +31,16 @@ public static class RunPdf
     /// <returns>The endpoint.</returns>
     public static IEndpointConventionBuilder MapRunPdf(this IEndpointRouteBuilder endpoints)
     {
-        var zone = Zone(endpoints.ServiceProvider.GetRequiredService<IConfiguration>());
+        var configuration = endpoints.ServiceProvider.GetRequiredService<IConfiguration>();
+        var zone = Zone(configuration);
+        RunReport.Configure(configuration);
         return endpoints.MapGet(Route, async (HttpContext http, Guid run) =>
             {
                 var tarol = ChangeEndpoints.Of(http);
                 if (await tarol.Load(http, (Id<Run>)run) is not { } loaded)
                     return;                                          // the refusal, 404 or 304 is written
                 var details = RunDetails.From(loaded);
-                var bytes = new RunReport { TimeZone = zone }.Write(details);
+                var bytes = RunReport.Write(details, zone);
                 http.Response.ContentType = "application/pdf";
                 http.Response.Headers.ContentDisposition = $"attachment; filename=\"{FileName(details)}\"";
                 await http.Response.Body.WriteAsync(bytes, http.RequestAborted);

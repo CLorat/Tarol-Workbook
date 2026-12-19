@@ -12,6 +12,8 @@
     <PackageReference Include="Tarol.Persistence.Npgsql" />
     <PackageReference Include="Tarol.Queries.Npgsql" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <!-- the PDF of a filled-in checklist (Pdf/RunReport.cs) -->
+    <PackageReference Include="QuestPDF" />
     <ProjectReference Include="../Workbook/Workbook.csproj" />
   </ItemGroup>
 </Project>
