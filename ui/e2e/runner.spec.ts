@@ -1,0 +1,97 @@
+// The worker's way on a phone: choose a published checklist, start it with a reference and a name, answer every item (a
+// condition shows more items, a deviation asks for a note), see what is still open, complete it and get the PDF. On the seeded
+// backend (seed/checklists.json).
+import AxeBuilder from '@axe-core/playwright';
+import { devices, expect, test, type Page } from '@playwright/test';
+
+// a phone's screen, touch and user agent (a device's defaultBrowserType can't be set inside a file)
+const pixel = devices['Pixel 7'];
+test.use({
+    viewport: pixel.viewport,
+    userAgent: pixel.userAgent,
+    deviceScaleFactor: pixel.deviceScaleFactor,
+    isMobile: pixel.isMobile,
+    hasTouch: pixel.hasTouch,
+});
+
+const item = (page: Page, key: string) => page.locator(`#item-${key}`);
+
+async function typeAnswer(page: Page, key: string, value: string): Promise<void> {
+    await item(page, key).getByRole('textbox').first().fill(value);
+    await item(page, key).getByRole('button', { name: 'Save' }).click();
+    await expect(item(page, key).getByText(`✓ ${value}`)).toBeVisible();
+}
+
+async function choose(page: Page, key: string, choice: string): Promise<void> {
+    const button = item(page, key).getByRole('button', { name: choice, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+}
+
+async function tick(page: Page, key: string): Promise<void> {
+    const button = item(page, key).getByRole('button', { name: 'Done' });
+    await button.click();
+    await expect(item(page, key).getByRole('button', { name: '✓ Done' })).toHaveAttribute('aria-pressed', 'true');
+}
+
+test('a worker fills in a checklist on a phone and downloads the PDF', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Start a checklist', level: 1 })).toBeVisible();
+    // the run the seed left open is offered to continue
+    await expect(page.getByRole('link', { name: /MÜ-88213/ })).toBeVisible();
+    await page.getByLabel('Find a checklist').fill('standard');
+    await page.getByRole('button', { name: /Inbound – standard/ }).click();
+    await page.getByLabel('Delivery note or reference').fill('LS-E2E-1');
+    await page.getByLabel('Your name').fill('Sam Example');
+    await page.getByRole('button', { name: 'Start' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Inbound – standard', level: 1 })).toBeVisible();
+    await expect(page.getByText('0 of 10 answered')).toBeVisible();
+    await page.screenshot({ path: 'test-results/phone-start-run.png' });
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ') ?? ''}`)).toEqual([]);
+
+    await typeAnswer(page, 'truck-licence-plate', 'HH-AB 123');
+    await typeAnswer(page, 'delivery-note-number', 'LS-E2E-1');
+    // a seal that is not intact shows the items below it and asks for a note
+    await item(page, 'seal-intact').getByRole('button', { name: 'No', exact: true }).click();
+    await expect(item(page, 'seal-intact').getByText(/Deviation: expected yes/)).toBeVisible();
+    await item(page, 'seal-intact').getByLabel('Note').fill('Seal missing, driver says it was never set.');
+    await item(page, 'seal-intact').getByRole('button', { name: 'Save' }).click();
+    await expect(item(page, 'shift-lead-informed')).toBeVisible();
+    await tick(page, 'shift-lead-informed');
+    await choose(page, 'load-secured', 'Yes');
+    await typeAnswer(page, 'pallets-as-per-delivery-note', '12');
+    await typeAnswer(page, 'pallets-received', '12');
+    await choose(page, 'pallet-condition', 'ok');
+    await expect(item(page, 'what-is-damaged')).toHaveCount(0);
+
+    // two items are still open: Complete names them and stays off
+    await expect(page.getByText('2 required items are still open.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Complete the checklist' })).toBeDisabled();
+    await tick(page, 'goods-dry-and-covered');
+    await tick(page, 'goods-receipt-booked-in-the-wms');
+
+    await page.getByRole('button', { name: 'Complete the checklist' }).click();
+    await expect(page.getByText('Completed. The checklist is saved.').first()).toBeVisible();
+    await page.screenshot({ path: 'test-results/phone-completed.png' });
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download PDF' }).click();
+    const pdf = await download;
+    expect(pdf.suggestedFilename()).toMatch(/^ls-e2e-1.*\.pdf$/);
+});
+
+test('a changed answer replaces the earlier one and survives a reload', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: /MÜ-88213/ }).click();
+    await expect(page.getByRole('heading', { name: /Müller GmbH/, level: 1 })).toBeVisible();
+    // out of range: a deviation, which needs a note
+    await item(page, 'load-space-temperature').getByRole('textbox').first().fill('9');
+    await expect(item(page, 'load-space-temperature').getByText(/Deviation: expected 2 to 7 °C/)).toBeVisible();
+    await item(page, 'load-space-temperature').getByLabel('Note').fill('Cooling unit failed, goods refused.');
+    await item(page, 'load-space-temperature').getByRole('button', { name: 'Save' }).click();
+    await expect(item(page, 'load-space-temperature').getByText('✓ 9 °C')).toBeVisible();
+    await page.reload();
+    await expect(item(page, 'load-space-temperature').getByText('✓ 9 °C')).toBeVisible();
+    await expect(item(page, 'load-space-temperature')).toHaveClass(/deviation/);
+});

@@ -1,0 +1,216 @@
+<!--
+  @component
+  The worker's start page on a phone: the checklists they have started and not completed, then the published checklists
+  to choose from (found by title or customer). Choosing one asks for the delivery's reference and the worker's name (this
+  phone remembers the name) and starts it.
+-->
+<script lang="ts">
+    import { Button, getMessages, Spinner, TextField } from '@clorat/tarol-design';
+    import { action, list } from '@clorat/tarol-svelte';
+    import { requests, type ChecklistId, type ChecklistsRow, type RunsRow } from './api';
+
+    const t = getMessages();
+    const nameKey = 'workbook.name';
+
+    const checklists = list<ChecklistsRow>(() => requests.checklists({ state: 'Published', limit: 200 }));
+    const open = list<RunsRow>(() => requests.runs({ state: 'InProgress', limit: 50 }));
+    const start = action(requests.startRun);
+
+    let filter = $state('');
+    let chosen = $state<ChecklistsRow | null>(null);
+    let reference = $state('');
+    let performedBy = $state(readName());
+
+    const shown = $derived.by(() => {
+        const words = filter.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        return checklists.items.filter((c) => {
+            const text = `${c.title} ${c.customer ?? ''}`.toLowerCase();
+            return words.every((w) => text.includes(w));
+        });
+    });
+
+    function readName(): string {
+        try {
+            return localStorage.getItem(nameKey) ?? '';
+        } catch {
+            return '';
+        }
+    }
+
+    function choose(row: ChecklistsRow): void {
+        chosen = row;
+        reference = '';
+        start.reset();
+        scrollTo({ top: 0 });
+    }
+
+    async function go(event: SubmitEvent): Promise<void> {
+        event.preventDefault();
+        if (!chosen) return;
+        const result = await start.run({
+            checklist: chosen.id as ChecklistId,
+            reference: reference.trim(),
+            performedBy: performedBy.trim(),
+        });
+        if (result?.ok) {
+            try {
+                localStorage.setItem(nameKey, performedBy.trim());
+            } catch {
+                // a phone without storage asks again next time
+            }
+            location.hash = `#/runs/${result.value.id}/fill`;
+        }
+    }
+</script>
+
+<section class="start">
+    {#if chosen}
+        <form class="card form" onsubmit={(e) => void go(e)}>
+            <h1>{chosen.title}</h1>
+            <p class="meta">
+                {chosen.customer ?? ''}{chosen.customer ? ' · ' : ''}{t('start.version', {
+                    version: chosen.currentVersion,
+                })}
+                · {t('start.items', { count: chosen.itemCount })}
+            </p>
+            <TextField label={t('start.reference')} bind:value={reference} required autocomplete="off" />
+            <TextField
+                label={t('start.performedBy')}
+                hint={t('start.performedByHint')}
+                bind:value={performedBy}
+                required
+                autocomplete="name"
+            />
+            {#if start.code}<p class="error" role="alert">{t(start.code)}</p>{/if}
+            <div class="buttons">
+                <Button type="submit" loading={start.pending} disabled={!reference.trim() || !performedBy.trim()}>
+                    {t('start.go')}
+                </Button>
+                <Button variant="ghost" onclick={() => (chosen = null)}>{t('start.cancel')}</Button>
+            </div>
+        </form>
+    {:else}
+        <h1>{t('start.title')}</h1>
+        {#if open.items.length > 0}
+            <h2>{t('start.openIntro')}</h2>
+            <ul class="rows">
+                {#each open.items as run (run.id)}
+                    <li>
+                        <a class="card row" href={`#/runs/${run.id}/fill`}>
+                            <span class="title">{run.reference} · {run.title}</span>
+                            <span class="meta">
+                                {run.performedBy} · {t('start.answered', { count: run.answerCount })}
+                            </span>
+                            <span class="go">{t('start.open')} ›</span>
+                        </a>
+                    </li>
+                {/each}
+            </ul>
+            <h2>{t('start.intro')}</h2>
+        {:else}
+            <p class="meta">{t('start.intro')}</p>
+        {/if}
+        <TextField label={t('start.filter')} hint={t('start.filterHint')} bind:value={filter} type="search" />
+        {#if !checklists.ready}
+            <p><Spinner /> {t('app.loading')}</p>
+        {:else if shown.length === 0}
+            <p>{t('start.none')}</p>
+        {:else}
+            <ul class="rows">
+                {#each shown as row (row.id)}
+                    <li>
+                        <button
+                            type="button"
+                            class="card row"
+                            onclick={() => {
+                                choose(row);
+                            }}
+                        >
+                            <span class="title">{row.title}</span>
+                            <span class="meta">
+                                {row.customer ?? ''}{row.customer ? ' · ' : ''}{t('start.version', {
+                                    version: row.currentVersion,
+                                })}
+                                · {t('start.items', { count: row.itemCount })}
+                            </span>
+                        </button>
+                    </li>
+                {/each}
+            </ul>
+        {/if}
+    {/if}
+</section>
+
+<style>
+    .start {
+        max-width: 42rem;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+    h1 {
+        font-size: 1.3rem;
+        margin: 0;
+    }
+    h2 {
+        font-size: 1rem;
+        margin: 0.5rem 0 0;
+    }
+    .rows {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    .card {
+        border: 1px solid var(--t-color-border, #d0d4da);
+        border-radius: 8px;
+        background: var(--t-color-bg, #fff);
+    }
+    .row {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.2rem;
+        width: 100%;
+        min-height: 56px;
+        padding: 0.75rem 1rem;
+        text-align: left;
+        font: inherit;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    .row:hover,
+    .row:focus-visible {
+        border-color: var(--t-color-accent, #b4500a);
+    }
+    .title {
+        font-weight: 600;
+    }
+    .meta {
+        color: var(--t-color-text-muted, #5f6368);
+        margin: 0;
+    }
+    .go {
+        color: var(--t-color-accent, #b4500a);
+        font-weight: 600;
+    }
+    .form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 1rem;
+    }
+    .buttons {
+        display: flex;
+        gap: 0.5rem;
+    }
+    .error {
+        color: #b71c1c;
+        margin: 0;
+    }
+</style>

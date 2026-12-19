@@ -1,0 +1,386 @@
+<!--
+  @component
+  One item of a checklist as a worker answers it on a phone: big buttons for a tick, yes/no and a choice, a field with Save
+  for a number, a count, a text and a date. An answer outside what the item expects (a deviation) asks for a note before it
+  is saved, as the server requires one. Saving calls `onanswer`; the server decides, and its refusal shows at the item.
+-->
+<script lang="ts">
+    import { Button, getMessages } from '@clorat/tarol-design';
+    import { deviates, done, expected, fits, many, normalizeNumber, shown, type Given, type Item } from './checklist';
+
+    const {
+        item,
+        answer,
+        disabled = false,
+        pending = false,
+        error,
+        onanswer,
+        onclear,
+    }: {
+        item: Item;
+        answer: Given | undefined;
+        disabled?: boolean;
+        pending?: boolean;
+        error?: string | undefined;
+        onanswer: (value: string, note: string | null) => void;
+        onclear: () => void;
+    } = $props();
+    const t = getMessages();
+
+    // what the worker is entering, before it is saved: starts from the saved answer
+    // svelte-ignore state_referenced_locally
+    let draft = $state(answer?.value ?? '');
+    // svelte-ignore state_referenced_locally
+    let note = $state(answer?.note ?? '');
+    let invalid = $state<string | null>(null);
+    let lastSaved = $state<string | undefined>(undefined);
+
+    // a saved answer that changed on the server (another phone, a reload) replaces the draft, unless the worker is editing
+    $effect(() => {
+        const saved = answer?.value;
+        if (saved !== lastSaved) {
+            lastSaved = saved;
+            draft = saved ?? '';
+            note = answer?.note ?? '';
+        }
+    });
+
+    const range = $derived(expected(item));
+    // the value the draft stands for, in the API's form, or null when it is none yet
+    const value = $derived.by((): string | null => {
+        if (item.kind === 'Number') return normalizeNumber(draft);
+        if (item.kind === 'Count') return /^\s*\d+\s*$/.test(draft) ? draft.trim() : null;
+        if (item.kind === 'Text') return draft.trim() === '' ? null : draft.trim();
+        return draft === '' ? null : draft;
+    });
+    const deviation = $derived(value !== null && fits(item, value) && deviates(item, value));
+    const changed = $derived(value !== (answer?.value ?? null) || (note.trim() || null) !== (answer?.note ?? null));
+    const answered = $derived(answer !== undefined);
+
+    function save(chosen: string | null = value): void {
+        invalid = null;
+        if (chosen === null || !fits(item, chosen)) {
+            invalid =
+                item.kind === 'Number'
+                    ? t('run.invalidNumber')
+                    : item.kind === 'Count'
+                      ? t('run.invalidCount')
+                      : t('run.empty');
+            return;
+        }
+        const explained = note.trim() === '' ? null : note.trim();
+        // a deviation waits for its note; the note field shows below
+        if (deviates(item, chosen) && explained === null) {
+            draft = chosen;
+            return;
+        }
+        onanswer(chosen, explained);
+    }
+
+    function choose(option: string): void {
+        draft = option;
+        if (!deviates(item, option)) note = '';
+        save(option);
+    }
+
+    function toggle(option: string): void {
+        const chosen = many(draft);
+        draft = (chosen.includes(option) ? chosen.filter((c) => c !== option) : [...chosen, option])
+            .sort((a, b) => item.options.indexOf(a) - item.options.indexOf(b))
+            .join('\n');
+    }
+
+    const choices = $derived(
+        item.kind === 'YesNo'
+            ? [
+                  { value: 'yes', label: t('run.yes') },
+                  { value: 'no', label: t('run.no') },
+              ]
+            : item.options.map((o) => ({ value: o, label: o })),
+    );
+    const typed = $derived(
+        item.kind === 'Number' || item.kind === 'Count' || item.kind === 'Text' || item.kind === 'Date',
+    );
+</script>
+
+<article
+    class="item"
+    class:answered
+    class:deviation={answer !== undefined && deviates(item, answer.value)}
+    id={`item-${item.key}`}
+    aria-busy={pending}
+>
+    <header>
+        <h3>
+            {item.label}
+            {#if item.optional}<span class="optional">({t('run.optional')})</span>{/if}
+        </h3>
+        {#if answered && !typed && item.kind !== 'ManyOf'}
+            <span class="check" aria-hidden="true">✓</span>
+        {/if}
+    </header>
+    {#if item.hint}<p class="hint">{item.hint}</p>{/if}
+    {#if range && !deviation}<p class="expected">{t('run.expected', { range })}</p>{/if}
+
+    {#if item.kind === 'Check'}
+        <button
+            type="button"
+            class="choice wide"
+            aria-pressed={answer?.value === done}
+            {disabled}
+            onclick={() => {
+                if (answer?.value === done) onclear();
+                else choose(done);
+            }}
+        >
+            {answer?.value === done ? '✓ ' : ''}{t('run.done')}
+        </button>
+    {:else if item.kind === 'YesNo' || item.kind === 'OneOf'}
+        <div class="choices" role="group" aria-label={item.label}>
+            {#each choices as choice (choice.value)}
+                <button
+                    type="button"
+                    class="choice"
+                    aria-pressed={draft === choice.value}
+                    {disabled}
+                    onclick={() => {
+                        choose(choice.value);
+                    }}
+                >
+                    {choice.label}
+                </button>
+            {/each}
+        </div>
+    {:else if item.kind === 'ManyOf'}
+        <div class="choices" role="group" aria-label={item.label}>
+            {#each item.options as option (option)}
+                <button
+                    type="button"
+                    class="choice"
+                    aria-pressed={many(draft).includes(option)}
+                    {disabled}
+                    onclick={() => {
+                        toggle(option);
+                    }}
+                >
+                    {option}
+                </button>
+            {/each}
+        </div>
+    {:else}
+        <form
+            class="typed"
+            onsubmit={(e) => {
+                e.preventDefault();
+                save();
+            }}
+        >
+            <label class="visually-hidden" for={`input-${item.key}`}>{item.label}</label>
+            {#if item.kind === 'Text'}
+                <input id={`input-${item.key}`} type="text" bind:value={draft} {disabled} autocomplete="off" />
+            {:else if item.kind === 'Date'}
+                <input id={`input-${item.key}`} type="date" bind:value={draft} {disabled} />
+            {:else}
+                <input
+                    id={`input-${item.key}`}
+                    type="text"
+                    inputmode={item.kind === 'Count' ? 'numeric' : 'decimal'}
+                    bind:value={draft}
+                    {disabled}
+                    autocomplete="off"
+                />
+                {#if item.unit}<span class="unit">{item.unit}</span>{/if}
+            {/if}
+            {#if !deviation}
+                <Button type="submit" variant="primary" disabled={disabled || !changed} loading={pending}>
+                    {t('run.save')}
+                </Button>
+            {/if}
+        </form>
+    {/if}
+
+    {#if deviation}
+        <div class="note">
+            <p class="warning" role="status">{t('run.deviation', { range: range ?? '' })}</p>
+            <label for={`note-${item.key}`}>{t('run.note')}</label>
+            <textarea id={`note-${item.key}`} bind:value={note} rows="2" placeholder={t('run.noteHint')} {disabled}
+            ></textarea>
+            <Button
+                variant="primary"
+                disabled={disabled || note.trim() === '' || !changed}
+                loading={pending}
+                onclick={() => {
+                    save();
+                }}
+            >
+                {t('run.save')}
+            </Button>
+        </div>
+    {:else if item.kind === 'ManyOf'}
+        <div class="row">
+            <Button
+                variant="primary"
+                disabled={disabled || !changed || value === null}
+                loading={pending}
+                onclick={() => {
+                    save();
+                }}
+            >
+                {t('run.save')}
+            </Button>
+        </div>
+    {/if}
+
+    {#if invalid}<p class="error" role="alert">{invalid}</p>{/if}
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if answer && (typed || item.kind === 'ManyOf') && !changed}
+        <p class="saved">✓ {shown(item, answer.value)}</p>
+    {/if}
+    {#if answer && item.optional && !disabled}
+        <button type="button" class="link" onclick={onclear}>{t('run.clear')}</button>
+    {/if}
+</article>
+
+<style>
+    .item {
+        border: 1px solid var(--t-color-border, #d0d4da);
+        border-left: 4px solid var(--t-color-border, #d0d4da);
+        border-radius: 8px;
+        padding: 0.75rem 0.9rem;
+        background: var(--t-color-surface, #fff);
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    .item.answered {
+        border-left-color: #2e7d32;
+    }
+    .item.deviation {
+        border-left-color: #c62828;
+        background: #fff6f5;
+    }
+    header {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+    h3 {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+    .optional {
+        font-weight: 400;
+        color: var(--t-color-text-muted, #5f6368);
+        font-size: 0.9rem;
+    }
+    .check {
+        color: #2e7d32;
+        font-size: 1.2rem;
+    }
+    .hint,
+    .expected,
+    .saved {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--t-color-text-muted, #5f6368);
+    }
+    .hint {
+        white-space: pre-line;
+    }
+    .saved {
+        color: #2e7d32;
+        font-weight: 600;
+    }
+    .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .choice {
+        min-height: 48px;
+        min-width: 5.5rem;
+        padding: 0.5rem 1rem;
+        font: inherit;
+        font-size: 1rem;
+        border: 2px solid var(--t-color-border, #c4c9d0);
+        border-radius: 8px;
+        background: #fff;
+        cursor: pointer;
+        flex: 1 1 auto;
+    }
+    .choice.wide {
+        width: 100%;
+    }
+    .choice[aria-pressed='true'] {
+        border-color: var(--t-color-accent, #b4500a);
+        background: var(--t-color-accent, #b4500a);
+        color: #fff;
+        font-weight: 600;
+    }
+    .choice:disabled {
+        cursor: default;
+        opacity: 0.7;
+    }
+    .typed {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+    }
+    .typed input {
+        flex: 1;
+        min-width: 0;
+        min-height: 44px;
+        font: inherit;
+        font-size: 1.05rem;
+        padding: 0.4rem 0.6rem;
+        border: 2px solid var(--t-color-border, #c4c9d0);
+        border-radius: 8px;
+    }
+    .unit {
+        font-weight: 600;
+    }
+    .note {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+    }
+    .note textarea {
+        font: inherit;
+        font-size: 1rem;
+        padding: 0.4rem 0.6rem;
+        border: 2px solid #c62828;
+        border-radius: 8px;
+    }
+    .warning {
+        margin: 0;
+        color: #b71c1c;
+        font-weight: 600;
+    }
+    .error {
+        margin: 0;
+        color: #b71c1c;
+    }
+    .row {
+        display: flex;
+    }
+    .link {
+        align-self: flex-start;
+        background: none;
+        border: 0;
+        padding: 0.25rem 0;
+        color: var(--t-color-accent, #b4500a);
+        text-decoration: underline;
+        font: inherit;
+        cursor: pointer;
+    }
+    .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+</style>

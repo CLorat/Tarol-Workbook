@@ -3,7 +3,7 @@ import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 // No chunk may pass 500 kB minified (Vite's own warning size, which only warns): the build fails, so CI does. Taken over from
-// legacy/v1, where the main chunk once went past it unnoticed.
+// Tarol Atlas, where the main chunk once went past it unnoticed.
 export const chunkBudget = 500_000;
 export function budget(limit = chunkBudget): Plugin {
     return {
@@ -22,9 +22,9 @@ export function budget(limit = chunkBudget): Plugin {
     };
 }
 
-// In development /api is proxied to Atlas.Host (ATLAS_API, default http://localhost:5080), so the app calls its own origin,
+// In development /api is proxied to Workbook.Host (WORKBOOK_API, default http://localhost:5080), so the app calls its own origin,
 // as it will when the host serves it. The chunk budget can be lowered (CHUNK_BUDGET) to prove it fails a build.
-const api = process.env['ATLAS_API'] ?? 'http://localhost:5080';
+const api = process.env['WORKBOOK_API'] ?? 'http://localhost:5080';
 const proxy = { '/api': api };
 const limit = Number(process.env['CHUNK_BUDGET'] ?? chunkBudget);
 

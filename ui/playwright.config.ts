@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { resolve } from 'node:path';
 
-// End-to-end tests on the real backend: Atlas.Host on the in-memory store, seeded with seed/organisation.json (the seed runs
+// End-to-end tests on the real backend: Workbook.Host on the in-memory store, seeded with seed/checklists.json (the seed runs
 // before the host listens, so /api/me answering means the data is in), and the built app (`vite preview`, which proxies /api
 // to the host). PW_CHROMIUM points at a preinstalled Chromium where this Playwright version's browsers are not installed.
 const executablePath = process.env['PW_CHROMIUM'];
@@ -22,11 +22,11 @@ export default defineConfig({
     },
     webServer: [
         {
-            command: 'dotnet run --project ../net/Atlas.Host',
+            command: 'dotnet run --project ../net/Workbook.Host',
             env: {
                 ASPNETCORE_ENVIRONMENT: 'Development',
                 ASPNETCORE_URLS: 'http://127.0.0.1:5080',
-                Atlas__Seed: resolve(import.meta.dirname, '../seed/organisation.json'),
+                Workbook__Seed: resolve(import.meta.dirname, '../seed/checklists.json'),
             },
             url: 'http://127.0.0.1:5080/api/me',
             timeout: 240_000,

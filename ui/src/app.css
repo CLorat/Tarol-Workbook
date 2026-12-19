@@ -1,0 +1,14 @@
+html,
+body {
+    margin: 0;
+}
+
+/* Workbook's accent: a warehouse orange, dark enough for white text (contrast 4.6:1) */
+.t-root {
+    --t-color-accent: #b4500a;
+}
+
+/* the app's own menu entries' icons, aligned as ScreenApp aligns the screens' (its style is scoped to it) */
+.t-shell-nav .t-nav-icon {
+    display: inline-flex;
+}
