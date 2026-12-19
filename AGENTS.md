@@ -1,0 +1,58 @@
+# AGENTS.md
+
+Instructions for coding agents working in **Tarol-Workbook**. `CLAUDE.md` points here.
+
+## What this repository is
+
+Tarol Workbook is the warehouse's checklist tool. Admins write checklists (mostly for receiving goods, often one per
+customer) in a small Markdown-like language. Workers pick one on a phone, work through it item by item, and complete it.
+A completed checklist is kept and can be downloaded as a PDF. It is built on Tarol: the model in `model/*.tarol`
+generates the .NET backend's plumbing and the UI's manifest; the checklist language, the rules and the PDF are written
+by hand.
+
+Read `PROGRESS.md` (where the work stands), `docs/decisions.md` and `docs/checklist-language.md` first.
+
+## Build, test, check
+
+```bash
+npm ci && npm run model:check                     # the model (tarol check); model:generate writes the generated files
+dotnet build net/Workbook.slnx                    # warnings are errors
+dotnet test --solution net/Workbook.slnx          # parser, answers, PDF, the model's generated tests
+cd ui && pnpm install --frozen-lockfile
+pnpm api:generate                                 # after a backend change: openapi.json → src/lib/api.ts
+pnpm verify                                       # format, lint, typecheck, unit tests, build (500 kB chunk budget)
+pnpm e2e                                          # Playwright on the seeded host: a phone for the worker, a laptop for the admin
+deploy/staging/deploy.test.sh                     # the deploy script against a fake docker
+```
+
+GitHub Packages needs a token with `read:packages` in `NODE_AUTH_TOKEN` (npm) and for NuGet (`nuget.config`).
+
+## Where things are
+
+| Path | Content |
+|---|---|
+| `model/` | the Tarol model: checklists, runs, access, screens, tests |
+| `net/Workbook/` | generated code (never edit), plus `Workbook.Code.cs` and `Language/` (parser, definition, answer rules) by hand |
+| `net/Workbook.Host/` | the host: sign-in, storage, the preview endpoint, the PDF (`Pdf/`) |
+| `net/Workbook.Tests/` | xUnit tests; `Workbook.Model.Tests.cs` is generated |
+| `ui/src/lib/` | `Start`, `Runner`, `ItemCard`/`ItemTree` (the phone), `Editor`, `ChecklistView`, `checklist.ts` (the rules' mirror); `tarol/` and `api.ts` are generated |
+| `seed/checklists.json` | the example checklists and runs, loaded into an empty store |
+| `deploy/` | the image with PostgreSQL, and the test site check.lorat.eu |
+
+## Rules
+
+* `.tarol` files: use the `tarol-model` skill (`.claude/skills/tarol-model`). Generated files are never edited; regenerate
+  with `npm run model:generate` and commit the model and the generated files together.
+* The server decides. `ui/src/lib/checklist.ts` mirrors `net/Workbook/Language/ChecklistAnswers.cs` so the phone shows what
+  the server will decide; change both together, with tests on both sides.
+* A change to the checklist language updates `docs/checklist-language.md`, the parser's tests and the editor's cheat sheet
+  (`editor.cheatSheet` in `ui/src/lib/messages.ts`).
+* Follow Tarol-Net's conventions for .NET and Tarol-Svelte's for the UI. What they lack goes into
+  `docs/upstream-suggestions.md`; never work around a framework gap silently.
+* Warnings are errors. Never `NoWarn`; configure a rule in `.editorconfig` with a reason, or suppress at the narrowest
+  scope with a `Justification`.
+* Every check (a parser rule, a guard, a deploy safeguard) has a test that fails once on purpose.
+* Verify, don't assume: run the tests, run the app, look at screenshots (`ui/test-results/*.png` after `pnpm e2e`). Label
+  claims **[verified]** / **[verified by reading]** / **[unverified]**.
+* No secrets in git. Do not add licence headers or change licensing (open decision). Never publish packages publicly.
+* Commits are small, with an imperative subject; the body explains why.

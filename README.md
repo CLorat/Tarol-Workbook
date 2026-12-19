@@ -1,0 +1,26 @@
+# Tarol Workbook
+
+Checklists for the warehouse. Admins write them as plain text. Workers fill them in on their phones. Every completed
+checklist is kept and can be downloaded as a PDF.
+
+* **Workers** (a phone): *Start a checklist* → choose one (e.g. "Inbound – Müller GmbH chilled goods") → type the delivery
+  note and your name → answer item by item. Each answer is saved at once. An answer outside what is expected asks for a
+  note. Some answers show further items. **Complete** is offered once nothing required is open, then **Download PDF**.
+* **Admins** (a laptop): *Checklists* → *New checklist* or *Copy a checklist* (e.g. the standard one for a new customer) →
+  *Edit the checklist text*. Write it in the [checklist language](docs/checklist-language.md), check the preview and the
+  mistakes, then *Save draft* and *Publish*. Runs keep the version they started on.
+* **Everyone**: *Filled-in checklists* lists the runs (open, completed), with their deviations and the PDF.
+
+```text
+# Arrival
+- Delivery note number {text}
+- Seal intact {yes/no, expect yes}
+  - when no:
+    - Shift lead informed
+- Load space temperature {number °C 2..7}
+```
+
+The test site is <https://check.lorat.eu> ([deploy/README.md](deploy/README.md)). Building and testing:
+[AGENTS.md](AGENTS.md). Where the work stands: [PROGRESS.md](PROGRESS.md).
+
+Built on [Tarol](https://github.com/CLorat/Tarol-Net): .NET 11 with event sourcing, a model in the Tarol language, Svelte 5.

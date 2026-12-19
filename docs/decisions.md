@@ -1,0 +1,17 @@
+# Decisions
+
+The owner's decisions and the ones made while building, newest last. A decision the owner has to take is marked **open**.
+
+| # | Date | Decision |
+|---|---|---|
+| W-1 | 2026-12-19 | Workbook is its own product and repository, not linked to Tarol Atlas for now; an integration may follow. |
+| W-2 | 2026-12-19 | The interface is English. |
+| W-3 | 2026-12-19 | Workers fill in checklists on smartphones in the browser (no native app); admins write checklists on laptops, so the editor needs no phone layout. |
+| W-4 | 2026-12-19 | A completed checklist is kept in the system (event-sourced, never changed afterwards) and can be downloaded as a PDF at any time. The PDF is generated on request from the stored run, not stored itself. |
+| W-5 | 2026-12-19 | Checklists are written in an own Markdown-like language (docs/checklist-language.md), parsed by the server; the browser's preview uses the server's parser, so the preview and Publish can't disagree. |
+| W-6 | 2026-12-19 | A run copies the published version's definition when it starts: publishing a new version never changes a run, and the PDF shows the version it was filled in on. |
+| W-7 | 2026-12-19 | Every answer is saved as it is given (one command per answer), so a phone that loses its connection or a closed browser loses at most the answer being typed. |
+| W-8 | 2026-12-19 | Until a real sign-in exists, the test site has one password at the proxy and one shared test user with both roles; who filled in a checklist is the name typed at the start (the phone remembers it). **Open**: the sign-in (e.g. Entra ID as in Atlas, or per-person accounts) before real use. |
+| W-9 | 2026-12-19 | The test site runs on its own Hetzner VM (`deploy/staging/tofu`), since Atlas's Caddy holds ports 80 and 443 on its VM. Alternative: add `check.lorat.eu` to Atlas's Caddyfile and run Workbook in Atlas's stack (cheaper, but couples the two deploys). |
+| W-10 | 2026-12-19 | Photos are deferred: the language's `Photo` type and the upload support are only in Tarol's next release (not in 0.1.0-preview.34). **Open**: take them up with that release. |
+| W-11 | 2026-12-19 | The PDF is written by a small own writer (`net/Workbook.Host/Pdf`, Helvetica in WinAnsi encoding, no dependency): characters outside Windows-1252 print as `?`. |
