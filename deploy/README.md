@@ -50,9 +50,14 @@ You need: the Hetzner Cloud project's API token, [OpenTofu](https://opentofu.org
    `@clorat/tarol-components`, `@clorat/tarol-design`, `@clorat/tarol-svelte`, `@clorat/tarol-codegen`, the `Tarol*`
    NuGet packages, and `mirror/node`, `mirror/postgres` and `mirror/caddy`. Atlas's README describes the same step.
    Until this is done, CI fails at `npm ci` or `dotnet restore` with 401/403.
-2. **A deploy key** (no passphrase):
+2. **Publishing the image.** The first push of `ghcr.io/clorat/tarol-workbook` was refused (`denied`, 2026-12-19): the
+   workflow's token may not create a package in the organisation. Either allow it (organisation *Settings → Packages →
+   Package creation*: containers, and repository *Settings → Actions → General → Workflow permissions*: *Read and write*),
+   or push the package once by hand with a token that has `write:packages`, then give **Tarol-Workbook** the *Admin* or
+   *Write* role in the package's *Manage Actions access*. Afterwards re-run the failed job of the CI run on `main`.
+3. **A deploy key** (no passphrase):
    `ssh-keygen -t ed25519 -N '' -C workbook-deploy -f workbook-deploy`.
-3. **The VM**:
+4. **The VM**:
    ```bash
    cd deploy/staging/tofu
    export HCLOUD_TOKEN=…          # never in a file in git
@@ -60,23 +65,23 @@ You need: the Hetzner Cloud project's API token, [OpenTofu](https://opentofu.org
    tofu apply -var admin_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)" -var deploy_ssh_public_key="$(cat workbook-deploy.pub)"
    ```
    It prints `ipv4` (and `ipv6`). cloud-init installs Docker and the `deploy` user in a few minutes.
-4. **DNS**: an `A` record `check.lorat.eu` → the `ipv4` (and an `AAAA` → `ipv6`, optional). Caddy gets the certificate
+5. **DNS**: an `A` record `check.lorat.eu` → the `ipv4` (and an `AAAA` → `ipv6`, optional). Caddy gets the certificate
    on the first request once the name resolves.
-5. **The VM's host key** for the secret below: `ssh-keyscan -t ed25519 <ipv4>`.
-6. **The password hash**: `docker run --rm ghcr.io/clorat/mirror/caddy:2.10 caddy hash-password --plaintext '<password>'`.
-7. **GitHub → Settings → Environments → New environment `staging`**, with these secrets:
+6. **The VM's host key** for the secret below: `ssh-keyscan -t ed25519 <ipv4>`.
+7. **The password hash**: `docker run --rm ghcr.io/clorat/mirror/caddy:2.10 caddy hash-password --plaintext '<password>'`.
+8. **GitHub → Settings → Environments → New environment `staging`**, with these secrets:
 
    | Secret | Value |
    |---|---|
    | `STAGING_HOST` | the VM's `ipv4` |
    | `STAGING_SSH_KEY` | the content of `workbook-deploy` (the private half) |
-   | `STAGING_KNOWN_HOSTS` | the line of step 5 |
+   | `STAGING_KNOWN_HOSTS` | the line of step 6 |
    | `STAGING_BASIC_AUTH_USER` | the user name people type |
    | `STAGING_BASIC_AUTH_PASSWORD` | the password (used by the health check only) |
-   | `STAGING_BASIC_AUTH_HASH` | the hash of step 6 |
+   | `STAGING_BASIC_AUTH_HASH` | the hash of step 7 |
 
    Optional variable: `STAGING_DOMAIN` (default `check.lorat.eu`).
-8. **The first deploy**: merge to `main`, or run *Actions → Deploy* by hand with the tag `sha-<full commit>` of an image
+9. **The first deploy**: merge to `main`, or run *Actions → Deploy* by hand with the tag `sha-<full commit>` of an image
    CI published. Then copy `/opt/workbook/.db-password` from the VM to a safe place.
 
 ## Rolling back, resetting, backups

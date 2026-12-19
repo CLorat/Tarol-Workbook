@@ -1,13 +1,40 @@
 # Upstream suggestions
 
-What the Tarol frameworks lacked while building Workbook. Each goes to the framework's own repository, following its rules;
-Workbook works around none of them silently.
+What the Tarol frameworks lacked while building Workbook (Tarol-Net and @clorat/tarol 0.1.0-preview.34, Tarol-Svelte
+0.1.0-preview.31). Each goes to the framework's own repository, following its rules; Workbook works around none of them
+silently. Every entry was met while building (an error, a refused check or a failing build), not read in the docs.
 
-| # | Framework | Suggestion | Seen |
+## Bugs: `tarol check` passes, something later fails
+
+| # | Framework | What happens | Suggestion | Where |
+|---|---|---|---|---|
+| WS-1 | Tarol-Language | A self-loop in `transitions` (`Published -> Published`, publishing a new version) passes `tarol check`, but the generated C# fails to build (TPRM018). | `check` refuses it with the reason, or the generator supports a step that stays in its state. | model/checklist.tarol, PublishChecklist |
+| WS-7 | Tarol-Language | A command implemented in code that raises an event outside its declared `transitions` passes `check` and the build, and is refused only at run time (`Lifecycle.ForbiddenStep`). | Say in the skill that a code command's events need a transition, or check it in the generated tests. | PublishChecklist |
+| WS-2 | Tarol-Language | A `route` override does not get the context's `routePrefix`: `route POST "/checklists/copy"` became `/checklists/copy`, not `/api/checklists/copy`. | Apply the prefix, or say in the skill that a route is absolute. | CopyChecklist |
+
+## Limits of the language
+
+| # | What can't be said | Workaround in Workbook | Suggestion |
 |---|---|---|---|
-| WS-1 | Tarol-Language | A self-loop in `transitions` (`Published -> Published`, publishing a new version) passes `tarol check` but the generated C# fails with TPRM018. Either `check` refuses it, or the generator supports a step that stays in its state. Workbook publishes with `transitions Draft -> Published` only; a republish works because the command is implemented in code. | model/checklist.tarol, PublishChecklist |
-| WS-2 | Tarol-Language | A `route` override does not get the context's `routePrefix` (`route POST "/checklists/copy"` became `/checklists/copy`, not `/api/checklists/copy`). Apply the prefix, or say in the skill that a route is absolute. | CopyChecklist |
-| WS-3 | Tarol-Svelte (codegen) | `tarol-codegen --strict` refuses every OpenAPI entry without `x-tarol-kind`, so a hand-written endpoint (the preview, the PDF) has to be excluded from the document and called untyped. A kind for plain endpoints (e.g. `x-tarol-kind: custom`) would keep them typed. | ChecklistPreview.cs, RunPdf.cs |
-| WS-4 | Tarol-Language | `Photo` and `scan` (pictures and barcodes on a phone) are needed for receiving goods; they are in the next release, not in 0.1.0-preview.34. | decisions W-10 |
-| WS-5 | Tarol-Net | The OpenAPI document answered 500 until `ProblemDetails` was in the host's own JSON source-generation context (reflection JSON is off). `AddTarol` could register it, since every host with hand-written endpoints meets it. | ChecklistPreview.cs, HostJson |
-| WS-6 | Tarol-Svelte (components) | `ScreenApp`'s menu stacks above the page on a phone; Workbook starts it closed (`navClosed`) and closes it after a choice. A default for small screens (closed, or the bottom bar) would suit phone-first apps. | App.svelte |
+| WS-8 | Replacing an entry of a list (a changed answer). A list column takes one statement per event, so remove and add can't happen in one event. | `AnswerItem` emits `Cleared when any(...)`, then `Answered`: two events per changed answer. | An upsert statement for lists (`replace answers where item = …`). |
+| WS-9 | Only an `emits … when` together with an unconditional `emits`. | The unconditional `Answered` above. | Allow a command whose every emit is conditional, if one always holds. |
+| WS-10 | One `frozen` declaration per aggregate, so one error for every frozen state. | `RunClosed` for both completed and cancelled runs, where `RunCompleted` and `RunCancelled` would tell the worker more. | One `frozen in X raises E` per state. |
+| WS-11 | Sorting a list by an optional column (e.g. *completed at*). | Runs sort by started at, reference, name or title only. | Sort optional columns with nulls last. |
+| WS-12 | A `loads` loader can't read the command's input. | none needed yet | Pass the input to loaders, e.g. to load the checklist a run is started on. |
+| WS-13 | `published` is a keyword and `version` a reserved field name, both natural names for a versioned document. | `publishedSource`, `currentVersion`, `checklistVersion`. | Allow keywords as field names where the grammar can tell them apart, or list the reserved words in the skill. |
+| WS-4 | Photos and barcodes (`Photo`, `scan`): pictures of a broken seal or damaged pallet are what receiving goods needs most. | Deferred (decisions W-10). | Already in the next release; take it up then. |
+
+## Gaps in the client and components (Tarol-Svelte)
+
+| # | What happens | Workaround | Suggestion |
+|---|---|---|---|
+| WS-3 | `tarol-codegen --strict` refuses every OpenAPI entry without `x-tarol-kind`, so a hand-written endpoint (the preview, the PDF) must be left out of the document and called untyped. | `.ExcludeFromDescription()`, plain `fetch` and links. | A kind for plain endpoints (e.g. `x-tarol-kind: custom`) that stays typed. |
+| WS-14 | A POST that changes nothing (the editor's live preview) can only go through `client.change`, which revalidates every open query after each call. | Plain `fetch` with a 300 ms debounce. | A request kind for side-effect-free POSTs, or `change(…, { revalidate: false })`. |
+| WS-6 | `ScreenApp`'s menu stacks above the page on a phone, pushing the checklist below the fold. | Start it closed (`navClosed`) on narrow screens and close it after a choice. | A default for small screens (closed, or the bottom bar) for phone-first apps. |
+
+## Gaps in the backend (Tarol-Net)
+
+| # | What happens | Workaround | Suggestion |
+|---|---|---|---|
+| WS-5 | The OpenAPI document answered 500 until `ProblemDetails` was in the host's own JSON source-generation context (reflection JSON is off). | `HostJson` registers it. | `AddTarol` registers it, since every host with hand-written endpoints meets it. |
+| WS-15 | No binary or file answer for a view (a PDF, later a photo). | A hand-written endpoint that loads with `ChangeEndpoints.Load` (tenant, `Read<Run>`, ETag) and writes the bytes. | A documented pattern or helper for a download of an aggregate's view, so it stays in the role map and the OpenAPI document. |
