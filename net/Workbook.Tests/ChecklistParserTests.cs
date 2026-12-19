@@ -98,6 +98,8 @@ public sealed class ChecklistParserTests
     [InlineData("- Plate {text, #Plate}", 1, "A key is lowercase")]
     [InlineData("- Plate {text, yes/no}", 1, "asks for one thing")]
     [InlineData("- Pallets {count pallets}", 1, "A count has no unit")]
+    [InlineData("- Pallets {count 1..x}", 1, "\"1..x\" is no range")]
+    [InlineData("- Temperature {number °C 2..7..9}", 1, "\"2..7..9\" is no range")]
     [InlineData("- Pallets {count 0.5..2}", 1, "whole numbers")]
     [InlineData("- Plate {text, expect yes}", 1, "Only a yes/no or a one-of item expects")]
     [InlineData("- Condition {one of: ok / bad, expect fine}", 1, "\"fine\" is no option")]

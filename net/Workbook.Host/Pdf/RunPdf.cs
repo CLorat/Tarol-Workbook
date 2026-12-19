@@ -43,9 +43,8 @@ public static class RunPdf
                 http.Response.Headers.ContentDisposition = $"attachment; filename=\"{FileName(details)}\"";
                 await http.Response.Body.WriteAsync(bytes, http.RequestAborted);
             })
-            .WithName("runPdf")
-            .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            // a download link, not in the OpenAPI document (tarol-codegen takes Tarol's own entries only)
+            .ExcludeFromDescription();
     }
 
     /// <summary>The download's file name: the reference and the checklist, in letters, digits and hyphens.</summary>

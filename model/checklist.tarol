@@ -42,11 +42,11 @@ command CreateChecklist creates Checklist {
 }
 
 command CopyChecklist creates Checklist {
-  source: Checklist label en "Copy of"
+  source: Checklist en "Copy of"
   title: ChecklistTitle
   customer: CustomerName?
   label en "Copy a checklist"
-  route POST "/checklists/copy"
+  route POST "/api/checklists/copy"
   reads Checklist at input.source
   emits Created { title <- input.title  customer <- input.customer  description <- Checklist.description  draft <- Checklist.draft }
 }

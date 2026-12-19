@@ -488,6 +488,11 @@ public static partial class ChecklistParser
                 var range = Range().Match(word);
                 if (!range.Success || word == "..")
                 {
+                    if (word.Contains("..", StringComparison.Ordinal))
+                    {
+                        Error(line, $"\"{word}\" is no range: write numbers with a decimal point, from..to, from.. or ..to: {{number °C 2..8}}.");
+                        return false;
+                    }
                     unit.Add(word);
                     continue;
                 }

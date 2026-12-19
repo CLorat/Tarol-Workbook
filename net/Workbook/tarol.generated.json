@@ -7,7 +7,7 @@
     "Checklists/ChecklistDetails.View.cs": "21a330f54a2a0f32bef4f13200324cd5170939df6fb8697aa8333845f7fa19a0",
     "Checklists/ChecklistState.Lifecycle.cs": "a218731e6128ba0def146f48674c1873d4cf70ec91e6744637c600356e232045",
     "Checklists/ChecklistsRow.Projection.cs": "34db5f6863099a5afbcfa851308d722abde4fd2627ca97a3eb8dbf395ea58f23",
-    "Checklists/CopyChecklist.Change.cs": "011b9af645416750e75c69cb27a382c794f67cad6631561f3c79abb626e68e65",
+    "Checklists/CopyChecklist.Change.cs": "681b20f98dc9f87864014fca2db1520bd5851d4e0fa82e3275ea6e967daf1e07",
     "Checklists/CreateChecklist.Change.cs": "f1a323bffef6b8eaabb5a2d5ff6b9304100ff121a0a5f08df0c83305dccd00c0",
     "Checklists/DescribeChecklist.Change.cs": "6ba822c48caba538460e04158bc46643bac888a4ac5a449472239cfbc3566811",
     "Checklists/PublishChecklist.Change.cs": "73d636fab7e61ef831c9f84f54b98d92eaced3d5fba92f1c47c36ad544394f82",

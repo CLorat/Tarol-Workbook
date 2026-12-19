@@ -29,12 +29,12 @@ public static class ChecklistPreview
                     ? Results.Problem($"A checklist has at most {MaxLength} characters.", statusCode: StatusCodes.Status400BadRequest)
                     : Results.Json(ChecklistParser.Parse(request.Source), ChecklistJson.Default.ParseResult))
             .RequireAuthorization(p => p.RequireRole("admin"))
-            .WithName("previewChecklist")
-            .Produces<ParseResult>()
-            .ProducesProblem(StatusCodes.Status400BadRequest);
+            // not in the OpenAPI document: tarol-codegen takes Tarol's own entries only; the app reads it untyped
+            .ExcludeFromDescription();
 }
 
 /// <summary>The host's own JSON: no reflection.</summary>
 [JsonSerializable(typeof(PreviewRequest))]
+[JsonSerializable(typeof(Microsoft.AspNetCore.Mvc.ProblemDetails))]
 [JsonSourceGenerationOptions(System.Text.Json.JsonSerializerDefaults.Web)]
 public sealed partial class HostJson : JsonSerializerContext;
