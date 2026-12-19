@@ -1,0 +1,101 @@
+name: Deploy
+
+# Deploys an image to the test site (deploy/README.md): Caddy with the password, Workbook and its PostgreSQL in
+# /opt/workbook on the VM; check.lorat.eu (vars.STAGING_DOMAIN) serves Workbook. Called by CI after a push to main published
+# the image; run it by hand with an earlier tag to roll back (the database stays as it is: events are upcast, never
+# rewritten, so an older image reads it only if no event changed since). Taken over from Tarol Atlas.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Image tag (sha-<full commit>).
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Image tag to deploy, e.g. sha-<full commit> of main (rollback: an earlier one; see GHCR for the tags)'
+        required: true
+        type: string
+      reset:
+        description: 'Reset: back up the database, then start on an empty store with the seed (everything entered is gone; the dump stays in /opt/workbook/backups)'
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy to staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: staging
+      url: https://${{ vars.STAGING_DOMAIN || 'check.lorat.eu' }}
+    permissions:
+      contents: read
+      packages: read # the VM pulls the image with this job's token, valid only while the job runs
+    env:
+      TAG: ${{ inputs.tag }}
+      DOMAIN: ${{ vars.STAGING_DOMAIN || 'check.lorat.eu' }}
+      HOST: ${{ secrets.STAGING_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the tag and the secrets
+        env:
+          HAS_KEY: ${{ secrets.STAGING_SSH_KEY != '' }}
+          HAS_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS != '' }}
+          HAS_AUTH: ${{ secrets.STAGING_BASIC_AUTH_USER != '' && secrets.STAGING_BASIC_AUTH_PASSWORD != '' && secrets.STAGING_BASIC_AUTH_HASH != '' }}
+        run: |
+          [[ "$TAG" =~ ^sha-[0-9a-f]{40}$ ]] || { echo "::error::tag must be sha-<full commit>, got '$TAG'"; exit 1; }
+          [[ -n "$HOST" && "$HAS_KEY" == true && "$HAS_KNOWN_HOSTS" == true && "$HAS_AUTH" == true ]] || {
+            echo "::error::the environment 'staging' lacks a secret (deploy/README.md lists them)"; exit 1; }
+      - name: SSH key and the VM's host key
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+          # a key with a passphrase cannot be used here, and ssh would only say "Permission denied (publickey)"
+          ssh-keygen -y -P '' -f ~/.ssh/id_ed25519 > /dev/null 2>&1 || {
+            echo "::error::STAGING_SSH_KEY cannot be read without a passphrase (remove it: ssh-keygen -p -f <key>), or it is not a private key"; exit 1; }
+          printf 'Host staging\n  HostName %s\n  User deploy\n  StrictHostKeyChecking yes\n  BatchMode yes\n' "$HOST" > ~/.ssh/config
+      - name: Copy the stack and write its settings
+        env:
+          AUTH_USER: ${{ secrets.STAGING_BASIC_AUTH_USER }}
+          AUTH_HASH: ${{ secrets.STAGING_BASIC_AUTH_HASH }}
+        run: |
+          scp deploy/staging/compose.yml deploy/staging/Caddyfile deploy/staging/deploy.sh staging:/opt/workbook/
+          # single quotes: compose would read the $ of the bcrypt hash as variables; deploy.sh adds WORKBOOK_DB_PASSWORD
+          printf "WORKBOOK_IMAGE_TAG=%s\nWORKBOOK_DOMAIN=%s\nBASIC_AUTH_USER=%s\nBASIC_AUTH_HASH='%s'\n" \
+              "$TAG" "$DOMAIN" "$AUTH_USER" "$AUTH_HASH" | ssh staging 'umask 077 && cat > /opt/workbook/.env'
+      - name: Back up, pull, start, and wait until Workbook kept its data
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          # only a deploy started by hand can reset; called from CI after a push, event_name is the caller's (push) and the
+          # input doesn't exist
+          RESET: ${{ github.event_name == 'workflow_dispatch' && inputs.reset == true }}
+        run: |
+          args=()
+          [[ "$RESET" == true ]] && args=(--reset)
+          echo "reset: $RESET"
+          printf '%s\n%s\n' "$ACTOR" "$GITHUB_TOKEN" | ssh staging /opt/workbook/deploy.sh "${args[@]}"
+      - name: Health check through the proxy (TLS, the lock, the app)
+        env:
+          AUTH_USER: ${{ secrets.STAGING_BASIC_AUTH_USER }}
+          AUTH_PASSWORD: ${{ secrets.STAGING_BASIC_AUTH_PASSWORD }}
+        run: deploy/staging/check.sh "$DOMAIN"
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519

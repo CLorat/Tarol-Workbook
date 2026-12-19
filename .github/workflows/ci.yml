@@ -1,0 +1,248 @@
+name: CI
+
+# The model, the .NET backend and the web app on every push and pull request: the generated code is what the model gives,
+# the backend builds with warnings as errors and its tests pass, the web app passes format, lint, typecheck, unit tests and
+# the build (with the 500 kB chunk budget), and the end-to-end and accessibility tests pass on the seeded host (a phone for
+# the worker, a laptop for the admin). The container image is built and run with PostgreSQL. On a push to main, once every
+# job passed, the tested image is published to GHCR as tarol-workbook:sha-<commit> and :main and deployed to the test site
+# check.lorat.eu (deploy.yml). Every image comes from GHCR: Microsoft's, or the mirror of the Docker Hub images
+# (ghcr.io/clorat/mirror, filled by Tarol Atlas's CI). Taken over from Tarol Atlas; actions are pinned to full SHAs.
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # main is never cancelled: a cancelled run could stop between publishing and deploying
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  repository:
+    name: repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: No trailing whitespace or conflict markers
+        run: git diff --check "$(git hash-object -t tree /dev/null)" HEAD
+      - name: Every Markdown link to a file in the repository resolves
+        run: |
+          status=0
+          while IFS= read -r file; do
+            dir=$(dirname "$file")
+            while IFS= read -r target; do
+              case "$target" in http*|mailto:*|\#*) continue ;; esac
+              path="${target%%#*}"
+              [[ -e "$dir/$path" ]] || { echo "::error file=$file::broken link: $target"; status=1; }
+            done < <(grep -oE '\]\([^)]+\)' "$file" | sed -E 's/^\]\(//; s/\)$//')
+          done < <(git ls-files '*.md')
+          exit $status
+      - name: The test site's deploy keeps the data: backups, resets only by hand
+        run: deploy/staging/deploy.test.sh
+
+  backend:
+    name: model and backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read # @clorat/tarol and the Tarol NuGet packages on GitHub Packages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ui/.nvmrc
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: The generated code (net/, the UI manifest, the tarol-model skill) is what the model gives
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm ci --ignore-scripts
+          npm run model:verify
+      - name: Build with warnings as errors and run the tests
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          # test containers, once there are any, come from the mirror on GHCR
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          dotnet nuget update source github --configfile nuget.config --username github-actions \
+            --password "$GITHUB_TOKEN" --store-password-in-clear-text
+          dotnet build net/Workbook.slnx -c Release
+          dotnet test --solution net/Workbook.slnx -c Release --no-build
+
+  ui:
+    name: web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read # the @clorat UI packages and the Tarol NuGet packages on GitHub Packages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ui/.nvmrc
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build the host (Tarol packages from GitHub Packages)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dotnet nuget update source github --configfile nuget.config --username github-actions \
+            --password "$GITHUB_TOKEN" --store-password-in-clear-text
+          dotnet build net/Workbook.Host
+      - name: Install the web app and a browser
+        working-directory: ui
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: The typed client is what the host's OpenAPI document gives
+        working-directory: ui
+        run: pnpm api:verify
+      - name: Format, lint, typecheck, unit tests, build (500 kB chunk budget)
+        working-directory: ui
+        run: pnpm verify
+      - name: End-to-end and accessibility tests (seeded host, built app)
+        working-directory: ui
+        run: pnpm e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-report
+          path: |
+            ui/playwright-report
+            ui/test-results
+          retention-days: 14
+
+  image:
+    name: container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read # the @clorat npm packages and the Tarol NuGet packages, as a build secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          # node and PostgreSQL come from the mirror on GHCR
+          printf '%s' "$NODE_AUTH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          docker build --secret id=packages_token,env=NODE_AUTH_TOKEN -t tarol-workbook .
+      - name: With PostgreSQL, the seed goes in once and what is entered outlives a new container
+        working-directory: deploy/workbook
+        env:
+          WORKBOOK_DB_PASSWORD: ci-only
+          WORKBOOK_PORT: '8080'
+        run: |
+          set -euo pipefail
+          wait_for() { for _ in $(seq 120); do curl -sf "$1" -o /tmp/answer.json && return 0; sleep 1; done; return 1; }
+          docker compose up -d
+          wait_for http://127.0.0.1:8080/api/me
+          # a list answers 503 until its projection has caught up after the seed
+          wait_for "http://127.0.0.1:8080/api/checklists?limit=50"
+          # jq, not grep: the JSON writes the dash of the title as \u2013
+          jq -e 'any(.items[]; .title == "Inbound – standard")' /tmp/answer.json
+          curl -sf -X POST -H 'content-type: application/json' http://127.0.0.1:8080/api/checklists \
+            -d '{"title":"Kept across a new container","customer":null,"description":null}'
+          docker compose down
+          docker compose up -d
+          wait_for http://127.0.0.1:8080/api/me
+          # grep reads files, never a pipe: under pipefail, grep -q quitting early fails the writer with SIGPIPE
+          for _ in $(seq 60); do
+            curl -sf "http://127.0.0.1:8080/api/checklists?limit=50" -o /tmp/lists.json || true
+            grep -q 'Kept across a new container' /tmp/lists.json && break
+            sleep 1
+          done
+          grep -q 'Kept across a new container' /tmp/lists.json
+          docker compose logs --no-color workbook > /tmp/workbook.log
+          grep -q 'The store holds data; the seed /app/seed/checklists.json is not loaded' /tmp/workbook.log
+          # the seed's completed run gives its PDF from the database
+          wait_for "http://127.0.0.1:8080/api/runs?state=Completed&limit=1"
+          run=$(jq -r '.items[0].id' /tmp/answer.json)
+          curl -sf "http://127.0.0.1:8080/api/runs/$run/pdf" -o /tmp/run.pdf
+          head -c 5 /tmp/run.pdf | grep -q '%PDF-'
+      - if: always()
+        working-directory: deploy/workbook
+        env:
+          WORKBOOK_DB_PASSWORD: ci-only
+        run: docker compose logs --no-color > /tmp/compose.log; tail -200 /tmp/compose.log
+      - name: Keep the tested image for publishing
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save tarol-workbook | gzip -1 > workbook-image.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: image-workbook
+          path: workbook-image.tar.gz
+          retention-days: 1
+
+  publish:
+    name: publish the image
+    # only after every check passed, only for main: the image that was tested, tagged with the commit
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [repository, backend, ui, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io/clorat with this job's token
+    outputs:
+      tag: ${{ steps.push.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-workbook
+      - name: Push to GHCR
+        id: push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          tag="sha-${GITHUB_SHA}"
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          gunzip -c workbook-image.tar.gz | docker load
+          for t in "$tag" main; do
+            docker tag tarol-workbook "ghcr.io/clorat/tarol-workbook:$t"
+            docker push --quiet "ghcr.io/clorat/tarol-workbook:$t"
+          done
+          docker logout ghcr.io
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: deploy
+    needs: publish
+    permissions:
+      contents: read
+      packages: read # the VM pulls with the deploy job's token
+    uses: ./.github/workflows/deploy.yml
+    with:
+      tag: ${{ needs.publish.outputs.tag }}
+    secrets: inherit
