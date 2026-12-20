@@ -4,8 +4,8 @@ name: CI
 # the backend builds with warnings as errors and its tests pass, the web app passes format, lint, typecheck, unit tests and
 # the build (with the 500 kB chunk budget), and the end-to-end and accessibility tests pass on the seeded host (a phone for
 # the worker, a laptop for the admin). The container image is built and run with PostgreSQL. On a push to main, once every
-# job passed, the tested image is published to GHCR as tarol-workbook:sha-<commit> and :main and deployed to the test site
-# check.lorat.eu (deploy.yml). Every image comes from GHCR: Microsoft's, or the mirror of the Docker Hub images
+# job passed, the tested image is published to GHCR as tarol-workbook:sha-<commit> and :main; the private repository
+# CLorat/tarol-deploy deploys it to the test site check.dev.lorat.eu (W-13). Every image comes from GHCR: Microsoft's, or the mirror of the Docker Hub images
 # (ghcr.io/clorat/mirror, filled by Tarol Atlas's CI). Taken over from Tarol Atlas; actions are pinned to full SHAs.
 
 on:
@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  # main is never cancelled: a cancelled run could stop between publishing and deploying
+  # main is never cancelled: a cancelled run could stop before publishing the tested image
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -49,8 +49,6 @@ jobs:
             done < <(grep -oE '\]\([^)]+\)' "$file" | sed -E 's/^\]\(//; s/\)$//')
           done < <(git ls-files '*.md')
           exit $status
-      - name: The test site's deploy keeps the data (backups, resets only by hand)
-        run: deploy/staging/deploy.test.sh
 
   backend:
     name: model and backend
@@ -214,8 +212,6 @@ jobs:
     permissions:
       contents: read
       packages: write # push to ghcr.io/clorat with this job's token
-    outputs:
-      tag: ${{ steps.push.outputs.tag }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -234,15 +230,3 @@ jobs:
             docker push --quiet "ghcr.io/clorat/tarol-workbook:$t"
           done
           docker logout ghcr.io
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-  deploy:
-    name: deploy
-    needs: publish
-    permissions:
-      contents: read
-      packages: read # the VM pulls with the deploy job's token
-    uses: ./.github/workflows/deploy.yml
-    with:
-      tag: ${{ needs.publish.outputs.tag }}
-    secrets: inherit

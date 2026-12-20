@@ -22,7 +22,6 @@ cd ui && pnpm install --frozen-lockfile
 pnpm api:generate                                 # after a backend change: openapi.json → src/lib/api.ts
 pnpm verify                                       # format, lint, typecheck, unit tests, build (500 kB chunk budget)
 pnpm e2e                                          # Playwright on the seeded host: a phone for the worker, a laptop for the admin
-deploy/staging/deploy.test.sh                     # the deploy script against a fake docker
 ```
 
 GitHub Packages needs a token with `read:packages` in `NODE_AUTH_TOKEN` (npm) and for NuGet (`nuget.config`).
@@ -37,7 +36,7 @@ GitHub Packages needs a token with `read:packages` in `NODE_AUTH_TOKEN` (npm) an
 | `net/Workbook.Tests/` | xUnit tests; `Workbook.Model.Tests.cs` is generated |
 | `ui/src/lib/` | `Start`, `Runner`, `ItemCard`/`ItemTree` (the phone), `Editor`, `ChecklistView`, `checklist.ts` (the rules' mirror); `tarol/` and `api.ts` are generated |
 | `seed/checklists.json` | the example checklists and runs, loaded into an empty store |
-| `deploy/` | the image with PostgreSQL, and the test site check.lorat.eu |
+| `deploy/` | the image with PostgreSQL on your own machine; the test site is deployed by CLorat/tarol-deploy |
 
 ## Rules
 
