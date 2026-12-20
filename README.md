@@ -20,7 +20,7 @@ checklist is kept and can be downloaded as a PDF.
 - Load space temperature {number °C 2..7}
 ```
 
-The test site is <https://check.lorat.eu> ([deploy/README.md](deploy/README.md)). Building and testing:
+The test site is <https://check.dev.lorat.eu>, deployed by CLorat/tarol-deploy ([deploy/README.md](deploy/README.md)). Building and testing:
 [AGENTS.md](AGENTS.md). Where the work stands: [PROGRESS.md](PROGRESS.md).
 
 Built on [Tarol](https://github.com/CLorat/Tarol-Net): .NET 11 with event sourcing, a model in the Tarol language, Svelte 5.
