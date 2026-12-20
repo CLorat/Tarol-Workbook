@@ -9,7 +9,7 @@
 | Admin editor: text with line numbers, the server parser's live preview and mistakes, save, publish | done; e2e on a laptop |
 | Phone runner: start with reference and name, items by kind, conditions, deviation notes, progress, complete | done; e2e on a Pixel 7 viewport with axe |
 | Completed runs: list, read-only answers, PDF (A4, deviations highlighted, page numbers, Europe/Berlin times) | done |
-| Image with PostgreSQL, CI, deploy to check.lorat.eu | written; the image and the staging stack run locally [verified]; the first deploy needs the owner's setup (deploy/README.md) |
+| Image with PostgreSQL, CI, deploy to check.lorat.eu | CI publishes the image from `main` [verified]; deploy on Atlas's VM behind its Caddy, waiting for the owner's setup (deploy/README.md) |
 
 ## Not yet
 

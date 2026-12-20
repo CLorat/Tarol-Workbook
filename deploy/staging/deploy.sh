@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs on the VM in /opt/workbook, called by .github/workflows/deploy.yml over SSH after it copied compose.yml, Caddyfile and
-# this script and wrote .env (WORKBOOK_IMAGE_TAG and the rest). Reads the GitHub user and the job's GITHUB_TOKEN (packages:
+# Runs on Tarol Atlas's VM in /opt/atlas/workbook, called by .github/workflows/deploy.yml over SSH after it copied compose.yml
+# and this script and wrote .env (WORKBOOK_IMAGE_TAG). Atlas's Caddy is the proxy: it reaches Workbook on the network edge. Reads the GitHub user and the job's GITHUB_TOKEN (packages:
 # read, valid only while the job runs) from stdin, one per line, and logs docker in to GHCR only for the pull.
 #
 #   printf '%s\n%s\n' "$GITHUB_ACTOR" "$GITHUB_TOKEN" | deploy.sh [--reset]
@@ -31,13 +31,16 @@ unset token
 # a database that exists, it can't be made up again: stop rather than start Workbook with a password the database refuses.
 if [[ ! -s .db-password ]]; then
   if docker volume inspect workbook-staging_workbook-db >/dev/null 2>&1; then
-    echo "the database volume exists but /opt/workbook/.db-password is missing; restore it (deploy/README.md)" >&2
+    echo "the database volume exists but /opt/atlas/workbook/.db-password is missing; restore it (deploy/README.md)" >&2
     exit 1
   fi
   od -An -N24 -tx1 /dev/urandom | tr -d ' \n' > .db-password
 fi
 sed -i '/^WORKBOOK_DB_PASSWORD=/d' .env
 printf 'WORKBOOK_DB_PASSWORD=%s\n' "$(cat .db-password)" >> .env
+
+# the network Atlas's Caddy reaches Workbook on; whichever stack deploys first creates it
+docker network inspect edge >/dev/null 2>&1 || docker network create edge >/dev/null
 
 # The number of events in the store, 0 before Workbook first created its table. A count psql can't give is never 0: psql's
 # error goes to stderr, the count is tried a few times, then it fails (Atlas once read "1028 before, 0 after" from a failed
@@ -80,13 +83,6 @@ fi
 
 docker compose pull --quiet
 docker compose up -d --remove-orphans
-# Caddy reads its Caddyfile only when it starts, and compose doesn't see a changed bind-mounted file: recreate it when the
-# Caddyfile changed since the last deploy. Its certificates stay in the volume caddy-data.
-caddyfile=$(sha256sum Caddyfile)
-if [[ "$caddyfile" != "$(cat .caddyfile.sha256 2>/dev/null || true)" ]]; then
-  docker compose up -d --force-recreate --no-deps caddy
-  printf '%s\n' "$caddyfile" > .caddyfile.sha256
-fi
 
 container=$(docker compose ps -q workbook)
 status=starting
@@ -101,5 +97,4 @@ after=$(events) || { echo "the events could not be counted after the start ($bef
 echo "events in the store: $before before, $after after"
 (( after >= before )) || { echo "the store lost events: $before before, $after after" >&2; exit 1; }
 
-# Unused images built more than a week ago go (until = creation time); a rollback to an older tag pulls it again.
-docker image prune --all --force --filter "until=168h" >/dev/null
+# Unused images are pruned by Atlas's deploy, which runs on the same VM.

@@ -1,7 +1,8 @@
 name: Deploy
 
-# Deploys an image to the test site (deploy/README.md): Caddy with the password, Workbook and its PostgreSQL in
-# /opt/workbook on the VM; check.lorat.eu (vars.STAGING_DOMAIN) serves Workbook. Called by CI after a push to main published
+# Deploys an image to the test site (deploy/README.md): Workbook and its PostgreSQL in /opt/atlas/workbook on Tarol Atlas's
+# VM, behind Atlas's Caddy (TLS and the password), which routes check.lorat.eu (vars.STAGING_DOMAIN) to it on the network
+# edge. The secrets are the same values as Atlas's environment "staging" (the VM, its deploy key, the lock). Called by CI after a push to main published
 # the image; run it by hand with an earlier tag to roll back (the database stays as it is: events are upcast, never
 # rewritten, so an older image reads it only if no event changed since). Taken over from Tarol Atlas.
 on:
@@ -18,7 +19,7 @@ on:
         required: true
         type: string
       reset:
-        description: 'Reset: back up the database, then start on an empty store with the seed (everything entered is gone; the dump stays in /opt/workbook/backups)'
+        description: 'Reset: back up the database, then start on an empty store with the seed (everything entered is gone; the dump stays in /opt/atlas/workbook/backups)'
         required: false
         default: false
         type: boolean
@@ -26,6 +27,7 @@ on:
 permissions: {}
 
 concurrency:
+  # one Workbook deploy at a time (a group holds within a repository; Atlas's deploys touch only their own stack)
   group: deploy-staging
   cancel-in-progress: false
 
@@ -52,7 +54,7 @@ jobs:
         env:
           HAS_KEY: ${{ secrets.STAGING_SSH_KEY != '' }}
           HAS_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS != '' }}
-          HAS_AUTH: ${{ secrets.STAGING_BASIC_AUTH_USER != '' && secrets.STAGING_BASIC_AUTH_PASSWORD != '' && secrets.STAGING_BASIC_AUTH_HASH != '' }}
+          HAS_AUTH: ${{ secrets.STAGING_BASIC_AUTH_USER != '' && secrets.STAGING_BASIC_AUTH_PASSWORD != '' }}
         run: |
           [[ "$TAG" =~ ^sha-[0-9a-f]{40}$ ]] || { echo "::error::tag must be sha-<full commit>, got '$TAG'"; exit 1; }
           [[ -n "$HOST" && "$HAS_KEY" == true && "$HAS_KNOWN_HOSTS" == true && "$HAS_AUTH" == true ]] || {
@@ -71,14 +73,12 @@ jobs:
             echo "::error::STAGING_SSH_KEY cannot be read without a passphrase (remove it: ssh-keygen -p -f <key>), or it is not a private key"; exit 1; }
           printf 'Host staging\n  HostName %s\n  User deploy\n  StrictHostKeyChecking yes\n  BatchMode yes\n' "$HOST" > ~/.ssh/config
       - name: Copy the stack and write its settings
-        env:
-          AUTH_USER: ${{ secrets.STAGING_BASIC_AUTH_USER }}
-          AUTH_HASH: ${{ secrets.STAGING_BASIC_AUTH_HASH }}
         run: |
-          scp deploy/staging/compose.yml deploy/staging/Caddyfile deploy/staging/deploy.sh staging:/opt/workbook/
-          # single quotes: compose would read the $ of the bcrypt hash as variables; deploy.sh adds WORKBOOK_DB_PASSWORD
-          printf "WORKBOOK_IMAGE_TAG=%s\nWORKBOOK_DOMAIN=%s\nBASIC_AUTH_USER=%s\nBASIC_AUTH_HASH='%s'\n" \
-              "$TAG" "$DOMAIN" "$AUTH_USER" "$AUTH_HASH" | ssh staging 'umask 077 && cat > /opt/workbook/.env'
+          # /opt/atlas belongs to the deploy user (Atlas's cloud-init), so Workbook's folder needs no root
+          ssh staging 'install -d -m 0750 /opt/atlas/workbook'
+          scp deploy/staging/compose.yml deploy/staging/deploy.sh staging:/opt/atlas/workbook/
+          # deploy.sh adds WORKBOOK_DB_PASSWORD
+          printf 'WORKBOOK_IMAGE_TAG=%s\n' "$TAG" | ssh staging 'umask 077 && cat > /opt/atlas/workbook/.env'
       - name: Back up, pull, start, and wait until Workbook kept its data
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -90,8 +90,8 @@ jobs:
           args=()
           [[ "$RESET" == true ]] && args=(--reset)
           echo "reset: $RESET"
-          printf '%s\n%s\n' "$ACTOR" "$GITHUB_TOKEN" | ssh staging /opt/workbook/deploy.sh "${args[@]}"
-      - name: Health check through the proxy (TLS, the lock, the app)
+          printf '%s\n%s\n' "$ACTOR" "$GITHUB_TOKEN" | ssh staging /opt/atlas/workbook/deploy.sh "${args[@]}"
+      - name: Health check through Atlas's proxy (TLS, the lock, the app)
         env:
           AUTH_USER: ${{ secrets.STAGING_BASIC_AUTH_USER }}
           AUTH_PASSWORD: ${{ secrets.STAGING_BASIC_AUTH_PASSWORD }}

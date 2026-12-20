@@ -24,6 +24,7 @@ case "$*" in
   "compose ps -q workbook") echo workbook ;;
   inspect*) echo healthy ;;
   "volume inspect"*) exit 1 ;;
+  "network inspect"*) [[ "${EDGE:-}" == up ]] || exit 1 ;;
 esac
 exit 0
 FAKE
@@ -33,7 +34,7 @@ failures=0
 run() { # name, expected exit, PG_UP, DUMP_FAILS, args…
   local name=$1 expected=$2 dir="$work/$1"
   mkdir -p "$dir"
-  cp "$here/deploy.sh" "$here/Caddyfile" "$dir/"
+  cp "$here/deploy.sh" "$dir/"
   printf 'WORKBOOK_IMAGE_TAG=sha-x\n' > "$dir/.env"
   printf 'secret\n' > "$dir/.db-password"
   : > "$dir/log"
@@ -55,6 +56,12 @@ run plain 0 true false
 expect plain "keeps the volume" bash -c "! grep -q 'volume rm' '$work/plain/log'"
 expect plain "counts the events" grep -q '107 before, 107 after' "$work/plain/out"
 expect plain "adds the database password to .env" grep -qx 'WORKBOOK_DB_PASSWORD=secret' "$work/plain/.env"
+expect plain "creates the shared network when it is missing" grep -q 'network create edge' "$work/plain/log"
+EDGE=up run edge-there 0 true false
+expect edge-there "keeps the network Atlas made" bash -c "! grep -q 'network create' '$work/edge-there/log'"
+expect workflow "Workbook joins edge as workbook, which Atlas's Caddyfile routes to" \
+  bash -c "grep -A3 'edge:' '$here/compose.yml' | grep -q 'aliases: \\[workbook\\]'"
+expect workflow "Workbook publishes no port (Atlas's Caddy holds 80 and 443)" bash -c "! grep -q 'ports:' '$here/compose.yml'"
 expect plain "dumps before it pulls" bash -c "d=\$(grep -n pg_dump '$work/plain/log' | head -1 | cut -d: -f1); \
   p=\$(grep -n 'compose pull' '$work/plain/log' | head -1 | cut -d: -f1); [[ -n \$d && -n \$p && \$d -lt \$p ]]"
 

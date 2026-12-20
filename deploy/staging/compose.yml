@@ -1,29 +1,12 @@
-# The test site: Caddy with automatic TLS and one password in front of Workbook at WORKBOOK_DOMAIN (check.lorat.eu), and
-# Workbook's PostgreSQL on the named volume workbook-db. Only Caddy publishes ports.
+# Workbook on the test site: Workbook and its PostgreSQL (data on the named volume workbook-db) on Tarol Atlas's VM. The proxy
+# (Caddy, TLS, the password) is Atlas's stack in /opt/atlas: this stack publishes no port and joins the shared network
+# "edge" as workbook, which Atlas's Caddyfile routes WORKBOOK_DOMAIN (check.lorat.eu) to, as it does for Atlas's legacy
+# catalogue (deploy/README.md).
 #
-# On the VM in /opt/workbook, written by the deploy job; .env (never committed): WORKBOOK_IMAGE_TAG, WORKBOOK_DOMAIN,
-# BASIC_AUTH_USER, BASIC_AUTH_HASH from the environment's secrets, and WORKBOOK_DB_PASSWORD, which deploy.sh adds from a file
-# it generated on the first deploy.
+# On the VM in /opt/atlas/workbook, written by the deploy job; .env (never committed): WORKBOOK_IMAGE_TAG, and
+# WORKBOOK_DB_PASSWORD, which deploy.sh adds from a file it generated on the first deploy.
 name: workbook-staging
 services:
-  caddy:
-    image: ghcr.io/clorat/mirror/caddy:2.10
-    restart: unless-stopped
-    ports:
-      - '80:80'
-      - '443:443'
-      - '443:443/udp'
-    environment:
-      WORKBOOK_DOMAIN: ${WORKBOOK_DOMAIN:?set WORKBOOK_DOMAIN}
-      BASIC_AUTH_USER: ${BASIC_AUTH_USER:?set BASIC_AUTH_USER}
-      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH:?set BASIC_AUTH_HASH}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data # certificates: kept across deploys, or Let's Encrypt's rate limits are reached
-      - caddy-config:/config
-    depends_on:
-      - workbook
-
   workbook:
     image: ${REGISTRY:-ghcr.io/clorat}/tarol-workbook:${WORKBOOK_IMAGE_TAG:?set WORKBOOK_IMAGE_TAG}
     restart: unless-stopped
@@ -31,7 +14,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      # one fixed test user for everyone who passes the lock, with both roles; X-Dev-Roles is ignored (WorkbookSignIn).
+      # one fixed test user for everyone who passes Atlas's lock, with both roles; X-Dev-Roles is ignored (WorkbookSignIn).
       # Who filled in a checklist is the name typed when starting it.
       ASPNETCORE_ENVIRONMENT: Staging
       Workbook__TestUser__User: test
@@ -39,6 +22,10 @@ services:
       Workbook__TimeZone: Europe/Berlin
       # at most 50 of PostgreSQL's 150 connections, so the deploy's psql and pg_dump still get in (Atlas's D-71)
       ConnectionStrings__Workbook: Host=postgres;Username=workbook;Password=${WORKBOOK_DB_PASSWORD:?set WORKBOOK_DB_PASSWORD};Database=workbook;Maximum Pool Size=50
+    networks:
+      default:
+      edge:
+        aliases: [workbook]
 
   postgres:
     image: ghcr.io/clorat/mirror/postgres:17-alpine
@@ -56,7 +43,10 @@ services:
     volumes:
       - workbook-db:/var/lib/postgresql/data
 
+networks:
+  # shared with Atlas's stack (its Caddy); deploy.sh creates it when it is missing
+  edge:
+    external: true
+
 volumes:
-  caddy-data:
-  caddy-config:
   workbook-db:
