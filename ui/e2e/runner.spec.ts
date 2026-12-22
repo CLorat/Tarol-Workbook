@@ -95,3 +95,53 @@ test('a changed answer replaces the earlier one and survives a reload', async ({
     await expect(item(page, 'load-space-temperature').getByText('✓ 9 °C')).toBeVisible();
     await expect(item(page, 'load-space-temperature')).toHaveClass(/deviation/);
 });
+
+test('a repeat asks per carton, and an answer shows a whole section with rows the worker adds', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Find a checklist').fill('Returns');
+    await page.getByRole('button', { name: /Returns – Nordhafen Textil/ }).click();
+    await page.getByLabel('Delivery note or reference').fill('RT-E2E-1');
+    await page.getByLabel('Your name').fill('Sam Example');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('heading', { name: /Returns – Nordhafen Textil/, level: 1 })).toBeVisible();
+
+    await typeAnswer(page, 'return-note-number', 'RN-77');
+    await typeAnswer(page, 'cartons-announced', '2');
+    await typeAnswer(page, 'cartons-received', '2');
+    // one heading and one set of questions per carton
+    await expect(page.getByRole('heading', { name: 'Carton 1', level: 3 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Carton 2', level: 3 })).toBeVisible();
+    await typeAnswer(page, 'carton\\.1\\.carton-label', 'C-1');
+    await typeAnswer(page, 'carton\\.2\\.carton-label', 'C-2');
+    await choose(page, 'carton\\.1\\.condition-of-the-goods', 'as new');
+    // a used carton deviates: a note, then the questions below it for that carton only
+    const second = item(page, 'carton\\.2\\.condition-of-the-goods');
+    await second.getByRole('button', { name: 'used', exact: true }).click();
+    await second.getByLabel('Note').fill('Worn, tags removed.');
+    await second.getByRole('button', { name: 'Save' }).click();
+    await choose(page, 'carton\\.2\\.sorted-to', 'B-stock');
+    await expect(item(page, 'carton\\.1\\.sorted-to')).toHaveCount(0);
+    await tick(page, 'carton\\.2\\.photo-of-the-goods-taken');
+
+    // transport damage: a whole section shows, with photos the worker adds
+    await expect(page.getByRole('heading', { name: 'Transport damage' })).toHaveCount(0);
+    await item(page, 'damage-from-the-transport').getByRole('button', { name: 'Yes', exact: true }).click();
+    await item(page, 'damage-from-the-transport').getByLabel('Note').fill('Two cartons crushed.');
+    await item(page, 'damage-from-the-transport').getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { name: 'Transport damage', level: 2 })).toBeVisible();
+    await typeAnswer(page, 'carrier', 'Nordhafen Logistik');
+    await page.getByRole('button', { name: 'Add photo' }).click();
+    await expect(page.getByRole('heading', { name: 'Photo 1', level: 3 })).toBeVisible();
+    await typeAnswer(page, 'photo\\.1\\.what-the-photo-shows', 'Crushed carton C-2');
+    await tick(page, 'returns-booked-in-the-wms');
+    await page.screenshot({ path: 'test-results/phone-repeat.png', fullPage: true });
+
+    await page.getByRole('button', { name: 'Complete the checklist' }).click();
+    await expect(page.getByText('Completed. The checklist is saved.').first()).toBeVisible();
+    await expect(page.getByText('Carton 2')).toBeVisible();
+    await expect(page.getByText('Crushed carton C-2')).toBeVisible();
+    await page.screenshot({ path: 'test-results/phone-repeat-completed.png', fullPage: true });
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download PDF' }).click();
+    await (await download).saveAs('test-results/returns.pdf');
+});

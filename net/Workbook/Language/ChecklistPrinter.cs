@@ -155,7 +155,7 @@ public static class ChecklistPrinter
         {
             var values = condition.Deviation ? "deviation"
                 : condition.Ranged ? (condition.Min == condition.Max ? Format(condition.Min) : $"{Format(condition.Min)}..{Format(condition.Max)}")
-                : string.Join(" / ", condition.Values);
+                : string.Join(Or(condition.Values), condition.Values);
             return condition.Of is null && condition.Not ? "not " + values : values;
         }
 
@@ -167,6 +167,10 @@ public static class ChecklistPrinter
                 ? target.Label
                 : key;
         }
+
+        // "damaged or rejected", as people say it; "a / b" when an option itself holds " or "
+        private static string Or(IReadOnlyList<string> values) =>
+            values.Any(v => v.Contains(" or ", StringComparison.OrdinalIgnoreCase)) ? " / " : " or ";
 
         private void Line(int indent, string line) => text.Append(' ', indent).Append(line).Append('\n');
 

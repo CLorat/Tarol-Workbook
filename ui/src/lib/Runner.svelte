@@ -73,6 +73,10 @@
         return item.repeat?.noun ?? item.label;
     }
 
+    function capitalized(text: string): string {
+        return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
     async function finish(): Promise<void> {
         const result = await complete.run({ run: id as RunId });
         if (result?.ok) scrollTo({ top: 0 });
@@ -141,7 +145,7 @@
                                     {@const count = rowCount(row.asked)}
                                     <li class="rows" style:--depth={row.asked.depth} class:inner={row.asked.depth > 0}>
                                         <span id={`item-${row.asked.key}`}>
-                                            {t('run.rows', { noun: noun(row.asked.item), count })}
+                                            {t('run.rows', { noun: capitalized(noun(row.asked.item)), count })}
                                         </span>
                                         <Button
                                             disabled={pending !== null || count >= maxInstances}

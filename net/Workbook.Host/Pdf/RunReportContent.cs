@@ -93,7 +93,7 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
                 answers.TryGetValue(asked.Key, out var answer);
                 items.Add(new ReportItem(
                     asked.Depth,
-                    (item.Kind == ItemKind.Repeat ? $"Number of {item.Repeat!.Noun} rows" : item.Label) + (item.Optional ? " (optional)" : ""),
+                    (item.Kind == ItemKind.Repeat ? $"{char.ToUpperInvariant(item.Repeat!.Noun[0])}{item.Repeat.Noun[1..]} rows added" : item.Label) + (item.Optional ? " (optional)" : ""),
                     answer is null ? "—" : Shown(item, answer.Value.Value),
                     answer is not null,
                     answer is { Deviation: true } ? "DEVIATION" + Expected(item) : null,

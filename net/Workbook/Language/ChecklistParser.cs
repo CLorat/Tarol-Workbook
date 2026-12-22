@@ -413,9 +413,7 @@ public static partial class ChecklistParser
                 case ItemKind.YesNo or ItemKind.OneOf or ItemKind.ManyOf:
                 {
                     var options = target.Kind == ItemKind.YesNo ? ["yes", "no"] : target.Options;
-                    // the whole text first: an option may hold " or "
-                    var exact = options.FirstOrDefault(o => o.Equals(text, StringComparison.OrdinalIgnoreCase));
-                    var values = exact is not null ? [exact] : Values(text);
+                    var values = Choose(text, options);
                     var shown = new List<string>();
                     foreach (var value in values)
                     {
@@ -437,8 +435,13 @@ public static partial class ChecklistParser
             }
         }
 
-        private static List<string> Values(string text) =>
-            Or().Split(text).SelectMany(v => Slash().Split(v)).Select(v => v.Trim()).Where(v => v.Length > 0).ToList();
+        // "a or b", "a / b": split at slashes, then at " or " unless the piece is an option itself (an option may hold " or ")
+        private static List<string> Choose(string text, IReadOnlyList<string> options) =>
+            Slash().Split(text).Select(v => v.Trim()).Where(v => v.Length > 0)
+                .SelectMany(v => options.Any(o => o.Equals(v, StringComparison.OrdinalIgnoreCase))
+                    ? [v]
+                    : Or().Split(v).Select(w => w.Trim()).Where(w => w.Length > 0))
+                .ToList();
 
         // For each pallet: / For each pallet in Pallets received: / For each pallet, as many as needed:
         private Node? For(string line, int indent, Node? parent, int number)
@@ -557,7 +560,7 @@ public static partial class ChecklistParser
         {
             var parts = spec.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             var typed = false;
-            List<string>? expect = null;
+            string? expect = null;
             foreach (var part in parts)
             {
                 var lower = part.ToLowerInvariant();
@@ -580,8 +583,8 @@ public static partial class ChecklistParser
                 }
                 if (lower.StartsWith("expect ", StringComparison.Ordinal))
                 {
-                    expect = Values(part[7..]);
-                    if (expect.Count == 0)
+                    expect = part[7..].Trim();
+                    if (expect.Length == 0)
                     {
                         Error(line, "Say which answer is expected: expect yes.");
                         return false;
@@ -604,7 +607,7 @@ public static partial class ChecklistParser
                 switch (item.Kind)
                 {
                     case ItemKind.YesNo:
-                        var lowered = expect.Select(e => e.ToLowerInvariant()).ToList();
+                        var lowered = Choose(expect, ["yes", "no"]).Select(e => e.ToLowerInvariant()).ToList();
                         if (lowered.Any(e => e is not ("yes" or "no")))
                         {
                             Error(line, "A yes / no question expects yes or no: yes / no, expect yes.");
@@ -613,7 +616,7 @@ public static partial class ChecklistParser
                         item.Expect.AddRange(lowered.Distinct());
                         break;
                     case ItemKind.OneOf:
-                        foreach (var e in expect)
+                        foreach (var e in Choose(expect, item.Options))
                         {
                             var option = item.Options.FirstOrDefault(o => o.Equals(e, StringComparison.OrdinalIgnoreCase));
                             if (option is null)

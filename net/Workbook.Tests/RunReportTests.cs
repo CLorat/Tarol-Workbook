@@ -93,7 +93,7 @@ public sealed class RunReportTests
         var unloading = content.Sections[1].Items;
         Assert.Equal(
             [(0, "Pallets", false), (0, "Pallet 1", true), (1, "Label", false), (0, "Pallet 2", true), (1, "Label", false),
-             (0, "Number of damage rows", false), (0, "Damage 1", true), (1, "What (optional)", false)],
+             (0, "Damage rows added", false), (0, "Damage 1", true), (1, "What (optional)", false)],
             unloading.Select(i => (i.Depth, i.Label, i.Heading)));
         Assert.Equal(["2", "P-1", "P-2", "1", "—"], unloading.Where(i => !i.Heading).Select(i => i.Answer));
     }

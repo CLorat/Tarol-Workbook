@@ -244,6 +244,11 @@ public sealed class ChecklistParserTests
         var printed = ChecklistPrinter.Print(definition);
 
         Assert.Equal(ChecklistParserV1Tests.WithoutLines(definition), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(printed).Definition!));
-        Assert.Equal(Inbound.Replace("If damaged or rejected:", "If damaged / rejected:", StringComparison.Ordinal) + "\n", printed);
+        Assert.Equal(Inbound + "\n", printed);
+        // an option holding " or " keeps the slash, so that it reads back the same
+        var odd = ChecklistParser.Parse("Answer: this or that / other / none, expect this or that / none\n  If this or that / other:\n    Why: text\n").Definition!;
+        Assert.Equal(["this or that", "none"], odd.Find("answer")!.Expect);
+        Assert.Contains("If this or that / other:", ChecklistPrinter.Print(odd), StringComparison.Ordinal);
+        Assert.Equal(ChecklistParserV1Tests.WithoutLines(odd), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(ChecklistPrinter.Print(odd)).Definition!));
     }
 }

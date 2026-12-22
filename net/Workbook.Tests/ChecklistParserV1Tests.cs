@@ -105,7 +105,7 @@ public sealed class ChecklistParserV1Tests
             # Unloading
             Pallets as per delivery note: count
             Pallet condition: ok / damaged / rejected, expect ok
-              If damaged / rejected:
+              If damaged or rejected:
                 What is damaged: many of wrapping / goods / pallet
             Best before: date, optional, #bbd
 

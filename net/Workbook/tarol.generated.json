@@ -1,7 +1,7 @@
 {
   "generator": "tarol",
   "files": {
-    "Checklists/Checklist.Aggregate.cs": "3c1551b93bbdb8cb649603f8cf685709c66547e5c5e82d50ef9ce500b3ee0f7a",
+    "Checklists/Checklist.Aggregate.cs": "db0680375194bc03399a2d8de27bb9bf7b8d5a2e46fd3b6c43f34ba8fdd8e5f5",
     "Checklists/Checklist.Errors.cs": "a073593688cdc3fa24dfc3f9916110a745a877ddd9e64826d514fcc6dac0ca74",
     "Checklists/Checklist.Events.cs": "72e901ca4ebb819cc307092d404a2bff9c7483bf9446aac7072aae5ce332cedd",
     "Checklists/ChecklistDetails.View.cs": "21a330f54a2a0f32bef4f13200324cd5170939df6fb8697aa8333845f7fa19a0",

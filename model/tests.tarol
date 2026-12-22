@@ -20,7 +20,7 @@ test OnlyAPublishedChecklistIsFilledIn {
 test PublishingNumbersTheVersions {
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada
-  given SaveDraft { draft <- "- Plate {text}\n- Seal intact {yes/no, expect yes}\n" } on inbound by ada
+  given SaveDraft { draft <- "Plate: text\nSeal intact: yes / no, expect yes\n" } on inbound by ada
   when PublishChecklist on inbound by ada
   then state Published
   then list Checklists row inbound { currentVersion <- 2  itemCount <- 2 }
@@ -28,7 +28,7 @@ test PublishingNumbersTheVersions {
 
 test ADraftWithMistakesIsNotPublished {
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given SaveDraft { draft <- "- Temperature {number 8..2}\n" } on inbound by ada
+  given SaveDraft { draft <- "Temperature: number 8..2\n" } on inbound by ada
   when PublishChecklist on inbound by ada
   then error DraftInvalid
 }
@@ -43,7 +43,7 @@ test TheSameDraftIsPublishedOnce {
 test ARetiredChecklistIsFrozen {
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given RetireChecklist on inbound by ada
-  when SaveDraft { draft <- "- Plate {text}\n" } on inbound by ada
+  when SaveDraft { draft <- "Plate: text\n" } on inbound by ada
   then error ChecklistRetired
 }
 
@@ -65,7 +65,7 @@ test AnAnswerMustBeAnItemOfTheChecklist {
 
 test ADeviationNeedsANote {
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given SaveDraft { draft <- "- Temperature {number °C 2..8}\n" } on inbound by ada
+  given SaveDraft { draft <- "Temperature: number °C 2..8\n" } on inbound by ada
   given PublishChecklist on inbound by ada
   given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   when AnswerItem { item <- "temperature"  value <- "12" } on run by kim
@@ -74,7 +74,7 @@ test ADeviationNeedsANote {
 
 test ADeviationWithANoteIsCounted {
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given SaveDraft { draft <- "- Temperature {number °C 2..8}\n" } on inbound by ada
+  given SaveDraft { draft <- "Temperature: number °C 2..8\n" } on inbound by ada
   given PublishChecklist on inbound by ada
   given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   when AnswerItem { item <- "temperature"  value <- "12"  note <- "Reefer off; shift lead called" } on run by kim
