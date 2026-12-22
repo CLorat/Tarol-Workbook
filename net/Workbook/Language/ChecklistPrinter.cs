@@ -1,0 +1,177 @@
+using System.Globalization;
+using System.Text;
+
+namespace Workbook.Language;
+
+/// <summary>
+/// Writes a definition as text in today's format, which <see cref="ChecklistParser"/> reads back to the same definition. The
+/// editor uses it to take a text in the first format (<c>- Item {kind}</c>) over (<see cref="ParseResult.Converted"/>).
+/// </summary>
+public static class ChecklistPrinter
+{
+    /// <summary>The text of a definition.</summary>
+    /// <param name="definition">The definition.</param>
+    /// <returns>The text, ending with a newline.</returns>
+    public static string Print(ChecklistDefinition definition)
+    {
+        var writer = new Writer(definition);
+        foreach (var section in definition.Sections)
+            writer.Section(section);
+        return writer.ToString();
+    }
+
+    private sealed class Writer(ChecklistDefinition definition)
+    {
+        private readonly StringBuilder text = new();
+        private readonly List<Item> all = definition.AllItems().ToList();
+
+        public override string ToString() => text.ToString().TrimEnd('\n') + "\n";
+
+        public void Section(Section section)
+        {
+            if (text.Length > 0)
+                text.Append('\n');
+            var indent = 0;
+            if (section.When is { } when)
+            {
+                Line(0, $"If {Reference(when)}:");
+                indent = 2;
+            }
+            if (section.Title.Length > 0)
+                Line(indent, "# " + section.Title);
+            foreach (var line in Lines(section.Text))
+                Line(indent, "> " + line);
+            Item? previous = null;
+            foreach (var item in section.Items)
+            {
+                Item(item, indent, previous);
+                previous = item;
+            }
+        }
+
+        private void Item(Item item, int indent, Item? previous)
+        {
+            switch (item.Kind)
+            {
+                case ItemKind.Group:
+                    Line(indent, $"If {Reference(item.When!)}:");
+                    Children(item.Children, indent + 2);
+                    return;
+                case ItemKind.Repeat:
+                    var repeat = item.Repeat!;
+                    var name = repeat.Source switch
+                    {
+                        RepeatSource.Rows when previous is { Kind: ItemKind.Count or ItemKind.OneOf or ItemKind.ManyOf } => ", as many as needed",
+                        RepeatSource.Count or RepeatSource.Choices when previous?.Key != repeat.Of => " in " + Name(repeat.Of!),
+                        _ => "",
+                    };
+                    Line(indent, $"For each {repeat.Noun}{name}:");
+                    Children(item.Children, indent + 2);
+                    return;
+            }
+            var spec = Spec(item);
+            Line(indent, spec.Length == 0 ? item.Label : $"{item.Label}: {spec}");
+            foreach (var line in Lines(item.Hint))
+                Line(indent + 2, "> " + line);
+            // the items below a question, one If per run of the same condition
+            string? open = null;
+            Item? last = null;
+            foreach (var child in item.Children)
+            {
+                var condition = child.When is { } when ? (when.Of is null ? Values(when, item) : Reference(when)) : "";
+                if (condition != open)
+                {
+                    Line(indent + 2, $"If {condition}:");
+                    open = condition;
+                    last = null;
+                }
+                Item(child, indent + 4, last);
+                last = child;
+            }
+        }
+
+        private void Children(IReadOnlyList<Item> children, int indent)
+        {
+            Item? previous = null;
+            foreach (var child in children)
+            {
+                Item(child, indent, previous);
+                previous = child;
+            }
+        }
+
+        // what a question asks: "" for a tick whose text has no colon
+        private static string Spec(Item item)
+        {
+            var parts = new List<string>();
+            switch (item.Kind)
+            {
+                case ItemKind.Check:
+                    if (item.Label.Contains(':', StringComparison.Ordinal) || item.Optional || item.Key != ChecklistParser.KeyOf(item.Label))
+                        parts.Add("check");
+                    break;
+                case ItemKind.YesNo:
+                    parts.Add("yes / no");
+                    break;
+                case ItemKind.Number or ItemKind.Count:
+                    var measure = new List<string> { item.Kind == ItemKind.Count ? "count" : "number" };
+                    if (item.Unit is { } unit)
+                        measure.Add(unit);
+                    if (item.Min is not null || item.Max is not null)
+                        measure.Add($"{Format(item.Min)}..{Format(item.Max)}");
+                    parts.Add(string.Join(' ', measure));
+                    break;
+                case ItemKind.Text:
+                    parts.Add("text");
+                    break;
+                case ItemKind.Date:
+                    parts.Add("date");
+                    break;
+                case ItemKind.OneOf:
+                    parts.Add(string.Join(" / ", item.Options));
+                    break;
+                case ItemKind.ManyOf:
+                    parts.Add("many of " + string.Join(" / ", item.Options));
+                    break;
+            }
+            if (item.Expect.Count > 0)
+                parts.Add("expect " + string.Join(" / ", item.Expect));
+            if (item.Optional)
+                parts.Add("optional");
+            if (item.Key != ChecklistParser.KeyOf(item.Label))
+                parts.Add("#" + item.Key);
+            return string.Join(", ", parts);
+        }
+
+        // "Seal intact is no" / "Temperature is not deviation"
+        private string Reference(Condition condition)
+        {
+            var target = all.First(i => i.Key == condition.Of);
+            return $"{Name(target.Key)} is {(condition.Not ? "not " : "")}{Values(condition, target)}";
+        }
+
+        // "no" / "damaged / rejected" / "1..5" / "deviation", with "not " for an own condition that is negated
+        private static string Values(Condition condition, Item target)
+        {
+            var values = condition.Deviation ? "deviation"
+                : condition.Ranged ? (condition.Min == condition.Max ? Format(condition.Min) : $"{Format(condition.Min)}..{Format(condition.Max)}")
+                : string.Join(" / ", condition.Values);
+            return condition.Of is null && condition.Not ? "not " + values : values;
+        }
+
+        // a question as a condition or a repeat names it: its text when no other question reads the same, else its key
+        private string Name(string key)
+        {
+            var target = all.First(i => i.Key == key);
+            return all.Count(i => i.Label.Equals(target.Label, StringComparison.OrdinalIgnoreCase) && i.Kind is not (ItemKind.Group or ItemKind.Repeat)) == 1
+                ? target.Label
+                : key;
+        }
+
+        private void Line(int indent, string line) => text.Append(' ', indent).Append(line).Append('\n');
+
+        private static IEnumerable<string> Lines(string? text) => text is null ? [] : text.Split('\n');
+
+        private static string Format(decimal? number) => number?.ToString(CultureInfo.InvariantCulture) ?? "";
+    }
+}

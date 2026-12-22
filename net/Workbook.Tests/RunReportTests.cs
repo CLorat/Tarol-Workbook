@@ -20,11 +20,22 @@ public sealed class RunReportTests
     {
         var definition = ChecklistParser.Parse("""
             # Arrival
-            - Load space temperature {number °C 2..7}
-            - Seal intact {yes/no, expect yes}
-              - when no:
-                - Seal number {text}
-            - Remarks {text, optional}
+            Load space temperature: number °C 2..7
+            Seal intact: yes / no, expect yes
+              If no:
+                Seal number: text
+            Remarks: text, optional
+
+            # Unloading
+            Pallets: count
+            For each pallet:
+              Label: text
+            For each damage, as many as needed:
+              What: text, optional
+
+            If Seal intact is no:
+              # Incident
+              Incident number: text, optional
             """).Definition!.ToJson();
         var at = new DateTimeOffset(2026, 3, 2, 9, 30, 0, TimeSpan.Zero);
         return new RunDetails(Guid.Empty, ChecklistTitle.Create("Inbound – Müller GmbH").GetValueOrThrow(),
@@ -48,7 +59,8 @@ public sealed class RunReportTests
         Assert.Contains(new ReportField("Reference", "MÜ-88213"), content.Fields);
         Assert.Contains(new ReportField("Completed", "2026-03-02 10:50"), content.Fields);   // Berlin, an hour ahead of UTC
         Assert.Contains(new ReportField("Deviations", "1"), content.Fields);
-        var items = Assert.Single(content.Sections).Items;
+        Assert.Equal(["Arrival", "Unloading"], content.Sections.Select(s => s.Title));
+        var items = content.Sections[0].Items;
         Assert.Equal(["Load space temperature", "Seal intact", "Remarks (optional)"], items.Select(i => i.Label));
         var temperature = items[0];
         Assert.Equal("9.5 °C", temperature.Answer);
@@ -69,6 +81,21 @@ public sealed class RunReportTests
         var number = Assert.Single(shown.Sections[0].Items, i => i.Label == "Seal number");
         Assert.Equal((1, "4711"), (number.Depth, number.Answer));
         Assert.DoesNotContain(hidden.Sections[0].Items, i => i.Label == "Seal number");
+    }
+
+    [Fact]
+    public void ARepeatPrintsAHeadingPerInstanceAndAConditionalSectionShowsForItsAnswer()
+    {
+        var content = RunReportContent.From(Run(("seal-intact", "no", "Seal missing", true), ("pallets", "2", null, false),
+            ("pallet.1.label", "P-1", null, false), ("pallet.2.label", "P-2", null, false), ("damage", "1", null, false)), Berlin);
+
+        Assert.Equal(["Arrival", "Unloading", "Incident"], content.Sections.Select(s => s.Title));
+        var unloading = content.Sections[1].Items;
+        Assert.Equal(
+            [(0, "Pallets", false), (0, "Pallet 1", true), (1, "Label", false), (0, "Pallet 2", true), (1, "Label", false),
+             (0, "Number of damage rows", false), (0, "Damage 1", true), (1, "What (optional)", false)],
+            unloading.Select(i => (i.Depth, i.Label, i.Heading)));
+        Assert.Equal(["2", "P-1", "P-2", "1", "—"], unloading.Where(i => !i.Heading).Select(i => i.Answer));
     }
 
     [Fact]
@@ -108,7 +135,7 @@ public sealed class RunReportTests
     [Fact]
     public void ALongChecklistGoesOnToMorePages()
     {
-        var items = string.Join('\n', Enumerable.Range(1, 80).Select(i => $"- Item {i} {{text, optional}}"));
+        var items = string.Join('\n', Enumerable.Range(1, 80).Select(i => $"Item {i}: text, optional"));
         var run = Run() with { Definition = ChecklistParser.Parse(items).Definition!.ToJson() };
 
         Assert.True(Pages(Encoding.Latin1.GetString(RunReport.Write(run, Berlin))) >= 2);

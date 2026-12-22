@@ -12,13 +12,19 @@ public sealed record Diagnostic(int Line, string Message);
 /// <summary>What the parser read: the definition when the text has no mistake, and the mistakes.</summary>
 /// <param name="Definition">The definition, or <see langword="null"/> when there is a mistake.</param>
 /// <param name="Diagnostics">The mistakes, by line.</param>
-/// <param name="ItemCount">How many items the text has (with the ones conditions show).</param>
-public sealed record ParseResult(ChecklistDefinition? Definition, IReadOnlyList<Diagnostic> Diagnostics, int ItemCount);
+/// <param name="ItemCount">How many questions the text has (with the ones conditions and repeats hold, each once).</param>
+/// <param name="Converted">
+/// For a text in the first format (<c>- Item {kind}</c>): the same checklist in today's format, which the editor offers to
+/// take over; <see langword="null"/> otherwise.
+/// </param>
+public sealed record ParseResult(ChecklistDefinition? Definition, IReadOnlyList<Diagnostic> Diagnostics, int ItemCount, string? Converted = null);
 
 /// <summary>
-/// Reads the checklist language (docs/checklist-language.md): <c># headings</c> start sections, <c>- items</c> are what a worker
-/// answers, <c>{…}</c> at an item's end says what it asks for, <c>&gt; lines</c> are hints, and <c>- when …:</c> under an item
-/// shows the items indented below it only for those answers. Deterministic and without reflection.
+/// Reads the checklist language (docs/checklist-language.md, the description in <c>language.md</c>): one question per line,
+/// <c>Question: kind</c>; <c># headings</c> start sections; <c>&gt; lines</c> are notes; indented below a question,
+/// <c>If no:</c> shows questions for its answers; <c>If Seal intact is no:</c> looks at another question's answer, anywhere;
+/// <c>For each pallet:</c> asks its questions once per pallet. Deterministic and without reflection. A text in the first format
+/// is read by <see cref="ChecklistParserV1"/> and comes back with <see cref="ParseResult.Converted"/>.
 /// </summary>
 public static partial class ChecklistParser
 {
@@ -28,13 +34,20 @@ public static partial class ChecklistParser
     /// <summary>The longest label an item may have.</summary>
     public const int MaxLabelLength = 300;
 
+    /// <summary>How deep repeats may go: a repeat in a repeat in a repeat.</summary>
+    public const int MaxRepeatDepth = 3;
+
     /// <summary>Reads a checklist's text.</summary>
     /// <param name="source">The text.</param>
     /// <returns>The definition and the mistakes.</returns>
     public static ParseResult Parse(string source)
     {
-        var reader = new Reader(source);
-        return reader.Read();
+        if (ChecklistParserV1.IsFirstFormat(source))
+        {
+            var old = ChecklistParserV1.Parse(source);
+            return old with { Converted = old.Definition is { } definition ? ChecklistPrinter.Print(definition) : null };
+        }
+        return new Reader(source).Read();
     }
 
     /// <summary>The key a label gives: lowercase letters and digits joined by hyphens, umlauts written out (ä → ae).</summary>
@@ -88,24 +101,45 @@ public static partial class ChecklistParser
     private static partial Regex Hyphens();
 
     [GeneratedRegex(@"^(-?\d+(?:\.\d+)?)?\.\.(-?\d+(?:\.\d+)?)?$")]
-    internal static partial Regex Range();
+    private static partial Regex Range();
+
+    [GeneratedRegex(@"^-?\d+(?:\.\d+)?$")]
+    private static partial Regex Plain();
 
     [GeneratedRegex(@"^#[a-z0-9]+(?:-[a-z0-9]+)*$")]
     private static partial Regex KeyPart();
+
+    [GeneratedRegex(@"\s*/\s*")]
+    private static partial Regex Slash();
+
+    [GeneratedRegex(@"\s+or\s+", RegexOptions.IgnoreCase)]
+    private static partial Regex Or();
+
+    [GeneratedRegex(@"^for each\s+(?<noun>.+?)(?:\s+in\s+(?<of>.+?))?(?<rows>\s*,\s*as many as needed)?\s*:$", RegexOptions.IgnoreCase)]
+    private static partial Regex ForEach();
+
+    [GeneratedRegex(@"^(?<of>.+?)\s+is\s+(?<not>not\s+)?(?<values>.+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex IsLine();
+
+    private static decimal Number(string text) =>
+        decimal.Parse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
 
     private sealed class Reader(string source)
     {
         private readonly List<Diagnostic> diagnostics = [];
         private readonly HashSet<string> keys = new(StringComparer.Ordinal);
         private readonly List<SectionBuilder> sections = [];
+        // the questions so far, in order: what an If … is …: may look at
+        private readonly List<ItemBuilder> questions = [];
+        private readonly List<Node> blocks = [];
+        private SectionBuilder? section;
         private int count;
 
         public ParseResult Read()
         {
             var lines = source.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
-            // the open items and conditions by indentation: the last entry is where an indented line belongs
-            var stack = new List<Open>();
-            SectionBuilder? section = null;
+            // the open questions and blocks by indentation: the last entry is where an indented line belongs
+            var stack = new List<Node>();
             for (var i = 0; i < lines.Length; i++)
             {
                 var number = i + 1;
@@ -123,214 +157,381 @@ public static partial class ChecklistParser
                 if (line.StartsWith("<!--", StringComparison.Ordinal) || line.StartsWith("//", StringComparison.Ordinal))
                     continue;
 
-                if (line.StartsWith('#'))
-                {
-                    if (indent > 0)
-                    {
-                        Error(number, "A heading starts at the beginning of the line.");
-                        continue;
-                    }
-                    var title = line.TrimStart('#').Trim();
-                    if (title.Length == 0)
-                    {
-                        Error(number, "A heading needs a title: # Arrival.");
-                        continue;
-                    }
-                    section = new SectionBuilder(title) { Line = number };
-                    sections.Add(section);
-                    stack.Clear();
-                    continue;
-                }
-
                 if (line.StartsWith('>'))
                 {
-                    var hint = line[1..].Trim();
-                    // a hint belongs to the item it is indented under, or to the last item
-                    var target = stack.LastOrDefault(o => o.Item is not null && o.Indent < indent)?.Item
-                        ?? stack.LastOrDefault(o => o.Item is not null)?.Item;
-                    if (target is null)
-                    {
-                        Error(number, "A hint (> …) goes below an item.");
-                        continue;
-                    }
-                    target.Hint = target.Hint is null ? hint : target.Hint + "\n" + hint;
+                    Note(line[1..].Trim(), indent, stack, number);
                     continue;
                 }
 
-                if (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal) || line is "-" or "*")
+                while (stack.Count > 0 && stack[^1].Indent >= indent)
+                    stack.RemoveAt(stack.Count - 1);
+                var parent = stack.Count > 0 ? stack[^1] : null;
+
+                if (line.StartsWith('#'))
                 {
-                    var content = line.Length > 1 ? line[2..].Trim() : "";
-                    while (stack.Count > 0 && stack[^1].Indent >= indent)
-                        stack.RemoveAt(stack.Count - 1);
-                    var parent = stack.Count > 0 ? stack[^1] : null;
-
-                    if (WhenLine(content) is { } when)
-                    {
-                        if (parent?.Item is not { } owner)
-                        {
-                            Error(number, "A condition (- when …:) is indented below the item whose answer it asks.");
-                            continue;
-                        }
-                        var condition = Condition(owner, when, number);
-                        stack.Add(new Open(indent, null, condition is null ? null : new ConditionBuilder(owner, condition)));
-                        continue;
-                    }
-
-                    if (parent is { Item: not null })
-                    {
-                        Error(number, "An item below an item needs a condition: - when no: on the line between them.");
-                        continue;
-                    }
-                    var item = Item(content, number);
-                    if (item is null)
-                        continue;
-                    if (parent?.Condition is { } under)
-                    {
-                        item.When = under.Condition;
-                        under.Owner.Children.Add(item);
-                    }
-                    else if (parent is not null)
-                    {
-                        // below a condition that had a mistake: read the item, but it belongs nowhere
-                    }
-                    else
-                    {
-                        section ??= AddUntitled();
-                        section.Items.Add(item);
-                    }
-                    stack.Add(new Open(indent, item, null));
+                    Heading(line.TrimStart('#').Trim(), indent, parent, stack, number);
                     continue;
                 }
 
-                // plain text: the section's text before its first item
-                if (section is null || section.Items.Count > 0 || stack.Count > 0)
+                if (line.EndsWith(':') && line.StartsWith("if ", StringComparison.OrdinalIgnoreCase))
                 {
-                    Error(number, section is null
-                        ? "Start with a heading (# Arrival) or an item (- Delivery note number {text})."
-                        : "Text goes right below a heading; an item starts with - and a hint with >.");
+                    if (If(line[3..^1].Trim(), indent, parent, number) is { } node)
+                        stack.Add(node);
                     continue;
                 }
-                section.Text = section.Text is null ? line : section.Text + "\n" + line;
+
+                if (line.EndsWith(':') && line.StartsWith("for each ", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (For(line, indent, parent, number) is { } node)
+                        stack.Add(node);
+                    continue;
+                }
+
+                if (parent is { Question: not null })
+                {
+                    Error(number, "A line indented below a question starts with If …: (questions for some answers) or > (a note).");
+                    continue;
+                }
+                var item = Question(line, number);
+                if (item is null)
+                    continue;
+                Place(parent, item);
+                questions.Add(item);
+                stack.Add(new Node(indent, number) { Question = item, Scope = item.Scope });
             }
 
             if (count == 0 && diagnostics.Count == 0)
-                Error(1, "A checklist needs at least one item: - Delivery note number {text}.");
+                Error(1, "A checklist needs at least one question: Delivery note number: text.");
             foreach (var empty in sections.Where(s => s.Items.Count == 0 && s.Text is null && s.Title.Length > 0))
-                Error(empty.Line, $"The section \"{empty.Title}\" has no item.");
-            foreach (var builder in conditionsWithoutItems)
-                Error(builder.Line, "A condition needs at least one item indented below it.");
+                Error(empty.Line, $"The section \"{empty.Title}\" has no question.");
+            foreach (var block in blocks.Where(b => !b.Filled))
+                Error(block.Line, block.Repeat is not null
+                    ? "For each …: needs at least one question indented below it."
+                    : "If …: needs at least one question indented below it.");
 
             var ordered = diagnostics.OrderBy(d => d.Line).ToList();
             var definition = ordered.Count == 0
-                ? new ChecklistDefinition(sections.Select(s => new Section(s.Title, s.Text, s.Items.Select(b => b.Build()).ToList())).ToList())
+                ? new ChecklistDefinition(sections.Select(s => new Section(s.Title, s.Text, s.Items.Select(b => b.Build()).ToList(), s.When)).ToList())
                 : null;
             return new ParseResult(definition, ordered, count);
         }
 
-        private readonly List<(int Line, ItemBuilder Owner, Condition Condition)> conditions = [];
+        private void Error(int line, string message) => diagnostics.Add(new Diagnostic(line, message));
 
-        private IEnumerable<ConditionLine> conditionsWithoutItems =>
-            conditions.Where(c => !c.Owner.Children.Any(child => ReferenceEquals(child.When, c.Condition)))
-                .Select(c => new ConditionLine(c.Line));
+        // > a note: below a heading the section's text, indented below a question its hint
+        private void Note(string text, int indent, List<Node> stack, int line)
+        {
+            var question = stack.LastOrDefault(n => n.Question is not null && n.Indent < indent)?.Question;
+            if (question is null && section is { Items.Count: 0 } && stack.All(n => n.Sections))
+            {
+                section.Text = section.Text is null ? text : section.Text + "\n" + text;
+                return;
+            }
+            question ??= stack.LastOrDefault(n => n.Question is not null)?.Question;
+            if (question is null)
+            {
+                Error(line, "A note (> …) goes right below a heading, or indented below a question.");
+                return;
+            }
+            question.Hint = question.Hint is null ? text : question.Hint + "\n" + text;
+        }
+
+        private void Heading(string title, int indent, Node? parent, List<Node> stack, int line)
+        {
+            if (title.Length == 0)
+            {
+                Error(line, "A heading needs a title: # Arrival.");
+                return;
+            }
+            if (indent == 0)
+            {
+                stack.Clear();
+                section = new SectionBuilder(title, null) { Line = line };
+                sections.Add(section);
+                return;
+            }
+            // a section only for some answers: right inside an If at the beginning of a line
+            if (parent is { Indent: 0, Condition: not null, Owner: null, Group: null })
+            {
+                parent.Sections = true;
+                parent.Filled = true;
+                section = new SectionBuilder(title, parent.Condition) { Line = line };
+                sections.Add(section);
+                return;
+            }
+            Error(line, "A heading starts at the beginning of the line, or right inside an If …: at the beginning of a line.");
+        }
+
+        // where a question, a group or a repeat goes below parent
+        private void Place(Node? parent, ItemBuilder item)
+        {
+            if (parent is null || parent.Sections)
+            {
+                section ??= AddUntitled();
+                section.Items.Add(item);
+                section.Last = item;
+                item.Scope = [];
+                return;
+            }
+            parent.Filled = true;
+            parent.Last = item;
+            item.Scope = parent.Scope;
+            if (parent.Owner is { } owner)
+            {
+                item.When = parent.Condition;
+                owner.Children.Add(item);
+            }
+            else if (parent.Repeat is { } repeat)
+            {
+                repeat.Children.Add(item);
+            }
+            else if (parent.Condition is { } condition)
+            {
+                // an If at the level of the questions: a group, made with its first question
+                if (parent.Group is null)
+                {
+                    parent.Group = new ItemBuilder(parent.Label, parent.Line) { Kind = ItemKind.Group, Key = GroupKey(parent.Label), When = condition };
+                    Place(parent.Above, parent.Group);
+                    item.Scope = parent.Scope;
+                }
+                parent.Group.Children.Add(item);
+            }
+        }
 
         private SectionBuilder AddUntitled()
         {
-            var untitled = new SectionBuilder("");
+            var untitled = new SectionBuilder("", null);
             sections.Add(untitled);
             return untitled;
         }
 
-        private void Error(int line, string message) => diagnostics.Add(new Diagnostic(line, message));
-
-        // "when no:" → "no"; null when the line is no condition
-        private static string? WhenLine(string content)
+        // a group's key: not answered, only unique ("if-seal-intact-is-no")
+        private string GroupKey(string label)
         {
-            if (!content.StartsWith("when ", StringComparison.OrdinalIgnoreCase) || !content.EndsWith(':'))
-                return null;
-            return content[5..^1].Trim();
+            var key = "if-" + KeyOf(label);
+            var unique = key;
+            for (var n = 2; !keys.Add(unique); n++)
+                unique = $"{key}-{n}";
+            return unique;
         }
 
-        private Condition? Condition(ItemBuilder owner, string text, int line)
+        // If no: / If damaged or rejected: below a question; If Seal intact is no: anywhere
+        private Node? If(string text, int indent, Node? parent, int line)
         {
-            var values = text.Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            if (values.Length == 0)
+            if (text.Length == 0)
             {
-                Error(line, "Say which answers show the items below: - when no:.");
+                Error(line, "Say which answers: If no: below a question, or If Seal intact is no:.");
                 return null;
             }
-            var deviation = false;
-            var shown = new List<string>();
-            foreach (var value in values)
+            var scope = parent?.Scope ?? [];
+            var reference = IsLine().Match(text);
+            if (reference.Success)
             {
-                if (value.Equals("deviation", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (owner.Kind is ItemKind.Check or ItemKind.Text or ItemKind.Date or ItemKind.ManyOf
-                        || (owner.Kind is ItemKind.YesNo or ItemKind.OneOf && owner.Expect.Count == 0)
-                        || (owner.Kind is ItemKind.Number or ItemKind.Count && owner.Min is null && owner.Max is null))
-                    {
-                        Error(line, $"\"{owner.Label}\" has no expected answer, so no deviation: give it a range (2..8) or expect.");
-                        return null;
-                    }
-                    deviation = true;
-                    continue;
-                }
-                switch (owner.Kind)
-                {
-                    case ItemKind.YesNo when value.ToLowerInvariant() is "yes" or "no":
-                        shown.Add(value.ToLowerInvariant());
-                        break;
-                    case ItemKind.OneOf when owner.Options.Contains(value, StringComparer.Ordinal):
-                        shown.Add(value);
-                        break;
-                    case ItemKind.YesNo:
-                        Error(line, $"\"{owner.Label}\" is answered yes or no: - when yes: or - when no:.");
-                        return null;
-                    case ItemKind.OneOf:
-                        Error(line, $"\"{value}\" is no option of \"{owner.Label}\" ({string.Join(" / ", owner.Options)}).");
-                        return null;
-                    default:
-                        Error(line, $"A condition below \"{owner.Label}\" can only ask for a deviation: - when deviation:.");
-                        return null;
-                }
+                var target = Find(reference.Groups["of"].Value.Trim(), scope, line);
+                if (target is null)
+                    return null;
+                var condition = Condition(target, reference.Groups["values"].Value.Trim(), reference.Groups["not"].Success, line, target.Key);
+                if (condition is null)
+                    return null;
+                var node = new Node(indent, line) { Condition = condition, Label = text, Above = parent, Scope = scope, Owner = parent?.Question };
+                blocks.Add(node);
+                return node;
             }
-            var condition = new Condition(shown, deviation);
-            conditions.Add((line, owner, condition));
-            return condition;
+            if (parent?.Question is not { } owner)
+            {
+                Error(line, "If …: below a question looks at its answer (If no:). Elsewhere, say which question: If Seal intact is no:.");
+                return null;
+            }
+            var not = text.StartsWith("not ", StringComparison.OrdinalIgnoreCase);
+            var own = Condition(owner, not ? text[4..].Trim() : text, not, line, null);
+            if (own is null)
+                return null;
+            var block = new Node(indent, line) { Condition = own, Owner = owner, Label = text, Above = parent, Scope = scope };
+            blocks.Add(block);
+            return block;
         }
 
-        private ItemBuilder? Item(string content, int line)
+        // the question a condition or a repeat names: by its text (case aside) or its key, written above, outside repeats it
+        // isn't in
+        private ItemBuilder? Find(string name, IReadOnlyList<ItemBuilder> scope, int line)
         {
-            if (content.StartsWith("[ ] ", StringComparison.Ordinal) || content.StartsWith("[x] ", StringComparison.OrdinalIgnoreCase))
-                content = content[4..].Trim();
-            else if (content is "[ ]" or "[x]" or "[X]")
-                content = "";
-
-            string label = content;
-            string? spec = null;
-            var open = content.LastIndexOf('{');
-            if (content.EndsWith('}'))
+            var byLabel = questions.Where(q => q.Label.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+            var matches = byLabel.Count > 0 ? byLabel : questions.Where(q => q.Key == name).ToList();
+            if (matches.Count == 0)
             {
-                if (open < 0)
+                Error(line, $"No question above reads \"{name}\". Write its text as above it (or its key), and put this line below it.");
+                return null;
+            }
+            if (matches.Count > 1)
+            {
+                Error(line, $"Several questions read \"{name}\": name one by its key ({string.Join(", ", matches.Select(m => m.Key))}).");
+                return null;
+            }
+            var target = matches[0];
+            if (target.Scope.Count > scope.Count || target.Scope.Where((r, i) => !ReferenceEquals(r, scope[i])).Any())
+            {
+                Error(line, $"\"{target.Label}\" is asked for each {target.Scope[^1].Label}: look at it only inside that For each.");
+                return null;
+            }
+            return target;
+        }
+
+        private Condition? Condition(ItemBuilder target, string text, bool not, int line, string? of)
+        {
+            if (text.Length == 0)
+            {
+                Error(line, "Say which answers: If no:, If damaged or rejected:.");
+                return null;
+            }
+            if (text.Equals("deviation", StringComparison.OrdinalIgnoreCase) || text.Equals("a deviation", StringComparison.OrdinalIgnoreCase))
+            {
+                if (target.Kind is ItemKind.Check or ItemKind.Text or ItemKind.Date or ItemKind.ManyOf
+                    || (target.Kind is ItemKind.YesNo or ItemKind.OneOf && target.Expect.Count == 0)
+                    || (target.Kind is ItemKind.Number or ItemKind.Count && target.Min is null && target.Max is null))
                 {
-                    Error(line, "A } without its {: write what the item asks for as {number 2..8}.");
+                    Error(line, $"\"{target.Label}\" expects no answer, so it has no deviation: give it a range (2..8) or expect.");
                     return null;
                 }
-                label = content[..open].Trim();
-                spec = content[(open + 1)..^1];
+                return new Condition([], true, of, not);
             }
-            else if (open >= 0)
+            switch (target.Kind)
             {
-                Error(line, "What an item asks for goes at its end, in { }: - Temperature {number °C 2..8}.");
+                case ItemKind.Number or ItemKind.Count:
+                {
+                    var range = Range().Match(text);
+                    if (range.Success && text != "..")
+                    {
+                        decimal? min = range.Groups[1].Success ? Number(range.Groups[1].Value) : null;
+                        decimal? max = range.Groups[2].Success ? Number(range.Groups[2].Value) : null;
+                        return new Condition([], false, of, not, min, max);
+                    }
+                    if (Plain().IsMatch(text))
+                        return new Condition([], false, of, not, Number(text), Number(text));
+                    Error(line, $"\"{target.Label}\" is a number: If 0:, If 1..5:, If 10..: or If deviation:.");
+                    return null;
+                }
+                case ItemKind.YesNo or ItemKind.OneOf or ItemKind.ManyOf:
+                {
+                    var options = target.Kind == ItemKind.YesNo ? ["yes", "no"] : target.Options;
+                    // the whole text first: an option may hold " or "
+                    var exact = options.FirstOrDefault(o => o.Equals(text, StringComparison.OrdinalIgnoreCase));
+                    var values = exact is not null ? [exact] : Values(text);
+                    var shown = new List<string>();
+                    foreach (var value in values)
+                    {
+                        var option = options.FirstOrDefault(o => o.Equals(value, StringComparison.OrdinalIgnoreCase));
+                        if (option is null)
+                        {
+                            Error(line, target.Kind == ItemKind.YesNo
+                                ? $"\"{target.Label}\" is answered yes or no: If yes: or If no:."
+                                : $"\"{value}\" is no option of \"{target.Label}\" ({string.Join(" / ", options)}).");
+                            return null;
+                        }
+                        shown.Add(option);
+                    }
+                    return new Condition(shown.Distinct(StringComparer.Ordinal).ToList(), false, of, not);
+                }
+                default:
+                    Error(line, $"An If can look at a yes / no, a choice, a number or a count; \"{target.Label}\" is none of these.");
+                    return null;
+            }
+        }
+
+        private static List<string> Values(string text) =>
+            Or().Split(text).SelectMany(v => Slash().Split(v)).Select(v => v.Trim()).Where(v => v.Length > 0).ToList();
+
+        // For each pallet: / For each pallet in Pallets received: / For each pallet, as many as needed:
+        private Node? For(string line, int indent, Node? parent, int number)
+        {
+            var match = ForEach().Match(line);
+            if (!match.Success)
+            {
+                Error(number, "Write For each pallet: (or For each document in Documents:).");
                 return null;
             }
+            if (parent?.Question is not null)
+            {
+                Error(number, "For each …: goes at the level of the questions, or inside an If …: — not right below a question.");
+                return null;
+            }
+            var scope = parent?.Scope ?? [];
+            if (scope.Count >= MaxRepeatDepth)
+            {
+                Error(number, $"A For each goes at most {MaxRepeatDepth} deep.");
+                return null;
+            }
+            var noun = match.Groups["noun"].Value.Trim();
+            var key = KeyOf(noun);
+            if (key.Length == 0 || noun.Length > MaxLabelLength)
+            {
+                Error(number, "Say what is repeated: For each pallet:.");
+                return null;
+            }
+            if (!keys.Add(key))
+            {
+                Error(number, $"Two things have the key \"{key}\": name this For each differently.");
+                return null;
+            }
+            Repeat repeat;
+            if (match.Groups["rows"].Success)
+            {
+                repeat = new Repeat(RepeatSource.Rows, null, noun);
+            }
+            else if (match.Groups["of"].Success)
+            {
+                var source = Find(match.Groups["of"].Value.Trim(), scope, number);
+                if (source is null)
+                    return null;
+                if (Source(source) is not { } kind)
+                {
+                    Error(number, $"For each … in \"{source.Label}\": that question must be a count or a choice.");
+                    return null;
+                }
+                repeat = new Repeat(kind, source.Key, noun);
+            }
+            else
+            {
+                // the question right above, at the same level, when it is a count or a choice; rows the worker adds otherwise
+                var above = parent is null || parent.Sections ? section?.Last : parent.Last;
+                repeat = above is not null && Source(above) is { } kind
+                    ? new Repeat(kind, above.Key, noun)
+                    : new Repeat(RepeatSource.Rows, null, noun);
+            }
+            var item = new ItemBuilder(noun, number) { Kind = ItemKind.Repeat, Key = key, Repeat = repeat };
+            Place(parent, item);
+            var node = new Node(indent, number) { Repeat = item, Scope = [.. item.Scope, item], Above = parent };
+            blocks.Add(node);
+            if (repeat.Source == RepeatSource.Rows)
+                count++;
+            return node;
+        }
+
+        private static RepeatSource? Source(ItemBuilder item) => item.Kind switch
+        {
+            ItemKind.Count => RepeatSource.Count,
+            ItemKind.OneOf or ItemKind.ManyOf => RepeatSource.Choices,
+            _ => null,
+        };
+
+        // Question: kind, more … / a line without a colon: a tick
+        private ItemBuilder? Question(string content, int line)
+        {
+            if (content.EndsWith(':'))
+            {
+                Error(line, "A line ending in a colon starts If …: or For each …:. For a question, say what is asked after the colon: Seal number: text.");
+                return null;
+            }
+            var colon = content.LastIndexOf(':');
+            var label = colon < 0 ? content : content[..colon].Trim();
+            var spec = colon < 0 ? null : content[(colon + 1)..].Trim();
             if (label.Length == 0)
             {
-                Error(line, "An item needs a text the worker reads: - Seal intact {yes/no}.");
+                Error(line, "A question needs a text the worker reads: Seal intact: yes / no.");
                 return null;
             }
             if (label.Length > MaxLabelLength)
             {
-                Error(line, $"An item's text has at most {MaxLabelLength} characters; put more into a hint (> …).");
+                Error(line, $"A question has at most {MaxLabelLength} characters; put more into a note (> …) below it.");
                 return null;
             }
             var item = new ItemBuilder(label, line);
@@ -339,19 +540,19 @@ public static partial class ChecklistParser
             item.Key ??= KeyOf(label);
             if (item.Key.Length == 0)
             {
-                Error(line, "This item's text gives no key (it has no letter or digit): give one with {…, #key}.");
+                Error(line, "This question's text gives no key (it has no letter or digit): give one, e.g. : text, #plate.");
                 return null;
             }
             if (!keys.Add(item.Key))
             {
-                Error(line, $"Two items have the key \"{item.Key}\": change a text, or give one its own key with {{…, #other-key}}.");
+                Error(line, $"Two questions have the key \"{item.Key}\": change a text, or give one its own key, e.g. : text, #{item.Key}-2.");
                 return null;
             }
             count++;
             return item;
         }
 
-        // {number °C 2..8, optional, #temp}: returns false after an error
+        // text / number °C 2..8, optional / ok / damaged, expect ok / many of a / b, #key: returns false after an error
         private bool Spec(ItemBuilder item, string spec, int line)
         {
             var parts = spec.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -379,7 +580,7 @@ public static partial class ChecklistParser
                 }
                 if (lower.StartsWith("expect ", StringComparison.Ordinal))
                 {
-                    expect = [.. part[7..].Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)];
+                    expect = Values(part[7..]);
                     if (expect.Count == 0)
                     {
                         Error(line, "Say which answer is expected: expect yes.");
@@ -389,14 +590,15 @@ public static partial class ChecklistParser
                 }
                 if (typed)
                 {
-                    Error(line, $"\"{part}\" is not understood here; an item asks for one thing: {{yes/no, expect yes, optional}}.");
+                    Error(line, $"\"{part}\" is not understood here. After the kind come optional, expect … or #key: yes / no, expect yes, optional.");
                     return false;
                 }
                 typed = true;
                 if (!Kind(item, part, line))
                     return false;
             }
-
+            if (!typed && parts.Length > 0)
+                item.Kind = ItemKind.Check;
             if (expect is not null)
             {
                 switch (item.Kind)
@@ -405,22 +607,26 @@ public static partial class ChecklistParser
                         var lowered = expect.Select(e => e.ToLowerInvariant()).ToList();
                         if (lowered.Any(e => e is not ("yes" or "no")))
                         {
-                            Error(line, "A yes/no item expects yes or no: {yes/no, expect yes}.");
+                            Error(line, "A yes / no question expects yes or no: yes / no, expect yes.");
                             return false;
                         }
                         item.Expect.AddRange(lowered.Distinct());
                         break;
                     case ItemKind.OneOf:
-                        var unknown = expect.FirstOrDefault(e => !item.Options.Contains(e, StringComparer.Ordinal));
-                        if (unknown is not null)
+                        foreach (var e in expect)
                         {
-                            Error(line, $"\"{unknown}\" is no option of this item ({string.Join(" / ", item.Options)}).");
-                            return false;
+                            var option = item.Options.FirstOrDefault(o => o.Equals(e, StringComparison.OrdinalIgnoreCase));
+                            if (option is null)
+                            {
+                                Error(line, $"\"{e}\" is no option of this question ({string.Join(" / ", item.Options)}).");
+                                return false;
+                            }
+                            if (!item.Expect.Contains(option, StringComparer.Ordinal))
+                                item.Expect.Add(option);
                         }
-                        item.Expect.AddRange(expect.Distinct());
                         break;
                     default:
-                        Error(line, "Only a yes/no or a one-of item expects an answer; a number or a count takes a range: {number 2..8}.");
+                        Error(line, "Only a yes / no or a choice of one expects an answer; a number or a count takes a range: number 2..8.");
                         return false;
                 }
             }
@@ -430,34 +636,11 @@ public static partial class ChecklistParser
         private bool Kind(ItemBuilder item, string part, int line)
         {
             var lower = part.ToLowerInvariant();
-            if (lower.StartsWith("one of:", StringComparison.Ordinal) || lower.StartsWith("many of:", StringComparison.Ordinal))
-            {
-                item.Kind = lower.StartsWith('o') ? ItemKind.OneOf : ItemKind.ManyOf;
-                var options = part[(part.IndexOf(':', StringComparison.Ordinal) + 1)..]
-                    .Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-                if (options.Length < 2)
-                {
-                    Error(line, "A choice has at least two options, separated by /: {one of: ok / damaged / rejected}.");
-                    return false;
-                }
-                var twice = options.GroupBy(o => o, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
-                if (twice is not null)
-                {
-                    Error(line, $"The option \"{twice.Key}\" is there twice.");
-                    return false;
-                }
-                item.Options.AddRange(options);
-                return true;
-            }
-
             var words = part.Split(' ', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             switch (words[0].ToLowerInvariant())
             {
-                case "check" when words.Length == 1:
+                case "check" or "tick" when words.Length == 1:
                     item.Kind = ItemKind.Check;
-                    return true;
-                case "yes/no" when words.Length == 1:
-                    item.Kind = ItemKind.YesNo;
                     return true;
                 case "text" when words.Length == 1:
                     item.Kind = ItemKind.Text;
@@ -469,14 +652,62 @@ public static partial class ChecklistParser
                 case "count":
                     item.Kind = words[0].Equals("count", StringComparison.OrdinalIgnoreCase) ? ItemKind.Count : ItemKind.Number;
                     return Measure(item, words.Skip(1).ToList(), line);
-                case "check" or "yes/no" or "text" or "date":
-                    Error(line, $"{words[0]} takes nothing more; a unit and a range belong to a number: {{number °C 2..8}}.");
-                    return false;
-                default:
-                    Error(line, $"\"{part}\" is no kind of answer. Use check, yes/no, number, count, text, date, one of: a / b or many of: a / b.");
+                case "check" or "tick" or "text" or "date":
+                    Error(line, $"{words[0]} takes nothing more; a unit and a range belong to a number: number °C 2..8.");
                     return false;
             }
+            if (Slash().Replace(lower, "/") == "yes/no")
+            {
+                item.Kind = ItemKind.YesNo;
+                return true;
+            }
+            string? list = null;
+            foreach (var (prefix, kind) in Choices)
+            {
+                if (lower.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    item.Kind = kind;
+                    list = part[prefix.Length..].TrimStart(':', ' ');
+                    break;
+                }
+            }
+            if (list is null && part.Contains('/', StringComparison.Ordinal))
+            {
+                item.Kind = ItemKind.OneOf;
+                list = part;
+            }
+            if (list is null)
+            {
+                Error(line, $"\"{part}\" is no kind of answer. Use check, yes / no, number, count, text, date, a / b / c (one of them) or many of a / b / c.");
+                return false;
+            }
+            var options = Slash().Split(list).Select(o => o.Trim()).Where(o => o.Length > 0).ToArray();
+            if (options.Length < 2)
+            {
+                Error(line, "A choice has at least two options, separated by /: ok / damaged / rejected.");
+                return false;
+            }
+            var twice = options.GroupBy(o => o, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+            if (twice is not null)
+            {
+                Error(line, $"The option \"{twice.Key}\" is there twice.");
+                return false;
+            }
+            var keyless = options.FirstOrDefault(o => KeyOf(o).Length == 0);
+            if (keyless is not null)
+            {
+                Error(line, $"The option \"{keyless}\" needs a letter or a digit.");
+                return false;
+            }
+            item.Options.AddRange(options);
+            return true;
         }
+
+        private static readonly (string Prefix, ItemKind Kind)[] Choices =
+        [
+            ("many of ", ItemKind.ManyOf), ("many of:", ItemKind.ManyOf), ("one or more of ", ItemKind.ManyOf),
+            ("one of ", ItemKind.OneOf), ("one of:", ItemKind.OneOf),
+        ];
 
         // number °C 2..8 / count 1.. : a unit (any words that are no range) and at most one range
         private bool Measure(ItemBuilder item, List<string> words, int line)
@@ -490,7 +721,7 @@ public static partial class ChecklistParser
                 {
                     if (word.Contains("..", StringComparison.Ordinal))
                     {
-                        Error(line, $"\"{word}\" is no range: write numbers with a decimal point, from..to, from.. or ..to: {{number °C 2..8}}.");
+                        Error(line, $"\"{word}\" is no range: write numbers with a decimal point, from..to, from.. or ..to: number °C 2..8.");
                         return false;
                     }
                     unit.Add(word);
@@ -498,7 +729,7 @@ public static partial class ChecklistParser
                 }
                 if (ranged)
                 {
-                    Error(line, "An item has one range: {number °C 2..8}.");
+                    Error(line, "A question has one range: number °C 2..8.");
                     return false;
                 }
                 ranged = true;
@@ -511,34 +742,45 @@ public static partial class ChecklistParser
                 }
                 if (item.Kind == ItemKind.Count && ((item.Min is { } low && (low < 0 || low % 1 != 0)) || (item.Max is { } high && high % 1 != 0)))
                 {
-                    Error(line, "A count's range is whole numbers from 0: {count 1..24}.");
+                    Error(line, "A count's range is whole numbers from 0: count 1..24.");
                     return false;
                 }
             }
             if (item.Kind == ItemKind.Count && unit.Count > 0)
             {
-                Error(line, $"A count has no unit (\"{string.Join(' ', unit)}\"); say what is counted in the text: - Pallets {{count}}.");
+                Error(line, $"A count has no unit (\"{string.Join(' ', unit)}\"); say what is counted in the text: Pallets: count.");
                 return false;
             }
             item.Unit = unit.Count > 0 ? string.Join(' ', unit) : null;
             return true;
         }
-
-        private static decimal Number(string text) =>
-            decimal.Parse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
     }
 
-    private sealed record Open(int Indent, ItemBuilder? Item, ConditionBuilder? Condition);
+    // an open line: a question, an If (below a question, or a group or sections), or a For each
+    private sealed class Node(int indent, int line)
+    {
+        public int Indent { get; } = indent;
+        public int Line { get; } = line;
+        public ItemBuilder? Question { get; init; }
+        public Condition? Condition { get; init; }
+        public ItemBuilder? Owner { get; set; }
+        public ItemBuilder? Group { get; set; }
+        public ItemBuilder? Repeat { get; init; }
+        public string Label { get; init; } = "";
+        public Node? Above { get; init; }
+        public bool Sections { get; set; }
+        public bool Filled { get; set; }
+        public ItemBuilder? Last { get; set; }
+        public IReadOnlyList<ItemBuilder> Scope { get; init; } = [];
+    }
 
-    private sealed record ConditionBuilder(ItemBuilder Owner, Condition Condition);
-
-    private sealed record ConditionLine(int Line);
-
-    private sealed class SectionBuilder(string title)
+    private sealed class SectionBuilder(string title, Condition? when)
     {
         public string Title { get; } = title;
         public string? Text { get; set; }
         public List<ItemBuilder> Items { get; } = [];
+        public Condition? When { get; } = when;
+        public ItemBuilder? Last { get; set; }
         public int Line { get; init; }
     }
 
@@ -555,10 +797,12 @@ public static partial class ChecklistParser
         public bool Optional { get; set; }
         public string? Hint { get; set; }
         public Condition? When { get; set; }
+        public Repeat? Repeat { get; init; }
         public List<ItemBuilder> Children { get; } = [];
+        public IReadOnlyList<ItemBuilder> Scope { get; set; } = [];
         public int Line { get; } = line;
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat);
     }
 }

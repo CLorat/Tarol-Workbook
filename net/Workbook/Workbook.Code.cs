@@ -6,14 +6,15 @@ namespace Workbook;
 
 public static partial class WorkbookRules
 {
+    // an item's answer key: its key, with the repeats' instances before it (pallet.3.label; ChecklistAnswers.Resolve)
     public static partial bool HasItem(string definition, ItemKey item) =>
-        ChecklistDefinition.FromJson(definition).Find(item.Value) is not null;
+        ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is not null;
 
     public static partial bool Fits(string definition, ItemKey item, AnswerValue value) =>
-        ChecklistDefinition.FromJson(definition).Find(item.Value) is { } found && ChecklistAnswers.Fits(found, value.Value);
+        ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is { } found && ChecklistAnswers.Fits(found, value.Value);
 
     public static partial bool Deviates(string definition, ItemKey item, AnswerValue value) =>
-        ChecklistDefinition.FromJson(definition).Find(item.Value) is { } found && ChecklistAnswers.Deviates(found, value.Value);
+        ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is { } found && ChecklistAnswers.Deviates(found, value.Value);
 
     public static partial bool IsComplete(string definition, IReadOnlyList<Answer> answers) =>
         ChecklistAnswers.IsComplete(ChecklistDefinition.FromJson(definition),

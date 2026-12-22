@@ -128,6 +128,11 @@ public static class RunReport
 
     private static void Item(IContainer container, ReportItem item)
     {
+        if (item.Heading)
+        {
+            container.PaddingLeft(item.Depth * 14).PaddingTop(6).PaddingBottom(2).PaddingHorizontal(4).Text(item.Label).Bold().FontSize(10);
+            return;
+        }
         var box = container.PaddingLeft(item.Depth * 14).BorderBottom(0.3f).BorderColor(Rule);
         if (item.Deviation is not null)
             box = box.Background(Colors.Grey.Lighten3);

@@ -379,7 +379,7 @@
                   "item": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 500
                   },
                   "value": {
                     "type": "string",
@@ -430,7 +430,7 @@
                   "item": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 100
+                    "maxLength": 500
                   }
                 },
                 "additionalProperties": false,
