@@ -10,6 +10,7 @@
 
     const {
         item,
+        answerKey = item.key,
         answer,
         disabled = false,
         pending = false,
@@ -18,6 +19,8 @@
         onclear,
     }: {
         item: Item;
+        /** Where its answer is stored: `pallet.3.label` in a repeat's instance; the item's key otherwise. */
+        answerKey?: string;
         answer: Given | undefined;
         disabled?: boolean;
         pending?: boolean;
@@ -107,7 +110,7 @@
     class="item"
     class:answered
     class:deviation={answer !== undefined && deviates(item, answer.value)}
-    id={`item-${item.key}`}
+    id={`item-${answerKey}`}
     aria-busy={pending}
 >
     <header>
@@ -175,14 +178,14 @@
                 save();
             }}
         >
-            <label class="visually-hidden" for={`input-${item.key}`}>{item.label}</label>
+            <label class="visually-hidden" for={`input-${answerKey}`}>{item.label}</label>
             {#if item.kind === 'Text'}
-                <input id={`input-${item.key}`} type="text" bind:value={draft} {disabled} autocomplete="off" />
+                <input id={`input-${answerKey}`} type="text" bind:value={draft} {disabled} autocomplete="off" />
             {:else if item.kind === 'Date'}
-                <input id={`input-${item.key}`} type="date" bind:value={draft} {disabled} />
+                <input id={`input-${answerKey}`} type="date" bind:value={draft} {disabled} />
             {:else}
                 <input
-                    id={`input-${item.key}`}
+                    id={`input-${answerKey}`}
                     type="text"
                     inputmode={item.kind === 'Count' ? 'numeric' : 'decimal'}
                     bind:value={draft}
@@ -202,8 +205,8 @@
     {#if deviation}
         <div class="note">
             <p class="warning" role="status">{t('run.deviation', { range: range ?? '' })}</p>
-            <label for={`note-${item.key}`}>{t('run.note')}</label>
-            <textarea id={`note-${item.key}`} bind:value={note} rows="2" placeholder={t('run.noteHint')} {disabled}
+            <label for={`note-${answerKey}`}>{t('run.note')}</label>
+            <textarea id={`note-${answerKey}`} bind:value={note} rows="2" placeholder={t('run.noteHint')} {disabled}
             ></textarea>
             <Button
                 variant="primary"

@@ -2,11 +2,27 @@
 // mean for it: the same rules as the server's ChecklistAnswers (net/Workbook/Language), so the phone shows what the server
 // will decide. The server decides: it refuses an answer that doesn't fit and a run that isn't complete.
 
-export type ItemKind = 'Check' | 'YesNo' | 'Number' | 'Count' | 'Text' | 'Date' | 'OneOf' | 'ManyOf';
+export type ItemKind =
+    'Check' | 'YesNo' | 'Number' | 'Count' | 'Text' | 'Date' | 'OneOf' | 'ManyOf' | 'Group' | 'Repeat';
 
+/**
+ * When an item shows: the answer it looks at (its parent's, or `of`'s) is one of `values`, in the range, or a deviation;
+ * with `not`, when it is none of these. An unanswered item meets no condition.
+ */
 export interface Condition {
     values: string[];
     deviation: boolean;
+    of?: string;
+    not?: boolean;
+    min?: number;
+    max?: number;
+}
+
+/** What a repeat's instances follow: a count's answer, a choice's chosen options, or rows the worker adds. */
+export interface Repeat {
+    source: 'Count' | 'Choices' | 'Rows';
+    of?: string;
+    noun: string;
 }
 
 export interface Item {
@@ -23,12 +39,14 @@ export interface Item {
     when?: Condition;
     children: Item[];
     line: number;
+    repeat?: Repeat;
 }
 
 export interface Section {
     title: string;
     text?: string;
     items: Item[];
+    when?: Condition;
 }
 
 export interface Definition {
@@ -45,6 +63,8 @@ export interface ParseResult {
     definition?: Definition;
     diagnostics: Diagnostic[];
     itemCount: number;
+    /** For a text in the first format (`- Item {kind}`): the same checklist in today's format. */
+    converted?: string;
 }
 
 /** A given answer: the value and whether a note came with it. */
@@ -75,6 +95,198 @@ export function allItems(definition: Definition): Item[] {
     return out;
 }
 
+/** Whether a worker answers it: every kind but a group (a repeat answers with its number of rows). */
+export function answered(item: Item): boolean {
+    return item.kind !== 'Group' && (item.kind !== 'Repeat' || item.repeat?.source === 'Rows');
+}
+
+/** The most instances a repeat has: a larger count or more rows ask no more. */
+export const maxInstances = 100;
+
+const keyLength = 60;
+const accents: [string, string][] = [
+    ['àáâãåāăą', 'a'],
+    ['æ', 'ae'],
+    ['çćčĉ', 'c'],
+    ['ďđ', 'd'],
+    ['èéêëēėęě', 'e'],
+    ['ğ', 'g'],
+    ['ìíîïīį', 'i'],
+    ['ł', 'l'],
+    ['ñńňņ', 'n'],
+    ['òóôõøōő', 'o'],
+    ['œ', 'oe'],
+    ['řŕ', 'r'],
+    ['śšşș', 's'],
+    ['ťţț', 't'],
+    ['ùúûūůűų', 'u'],
+    ['ýÿ', 'y'],
+    ['źžż', 'z'],
+];
+const umlauts: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' };
+
+/** The key a label gives, as the server's parser makes it: lowercase letters and digits joined by hyphens. */
+export function keyOf(label: string): string {
+    let text = '';
+    for (const c of label.toLowerCase()) {
+        if (umlauts[c] !== undefined) text += umlauts[c];
+        else if (/[a-z0-9]/.test(c)) text += c;
+        else if (/\p{L}/u.test(c)) text += accents.find(([letters]) => letters.includes(c))?.[1] ?? '-';
+        else text += '-';
+    }
+    const key = text.replace(/-+/g, '-').replace(/^-|-$/g, '');
+    return key.length <= keyLength ? key : key.slice(0, keyLength).replace(/-+$/, '');
+}
+
+/** One instance of a repeat: its id in answer keys (`3`, or an option's key) and what the worker reads ("Pallet 3"). */
+export interface Instance {
+    repeat: string;
+    id: string;
+    label: string;
+}
+
+/** One item as asked for the answers: its answer key (`pallet.3.label`), the instances around it and its indentation. */
+export interface Asked {
+    item: Item;
+    key: string;
+    instances: Instance[];
+    depth: number;
+}
+
+/** The key an item's answer is stored under in the instances. */
+export function keyIn(key: string, instances: readonly Instance[]): string {
+    return instances.map((i) => `${i.repeat}.${i.id}.`).join('') + key;
+}
+
+/** The repeats around each item, outermost first, by the item's key. */
+export function scopes(definition: Definition): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    const walk = (item: Item, around: string[]): void => {
+        out.set(item.key, around);
+        const inner = item.kind === 'Repeat' ? [...around, item.key] : around;
+        item.children.forEach((c) => {
+            walk(c, inner);
+        });
+    };
+    definition.sections.forEach((s) => {
+        s.items.forEach((i) => {
+            walk(i, []);
+        });
+    });
+    return out;
+}
+
+const longMax = 9223372036854775807n;
+
+// a whole number as the server's long.TryParse reads it (digits only), or null
+function whole(text: string): bigint | null {
+    return /^\d+$/.test(text) && BigInt(text) <= longMax ? BigInt(text) : null;
+}
+
+class Context {
+    private readonly scopes: Map<string, string[]>;
+    private readonly items: Map<string, Item>;
+
+    constructor(
+        definition: Definition,
+        private readonly answers: ReadonlyMap<string, Given>,
+    ) {
+        this.scopes = scopes(definition);
+        this.items = new Map(allItems(definition).map((i) => [i.key, i]));
+    }
+
+    visit(item: Item, instances: Instance[], depth: number, out: Asked[]): void {
+        out.push({ item, key: keyIn(item.key, instances), instances, depth });
+        if (item.kind === 'Repeat') {
+            for (const instance of this.instances(item, instances)) {
+                const within = [...instances, instance];
+                for (const child of item.children)
+                    if (!child.when || this.holds(child.when, item, within)) this.visit(child, within, depth + 1, out);
+            }
+            return;
+        }
+        // a group's items stand where the group stands; a question's below it
+        const inner = item.kind === 'Group' ? depth : depth + 1;
+        for (const child of item.children)
+            if (child.when ? this.holds(child.when, item, instances) : item.kind === 'Group')
+                this.visit(child, instances, inner, out);
+    }
+
+    private instances(repeat: Item, instances: Instance[]): Instance[] {
+        const spec = repeat.repeat;
+        if (!spec) return [];
+        const noun = spec.noun.charAt(0).toUpperCase() + spec.noun.slice(1);
+        if (spec.source === 'Choices') {
+            const choice = spec.of ? this.items.get(spec.of) : undefined;
+            const chosen = choice ? this.answers.get(this.answerKey(choice.key, instances))?.value : undefined;
+            if (!choice || chosen === undefined) return [];
+            const options = choice.kind === 'ManyOf' ? many(chosen) : [chosen];
+            return choice.options
+                .filter((o) => options.includes(o))
+                .slice(0, maxInstances)
+                .map((o) => ({ repeat: repeat.key, id: keyOf(o), label: o }));
+        }
+        const counted =
+            spec.source === 'Count' && spec.of ? this.answerKey(spec.of, instances) : keyIn(repeat.key, instances);
+        const text = this.answers.get(counted)?.value;
+        const n = text === undefined ? null : whole(text);
+        if (n === null) return [];
+        const count = Number(n < BigInt(maxInstances) ? n : BigInt(maxInstances));
+        return Array.from({ length: count }, (_, i) => ({
+            repeat: repeat.key,
+            id: String(i + 1),
+            label: `${noun} ${String(i + 1)}`,
+        }));
+    }
+
+    // the answer key of an item seen from inside these instances: the instances of its own repeats
+    private answerKey(key: string, instances: Instance[]): string {
+        const scope = this.scopes.get(key) ?? [];
+        return keyIn(
+            key,
+            instances.filter((i) => scope.includes(i.repeat)),
+        );
+    }
+
+    holds(condition: Condition, parent: Item | null, instances: Instance[]): boolean {
+        const target = condition.of !== undefined ? this.items.get(condition.of) : parent;
+        if (!target) return false;
+        const answer = this.answers.get(this.answerKey(target.key, instances));
+        if (!answer) return false;
+        const met = meets(condition, target, answer.value);
+        return condition.not ? !met : met;
+    }
+}
+
+function meets(condition: Condition, target: Item, answer: string): boolean {
+    if (condition.deviation && deviates(target, answer)) return true;
+    if (condition.min !== undefined || condition.max !== undefined) {
+        if (!decimal.test(answer)) return false;
+        const n = Number(answer);
+        return (
+            (condition.min === undefined || n >= condition.min) && (condition.max === undefined || n <= condition.max)
+        );
+    }
+    return target.kind === 'ManyOf'
+        ? many(answer).some((a) => condition.values.includes(a))
+        : condition.values.includes(answer);
+}
+
+/** Whether a section shows for the answers: it has no condition, or its condition holds. */
+export function sectionShows(definition: Definition, section: Section, answers: ReadonlyMap<string, Given>): boolean {
+    return !section.when || new Context(definition, answers).holds(section.when, null, []);
+}
+
+/** The items of one section that show for the answers, depth first (none when the section doesn't show). */
+export function showingIn(definition: Definition, section: Section, answers: ReadonlyMap<string, Given>): Asked[] {
+    const context = new Context(definition, answers);
+    if (section.when && !context.holds(section.when, null, [])) return [];
+    const out: Asked[] = [];
+    for (const item of section.items)
+        if (!item.when || context.holds(item.when, null, [])) context.visit(item, [], 0, out);
+    return out;
+}
+
 const decimal = /^-?\d+(\.\d+)?$/;
 const day = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -97,6 +309,12 @@ export function fits(item: Item, value: string): boolean {
             return decimal.test(value);
         case 'Count':
             return /^\d+$/.test(value);
+        case 'Repeat': {
+            const rows = whole(value);
+            return rows !== null && rows <= BigInt(maxInstances);
+        }
+        case 'Group':
+            return false;
         case 'Text':
             return value.trim() !== '';
         case 'Date':
@@ -131,39 +349,55 @@ export function deviates(item: Item, value: string): boolean {
     }
 }
 
-/** Whether a child shows below its parent for the parent's answer. */
-export function shows(parent: Item, child: Item, answers: ReadonlyMap<string, Given>): boolean {
-    const answer = answers.get(parent.key);
-    if (!child.when || !answer) return false;
-    return child.when.values.includes(answer.value) || (child.when.deviation && deviates(parent, answer.value));
+/** The items that show for the answers, each with its answer key, depth first. */
+export function showing(definition: Definition, answers: ReadonlyMap<string, Given>): Asked[] {
+    return definition.sections.flatMap((s) => showingIn(definition, s, answers));
 }
 
-/** The items that show for the answers, depth first. */
-export function showing(definition: Definition, answers: ReadonlyMap<string, Given>): Item[] {
-    const out: Item[] = [];
-    const walk = (item: Item): void => {
-        out.push(item);
-        item.children.filter((c) => shows(item, c, answers)).forEach(walk);
-    };
-    definition.sections.forEach((s) => {
-        s.items.forEach(walk);
-    });
+/** A line of a checklist as the phone and the views lay it out: a question (or group, or repeat), or an instance's heading. */
+export type Row =
+    { kind: 'asked'; id: string; asked: Asked } | { kind: 'heading'; id: string; instance: Instance; depth: number };
+
+/** The items that show with a heading before the first item of each repeat's instance ("Pallet 3"), as the PDF has them. */
+export function rows(asked: readonly Asked[]): Row[] {
+    const out: Row[] = [];
+    const depths = new Map<string, number>();
+    let last: Instance[] = [];
+    for (const entry of asked) {
+        let same = 0;
+        while (
+            same < last.length &&
+            same < entry.instances.length &&
+            last[same]?.repeat === entry.instances[same]?.repeat &&
+            last[same]?.id === entry.instances[same]?.id
+        )
+            same++;
+        entry.instances.slice(same).forEach((instance, i) => {
+            const prefix = keyIn('', entry.instances.slice(0, same + i + 1));
+            out.push({ kind: 'heading', id: `#${prefix}`, instance, depth: depths.get(instance.repeat) ?? 0 });
+        });
+        last = entry.instances;
+        if (entry.item.kind === 'Repeat') depths.set(entry.item.key, entry.depth);
+        out.push({ kind: 'asked', id: entry.key, asked: entry });
+    }
     return out;
 }
 
-/** What still keeps a run from completing: required items without an answer, deviations without a note. */
+/** What still keeps a run from completing: required questions without an answer, deviations without a note. */
 export function open(
     definition: Definition,
     answers: ReadonlyMap<string, Given>,
-): { missing: Item[]; unexplained: Item[] } {
-    const missing: Item[] = [];
-    const unexplained: Item[] = [];
-    for (const item of showing(definition, answers)) {
-        const answer = answers.get(item.key);
+): { missing: Asked[]; unexplained: Asked[] } {
+    const missing: Asked[] = [];
+    const unexplained: Asked[] = [];
+    for (const asked of showing(definition, answers)) {
+        // a group has no answer, and a repeat's rows may be none
+        if (asked.item.kind === 'Group' || asked.item.kind === 'Repeat') continue;
+        const answer = answers.get(asked.key);
         if (!answer) {
-            if (!item.optional) missing.push(item);
-        } else if (deviates(item, answer.value) && !answer.note) {
-            unexplained.push(item);
+            if (!asked.item.optional) missing.push(asked);
+        } else if (deviates(asked.item, answer.value) && !answer.note) {
+            unexplained.push(asked);
         }
     }
     return { missing, unexplained };

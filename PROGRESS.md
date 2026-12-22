@@ -11,6 +11,16 @@
 | Completed runs: list, read-only answers, PDF (A4, deviations highlighted, page numbers, Europe/Berlin times) | done |
 | Image with PostgreSQL, CI, the test site | CI publishes the image from `main` [verified]; CLorat/tarol-deploy deploys it to https://check.dev.lorat.eu, which answers with the app [verified] (W-13) |
 
+## Language v2 and AI drafting (2026-12-22)
+
+| Part | State |
+|---|---|
+| Plain-lines format; If on its own or another question's answer, conditional sections; For each after a count, a choice, or rows the worker adds | done; parser, printer and answer-rule tests on both sides (a shared fixture keeps the phone's mirror equal to the server) [verified] |
+| First-format texts read and converted in one click; the seed in the new format | done; round-trip tests, e2e [verified] |
+| Phone, preview, completed view and PDF for instances and conditional sections | done; e2e on a Pixel 7 viewport, PDF looked at [verified] |
+| The language's description on the page, copied as a prompt for a chat AI; every example in it parsed by a test | done [verified] |
+| Write with AI (Azure AI Foundry or any OpenAI-compatible endpoint), one fix-up round with the parser's mistakes | done; tests against a fake handler, e2e against a stand-in [verified]; against a real Azure deployment [unverified]: needs the settings in tarol-deploy (W-16) |
+
 ## Not yet
 
 * **Photos** (a picture of a broken seal, a damaged pallet) and barcode scanning: they come with Tarol's next release

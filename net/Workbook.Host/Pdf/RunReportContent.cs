@@ -9,14 +9,15 @@ namespace Workbook.Hosting.Pdf;
 public sealed record ReportField(string Label, string Value);
 
 /// <summary>An item as the report prints it.</summary>
-/// <param name="Depth">0 for an item of a section, 1 for an item a condition showed, and so on.</param>
+/// <param name="Depth">0 for an item of a section, 1 for an item a condition showed or in a repeat's instance, and so on.</param>
 /// <param name="Label">The item's text, with <c>(optional)</c> for an optional item.</param>
 /// <param name="Answer">The answer as a person reads it, or <c>—</c>.</param>
 /// <param name="Answered">Whether the item has an answer.</param>
 /// <param name="Deviation">The deviation line (<c>DEVIATION (expected 2 to 7 °C)</c>) when the answer is one.</param>
 /// <param name="Note">The note that came with the answer.</param>
 /// <param name="Stamp">When it was answered, or why it has no answer.</param>
-public sealed record ReportItem(int Depth, string Label, string Answer, bool Answered, string? Deviation, string? Note, string Stamp);
+/// <param name="Heading">Whether it is no question but the heading of a repeat's instance (<c>Pallet 3</c>), in <see cref="Label"/>.</param>
+public sealed record ReportItem(int Depth, string Label, string Answer, bool Answered, string? Deviation, string? Note, string Stamp, bool Heading = false);
 
 /// <summary>A section as the report prints it.</summary>
 /// <param name="Title">The heading; empty for a checklist without one.</param>
@@ -69,27 +70,37 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
         if (run.CancelReason.TryGetValue(out Reason reason))
             fields.Add(new("Cancelled because", reason.Value));
 
-        var sections = definition.Sections.Select(section =>
+        var sections = definition.Sections.Where(s => ChecklistAnswers.Shows(definition, s, values)).Select(section =>
         {
             var items = new List<ReportItem>();
-            foreach (var item in section.Items)
-                Add(item, 0);
-            return new ReportSection(section.Title, section.Text, items);
-
-            void Add(Item item, int depth)
+            var depths = new Dictionary<string, int>(StringComparer.Ordinal);
+            IReadOnlyList<Instance> last = [];
+            foreach (var asked in ChecklistAnswers.Showing(definition, section, values))
             {
-                answers.TryGetValue(item.Key, out var answer);
+                // a heading for each instance a question is the first of: "Pallet 3"
+                var same = 0;
+                while (same < last.Count && same < asked.Instances.Count && last[same] == asked.Instances[same])
+                    same++;
+                foreach (var instance in asked.Instances.Skip(same))
+                    items.Add(new ReportItem(depths[instance.Repeat], instance.Label, "", false, null, null, "", Heading: true));
+                last = asked.Instances;
+
+                var item = asked.Item;
+                if (item.Kind == ItemKind.Repeat)
+                    depths[item.Key] = asked.Depth;
+                if (!item.Answered)
+                    continue;
+                answers.TryGetValue(asked.Key, out var answer);
                 items.Add(new ReportItem(
-                    depth,
-                    item.Label + (item.Optional ? " (optional)" : ""),
+                    asked.Depth,
+                    (item.Kind == ItemKind.Repeat ? $"{char.ToUpperInvariant(item.Repeat!.Noun[0])}{item.Repeat.Noun[1..]} rows added" : item.Label) + (item.Optional ? " (optional)" : ""),
                     answer is null ? "—" : Shown(item, answer.Value.Value),
                     answer is not null,
                     answer is { Deviation: true } ? "DEVIATION" + Expected(item) : null,
                     NoteOf(answer),
-                    answer is null ? (item.Optional ? "not answered (optional)" : "not answered") : Time(answer.At)));
-                foreach (var child in item.Children.Where(c => ChecklistAnswers.Shows(item, c, values)))
-                    Add(child, depth + 1);
+                    answer is null ? (item.Optional || item.Kind == ItemKind.Repeat ? "not answered (optional)" : "not answered") : Time(answer.At)));
             }
+            return new ReportSection(section.Title, section.Text, items);
         }).ToList();
 
         return new RunReportContent(run.Title.Value, fields, sections,

@@ -2,7 +2,10 @@
   @component
   The admin's editor for a checklist's text (a laptop page): the text on the left with line numbers, on the right what a
   worker will see and the mistakes by line, both from the server's parser as the admin types (POST /api/checklist-preview,
-  the same parser Publish uses). Save draft keeps the text; Publish makes it the version workers fill in.
+  the same parser Publish uses). Save draft keeps the text; Publish makes it the version workers fill in. Below the text:
+  a cheat sheet, the language's full description with Copy for a chat AI, and, when the server has an AI configured,
+  Write with AI (POST /api/checklist-draft), whose text lands in the editor unsaved. A text in the first format gets a
+  banner that converts it.
 -->
 <script lang="ts">
     import { Button, getMessages, getToasts, Spinner } from '@clorat/tarol-design';
@@ -24,6 +27,55 @@
     let preview = $state<ParseResult | null>(null);
     let previewFailed = $state(false);
     let area = $state<HTMLTextAreaElement | undefined>();
+    let language = $state<{ description: string; prompt: string; ai: boolean } | null>(null);
+    let wish = $state('');
+    let writing = $state(false);
+    let aiError = $state<string | null>(null);
+
+    // the language's description, the chat prompt and whether Write with AI is there
+    $effect(() => {
+        void fetch('/api/checklist-language', { headers: { Accept: 'application/json' } })
+            .then(async (response) => {
+                if (response.ok) language = (await response.json()) as typeof language;
+            })
+            .catch(() => undefined);
+    });
+
+    async function copyPrompt(): Promise<void> {
+        if (!language) return;
+        try {
+            await navigator.clipboard.writeText(language.prompt);
+            toasts.show(t('editor.copied'), { kind: 'success' });
+        } catch {
+            toasts.show(t('editor.copyFailed'), { kind: 'error' });
+        }
+    }
+
+    async function writeWithAi(): Promise<void> {
+        writing = true;
+        aiError = null;
+        try {
+            const response = await fetch('/api/checklist-draft', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ request: wish, source: text }),
+            });
+            if (!response.ok) {
+                const problem = (await response.json().catch(() => null)) as { detail?: string } | null;
+                aiError = problem?.detail ?? t('editor.aiFailed');
+                return;
+            }
+            const result = (await response.json()) as { source: string; diagnostics: unknown[] };
+            source = result.source;
+            toasts.show(t(result.diagnostics.length === 0 ? 'editor.aiWrote' : 'editor.aiWroteMistakes'), {
+                kind: 'success',
+            });
+        } catch {
+            aiError = t('editor.aiFailed');
+        } finally {
+            writing = false;
+        }
+    }
     let gutter = $state<HTMLDivElement | undefined>();
 
     // the text starts as the saved draft, once it is read
@@ -152,6 +204,20 @@
                 </Button>
             </div>
         </header>
+        {#if preview?.converted && !retired}
+            {@const converted = preview.converted}
+            <div class="convert" role="status">
+                <p>{t('editor.oldFormat')}</p>
+                <Button
+                    variant="primary"
+                    onclick={() => {
+                        source = converted;
+                    }}
+                >
+                    {t('editor.convert')}
+                </Button>
+            </div>
+        {/if}
         {#if save.code}<p class="error" role="alert">{t(save.code)}</p>{/if}
         {#if publish.code}<p class="error" role="alert">{t(publish.code)}</p>{/if}
 
@@ -177,10 +243,42 @@
                         readonly={retired}
                         wrap="off"></textarea>
                 </div>
+                {#if language?.ai && !retired}
+                    <form
+                        class="ai"
+                        onsubmit={(e) => {
+                            e.preventDefault();
+                            void writeWithAi();
+                        }}
+                    >
+                        <label for="ai-wish">{t(text.trim() === '' ? 'editor.aiNew' : 'editor.aiChange')}</label>
+                        <textarea
+                            id="ai-wish"
+                            bind:value={wish}
+                            rows="3"
+                            maxlength="4000"
+                            placeholder={t('editor.aiHint')}></textarea>
+                        <div class="row">
+                            <Button type="submit" disabled={wish.trim() === ''} loading={writing}>
+                                {t('editor.aiWrite')}
+                            </Button>
+                            <span class="meta">{t('editor.aiNote')}</span>
+                        </div>
+                        {#if aiError}<p class="error" role="alert">{aiError}</p>{/if}
+                    </form>
+                {/if}
                 <details class="help">
                     <summary>{t('editor.help')}</summary>
                     <pre>{t('editor.cheatSheet')}</pre>
                     <p>{t('editor.helpMore')}</p>
+                </details>
+                <details class="help">
+                    <summary>{t('editor.language')}</summary>
+                    <div class="row">
+                        <Button disabled={!language} onclick={() => void copyPrompt()}>{t('editor.copyPrompt')}</Button>
+                        <span class="meta">{t('editor.copyPromptHint')}</span>
+                    </div>
+                    {#if language}<pre class="description">{language.description}</pre>{/if}
                 </details>
             </div>
             <div class="pane">
@@ -346,6 +444,47 @@
     .error {
         color: #b71c1c;
         margin: 0;
+    }
+    .convert {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        padding: 0.6rem 0.9rem;
+        border: 1px solid #b4500a;
+        border-radius: 8px;
+        background: #fff3e0;
+    }
+    .convert p {
+        margin: 0;
+    }
+    .ai {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        padding: 0.6rem;
+        border: 1px solid var(--t-color-border, #d0d4da);
+        border-radius: 6px;
+    }
+    .ai textarea {
+        font: inherit;
+        padding: 0.4rem;
+        white-space: pre-wrap;
+        border: 1px solid var(--t-color-border, #c4c9d0);
+        border-radius: 4px;
+        resize: vertical;
+    }
+    .row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin: 0.5rem 0;
+    }
+    .description {
+        white-space: pre-wrap;
+        max-height: 60vh;
     }
     .help pre {
         background: #f4f5f7;

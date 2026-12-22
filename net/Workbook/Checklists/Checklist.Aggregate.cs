@@ -24,7 +24,7 @@ public partial class Checklist : AggregateRoot<Checklist>
     public static Result<Checklist> CreateChecklist(ChecklistTitle title, Option<CustomerName> customer, Option<Description> description, DateTimeOffset now)
     {
         var checklist = new Checklist(Id<Checklist>.New(now));
-        var draft = ChecklistSource.Create("# Arrival\n\n- Delivery note number {text}\n");
+        var draft = ChecklistSource.Create("# Arrival\nDelivery note number: text\n");
         if (draft.TryGetValue(out Violation? draftInvalid)) return draftInvalid;
         checklist.Raise(new Created(title, customer, description, draft.GetValueOrThrow()));
         return checklist;

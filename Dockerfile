@@ -28,6 +28,8 @@ COPY net/Workbook.Host/Workbook.Host.csproj net/Workbook.Host/
 RUN --mount=type=secret,id=packages_token,env=PACKAGES_TOKEN \
     NuGetPackageSourceCredentials_github="Username=docker;Password=$PACKAGES_TOKEN" dotnet restore net/Workbook.Host
 COPY net/Workbook/ net/Workbook/
+# the language's description is built into the domain assembly (ChecklistLanguage)
+COPY docs/checklist-language.md docs/
 COPY net/Workbook.Host/ net/Workbook.Host/
 RUN dotnet publish net/Workbook.Host -c Release -o /app --no-restore --nologo
 

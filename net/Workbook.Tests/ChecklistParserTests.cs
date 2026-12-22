@@ -7,72 +7,148 @@ public sealed class ChecklistParserTests
 {
     private const string Inbound = """
         # Arrival
-        Check the truck before it is unloaded.
-
-        - Truck licence plate {text}
-        - Load space temperature {number °C 2..8}
+        > Check the truck before it is unloaded.
+        Truck licence plate: text
+        Load space temperature: number °C 2..8
           > Out of range: call the shift lead before unloading.
-        - Seal intact {yes/no, expect yes}
-          - when no:
-            - Seal number {text}
-            - Photo taken by the shift lead
-        - [ ] Delivery note checked
+        Seal intact: yes / no, expect yes
+          If no:
+            Seal number: text
+            Photo taken by the shift lead
+        Delivery note checked
 
         # Unloading
-        - Pallets as per delivery note {count}
-        - Pallet condition {one of: ok / damaged / rejected, expect ok}
-          - when damaged / rejected:
-            - What is damaged {many of: wrapping / goods / pallet}
-        - Best before {date, optional, #bbd}
+        Pallets received: count 1..40
+        For each pallet:
+          Pallet label: text
+          Condition: ok / damaged / rejected, expect ok
+            If damaged or rejected:
+              What is damaged: many of wrapping / goods / pallet
+        Best before: date, optional, #bbd
+
+        If Seal intact is no:
+          # Incident
+          > Fill this in with the shift lead.
+          Incident number: text
         """;
 
     [Fact]
-    public void ReadsSectionsItemsAndConditions()
+    public void ReadsSectionsQuestionsConditionsAndRepeats()
     {
         var result = ChecklistParser.Parse(Inbound);
 
         Assert.Empty(result.Diagnostics);
+        Assert.Null(result.Converted);
         var definition = Assert.IsType<ChecklistDefinition>(result.Definition);
-        Assert.Equal(["Arrival", "Unloading"], definition.Sections.Select(s => s.Title));
+        Assert.Equal(["Arrival", "Unloading", "Incident"], definition.Sections.Select(s => s.Title));
         Assert.Equal("Check the truck before it is unloaded.", definition.Sections[0].Text);
-        Assert.Equal(10, result.ItemCount);
+        Assert.Equal(12, result.ItemCount);
 
         var temperature = definition.Find("load-space-temperature")!;
-        Assert.Equal(ItemKind.Number, temperature.Kind);
-        Assert.Equal("°C", temperature.Unit);
-        Assert.Equal(2m, temperature.Min);
-        Assert.Equal(8m, temperature.Max);
+        Assert.Equal((ItemKind.Number, "°C", 2m, 8m), (temperature.Kind, temperature.Unit, temperature.Min, temperature.Max));
         Assert.Equal("Out of range: call the shift lead before unloading.", temperature.Hint);
-        Assert.Equal(5, temperature.Line);
+        Assert.Equal(4, temperature.Line);
 
         var seal = definition.Find("seal-intact")!;
-        Assert.Equal(ItemKind.YesNo, seal.Kind);
-        Assert.Equal(["yes"], seal.Expect);
+        Assert.Equal((ItemKind.YesNo, "yes"), (seal.Kind, seal.Expect.Single()));
         Assert.Equal(["seal-number", "photo-taken-by-the-shift-lead"], seal.Children.Select(c => c.Key));
         Assert.Equal(["no"], seal.Children[0].When!.Values);
+        Assert.Null(seal.Children[0].When!.Of);
         Assert.Equal(ItemKind.Check, seal.Children[1].Kind);
-
         Assert.Equal(ItemKind.Check, definition.Find("delivery-note-checked")!.Kind);
-        var condition = definition.Find("pallet-condition")!;
+
+        var pallet = definition.Find("pallet")!;
+        Assert.Equal(ItemKind.Repeat, pallet.Kind);
+        Assert.Equal(new Repeat(RepeatSource.Count, "pallets-received", "pallet"), pallet.Repeat);
+        Assert.Equal(["pallet-label", "condition"], pallet.Children.Select(c => c.Key));
+        Assert.All(pallet.Children, c => Assert.Null(c.When));
+        var condition = definition.Find("condition")!;
         Assert.Equal(["ok", "damaged", "rejected"], condition.Options);
         Assert.Equal(["damaged", "rejected"], condition.Children[0].When!.Values);
         Assert.Equal(ItemKind.ManyOf, condition.Children[0].Kind);
+        Assert.Equal(["pallet"], definition.Scopes()["what-is-damaged"]);
 
-        var bestBefore = definition.Find("bbd")!;
-        Assert.True(bestBefore.Optional);
-        Assert.Equal(ItemKind.Date, bestBefore.Kind);
+        Assert.True(definition.Find("bbd")!.Optional);
+
+        var incident = definition.Sections[2];
+        Assert.Equal(("seal-intact", false, false), (incident.When!.Of, incident.When.Not, incident.When.Deviation));
+        Assert.Equal(["no"], incident.When.Values);
+        Assert.Equal("Fill this in with the shift lead.", incident.Text);
     }
 
     [Fact]
-    public void TheDefinitionSurvivesItsJson()
+    public void AnIfElsewhereLooksAtAnotherQuestionAndMakesAGroup()
+    {
+        var definition = ChecklistParser.Parse("""
+            Delivery type: frozen / chilled / dry
+            Seal intact: yes / no
+            If Delivery type is frozen or chilled:
+              Temperature: number °C
+              If Temperature is 0..:
+                Defrosted goods: yes / no
+            If seal-intact is not yes:
+              Shift lead informed
+            """).Definition!;
+
+        var cold = definition.Sections[0].Items[2];
+        Assert.Equal(ItemKind.Group, cold.Kind);
+        Assert.False(cold.Answered);
+        Assert.Equal(("delivery-type", false), (cold.When!.Of, cold.When.Not));
+        Assert.Equal(["frozen", "chilled"], cold.When.Values);
+        Assert.Equal(["temperature", cold.Children[1].Key], cold.Children.Select(c => c.Key));
+        var warm = cold.Children[1];
+        Assert.Equal((ItemKind.Group, "temperature", 0m, (decimal?)null), (warm.Kind, warm.When!.Of, warm.When.Min, warm.When.Max));
+
+        var seal = definition.Sections[0].Items[3];
+        Assert.Equal(("seal-intact", true), (seal.When!.Of, seal.When.Not));
+    }
+
+    [Fact]
+    public void ForEachFollowsACountAChoiceOrRowsTheWorkerAdds()
+    {
+        var definition = ChecklistParser.Parse("""
+            Pallets: count
+            Documents: many of CMR / delivery note / invoice
+            For each document:
+              Number: text
+            For each pallet in Pallets:
+              Label: text
+              For each damage, as many as needed:
+                What: text
+            For each seal:
+              Seal number: text
+            """).Definition!;
+
+        Assert.Equal(new Repeat(RepeatSource.Choices, "documents", "document"), definition.Find("document")!.Repeat);
+        Assert.Equal(new Repeat(RepeatSource.Count, "pallets", "pallet"), definition.Find("pallet")!.Repeat);
+        Assert.Equal(new Repeat(RepeatSource.Rows, null, "damage"), definition.Find("damage")!.Repeat);
+        Assert.Equal(new Repeat(RepeatSource.Rows, null, "seal"), definition.Find("seal")!.Repeat);
+        Assert.Equal(["pallet", "damage"], definition.Scopes()["what"]);
+        Assert.True(definition.Find("seal")!.Answered);
+        Assert.False(definition.Find("pallet")!.Answered);
+    }
+
+    [Fact]
+    public void TheDefinitionSurvivesItsJsonAndOldJsonStillReads()
     {
         var definition = ChecklistParser.Parse(Inbound).Definition!;
         var json = definition.ToJson();
 
-        var again = ChecklistDefinition.FromJson(json);
+        Assert.Equal(json, ChecklistDefinition.FromJson(json).ToJson());
+        Assert.Contains("\"kind\":\"Repeat\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"source\":\"Count\"", json, StringComparison.Ordinal);
 
-        Assert.Equal(json, again.ToJson());
-        Assert.Contains("\"kind\":\"YesNo\"", json, StringComparison.Ordinal);
+        // a definition published before groups and repeats: no repeat, no when on a section, a condition without of
+        var old = ChecklistDefinition.FromJson("""
+            {"sections":[{"title":"A","items":[{"key":"seal","label":"Seal","kind":"YesNo","options":[],"expect":["yes"],
+            "optional":false,"children":[{"key":"nr","label":"Nr","kind":"Text","options":[],"expect":[],"optional":false,
+            "when":{"values":["no"],"deviation":false},"children":[],"line":2}],"line":1}]}]}
+            """);
+        Assert.Null(old.Sections[0].When);
+        Assert.Null(old.Find("seal")!.Repeat);
+        var when = old.Find("nr")!.When!;
+        Assert.Equal(["no"], when.Values);
+        Assert.Equal((false, null, false, false), (when.Deviation, when.Of, when.Not, when.Ranged));
     }
 
     [Theory]
@@ -83,34 +159,53 @@ public sealed class ChecklistParserTests
     public void KeysComeFromLabels(string label, string key) => Assert.Equal(key, ChecklistParser.KeyOf(label));
 
     [Theory]
-    [InlineData("- Plate {text}\n- Plate {text}", 2, "Two items have the key \"plate\"")]
-    [InlineData("# Arrival\n- Temperature {number 8..2}", 2, "The range starts above its end")]
-    [InlineData("- Temperature {numbr}", 1, "\"numbr\" is no kind of answer")]
-    [InlineData("- Condition {one of: ok}", 1, "at least two options")]
-    [InlineData("- Seal intact {yes/no}\n  - when maybe:\n    - Seal number {text}", 2, "answered yes or no")]
-    [InlineData("- Seal intact {yes/no}\n  - when deviation:\n    - Seal number {text}", 2, "no expected answer")]
-    [InlineData("- Seal intact {yes/no}\n  - Seal number {text}", 2, "needs a condition")]
-    [InlineData("- Seal intact {yes/no}\n  - when no:", 2, "at least one item indented below it")]
-    [InlineData("- when no:\n  - Seal number {text}", 1, "indented below the item")]
-    [InlineData("Just some text", 1, "Start with a heading")]
-    [InlineData("# Arrival", 1, "at least one item")]
-    [InlineData("# Arrival\n- Plate {text}\n# Unloading", 3, "has no item")]
-    [InlineData("- Plate {text, #Plate}", 1, "A key is lowercase")]
-    [InlineData("- Plate {text, yes/no}", 1, "asks for one thing")]
-    [InlineData("- Pallets {count pallets}", 1, "A count has no unit")]
-    [InlineData("- Pallets {count 1..x}", 1, "\"1..x\" is no range")]
-    [InlineData("- Temperature {number °C 2..7..9}", 1, "\"2..7..9\" is no range")]
-    [InlineData("- Pallets {count 0.5..2}", 1, "whole numbers")]
-    [InlineData("- Plate {text, expect yes}", 1, "Only a yes/no or a one-of item expects")]
-    [InlineData("- Condition {one of: ok / bad, expect fine}", 1, "\"fine\" is no option")]
-    [InlineData("- {text}", 1, "needs a text")]
-    [InlineData("- Temperature {number} °C", 1, "goes at its end")]
-    [InlineData("> a hint", 1, "goes below an item")]
-    [InlineData("\t- Plate", 1, "spaces, not tabs")]
+    [InlineData("Plate: text\nPlate: text", 2, "Two questions have the key \"plate\"")]
+    [InlineData("# Arrival\nTemperature: number 8..2", 2, "The range starts above its end")]
+    [InlineData("Temperature: numbr", 1, "\"numbr\" is no kind of answer")]
+    [InlineData("Condition: one of ok", 1, "at least two options")]
+    [InlineData("Condition: ok / OK", 1, "is there twice")]
+    [InlineData("Seal intact: yes / no\n  If maybe:\n    Seal number: text", 2, "answered yes or no")]
+    [InlineData("Seal intact: yes / no\n  If deviation:\n    Seal number: text", 2, "expects no answer")]
+    [InlineData("Seal intact: yes / no\n  Seal number: text", 2, "A line indented below a question starts with If")]
+    [InlineData("Seal intact: yes / no\n  If no:", 2, "If …: needs at least one question")]
+    [InlineData("If no:\n  Seal number: text", 1, "say which question")]
+    [InlineData("Seal number:", 1, "A line ending in a colon")]
+    [InlineData("# Arrival", 1, "at least one question")]
+    [InlineData("# Arrival\nPlate: text\n# Unloading", 3, "has no question")]
+    [InlineData("Plate: text, #Plate", 1, "A key is lowercase")]
+    [InlineData("Plate: text, yes / no", 1, "is not understood here")]
+    [InlineData("Pallets: count pallets", 1, "A count has no unit")]
+    [InlineData("Pallets: count 1..x", 1, "\"1..x\" is no range")]
+    [InlineData("Pallets: count 0.5..2", 1, "whole numbers")]
+    [InlineData("Plate: text, expect yes", 1, "Only a yes / no or a choice of one expects")]
+    [InlineData("Condition: ok / bad, expect fine", 1, "\"fine\" is no option")]
+    [InlineData(": text", 1, "needs a text")]
+    [InlineData("> a note", 1, "goes right below a heading")]
+    [InlineData("\tPlate", 1, "spaces, not tabs")]
+    [InlineData("If Seal is no:\n  Why: text", 1, "No question above reads \"Seal\"")]
+    [InlineData("If Plate is no:\n  Why: text\nPlate: yes / no", 1, "No question above reads \"Plate\"")]
+    [InlineData("Plate: text\nIf Plate is x:\n  Why: text", 2, "can look at a yes / no, a choice, a number or a count")]
+    [InlineData("Pallets: count\nIf Pallets is many:\n  Why: text", 2, "is a number")]
+    [InlineData("Condition: ok / bad\nIf Condition is fine:\n  Why: text", 2, "\"fine\" is no option of \"Condition\"")]
+    [InlineData("A: text\nC: yes / no, #seal\nIf seal is no:\n  D: text", 0, "")]
+    [InlineData("A: yes / no\nB: yes / no, #a\nIf a is no:\n  D: text", 2, "Two questions have the key \"a\"")]
+    [InlineData("For each pallet:\n  Label: text\nIf Label is x:\n  Why: text", 3, "is asked for each pallet")]
+    [InlineData("For each pallet:", 1, "For each …: needs at least one question")]
+    [InlineData("Plate: text\nFor each pallet in Plate:\n  Label: text", 2, "must be a count or a choice")]
+    [InlineData("Seal: yes / no\n  For each pallet:\n    Label: text", 2, "not right below a question")]
+    [InlineData("For each a:\n  For each b:\n    For each c:\n      For each d:\n        E: text", 4, "at most 3 deep")]
+    [InlineData("For each pallet:\n  Pallet: text", 2, "Two questions have the key \"pallet\"")]
+    [InlineData("  # Arrival\nPlate: text", 1, "A heading starts at the beginning of the line")]
+    [InlineData("For each ?:\n  A: text", 1, "Say what is repeated")]
     public void NamesMistakesAtTheirLines(string source, int line, string message)
     {
         var result = ChecklistParser.Parse(source);
 
+        if (line == 0)
+        {
+            Assert.Empty(result.Diagnostics);
+            return;
+        }
         Assert.Null(result.Definition);
         var diagnostic = Assert.Single(result.Diagnostics, d => d.Message.Contains(message, StringComparison.Ordinal));
         Assert.Equal(line, diagnostic.Line);
@@ -121,17 +216,39 @@ public sealed class ChecklistParserTests
     {
         var result = ChecklistParser.Parse("""
             <!-- written by the inbound team -->
-            - Pallets {count 1..}
-            - Weight {number kg ..1200}
-            - Temperature {number °C -25.5..-18}
+            // and checked by the office
+            Pallets: count 1..
+            Weight: number kg ..1200
+            Temperature: number °C -25.5..-18
+            Covered
+            Gate: one of A / B, expect A or B
+            Damage: many of wrapping / goods, optional
             """);
 
         Assert.Empty(result.Diagnostics);
         var definition = result.Definition!;
-        Assert.Equal(1m, definition.Find("pallets")!.Min);
-        Assert.Null(definition.Find("pallets")!.Max);
+        Assert.Equal((1m, (decimal?)null), (definition.Find("pallets")!.Min, definition.Find("pallets")!.Max));
         Assert.Equal(1200m, definition.Find("weight")!.Max);
         Assert.Equal(-25.5m, definition.Find("temperature")!.Min);
+        Assert.Equal(ItemKind.Check, definition.Find("covered")!.Kind);
+        Assert.Equal(["A", "B"], definition.Find("gate")!.Expect);
+        Assert.True(definition.Find("damage")!.Optional);
         Assert.Equal("", definition.Sections[0].Title);
+    }
+
+    [Fact]
+    public void PrintsWhatItReadsSoTheTextComesBackTheSame()
+    {
+        var definition = ChecklistParser.Parse(Inbound).Definition!;
+
+        var printed = ChecklistPrinter.Print(definition);
+
+        Assert.Equal(ChecklistParserV1Tests.WithoutLines(definition), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(printed).Definition!));
+        Assert.Equal(Inbound + "\n", printed);
+        // an option holding " or " keeps the slash, so that it reads back the same
+        var odd = ChecklistParser.Parse("Answer: this or that / other / none, expect this or that / none\n  If this or that / other:\n    Why: text\n").Definition!;
+        Assert.Equal(["this or that", "none"], odd.Find("answer")!.Expect);
+        Assert.Contains("If this or that / other:", ChecklistPrinter.Print(odd), StringComparison.Ordinal);
+        Assert.Equal(ChecklistParserV1Tests.WithoutLines(odd), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(ChecklistPrinter.Print(odd)).Definition!));
     }
 }

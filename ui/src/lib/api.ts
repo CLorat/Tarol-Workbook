@@ -831,7 +831,7 @@ export const requests = {
 /** Validation rules per change and field path (`lines[].quantity`), with the backend's codes: `changeForm(…, { rules })`. */
 export const rules = {
   answerItem: {
-    "item": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
+    "item": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":500}],
     "value": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":2000}],
     "note": [{"rule":"Length","code":"Length","min":1,"max":2000}],
   },
@@ -839,7 +839,7 @@ export const rules = {
     "reason": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":1000}],
   },
   clearAnswer: {
-    "item": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
+    "item": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":500}],
   },
   copyChecklist: {
     "source": [{"rule":"Required","code":"Required"}],

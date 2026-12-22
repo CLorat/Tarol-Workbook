@@ -38,7 +38,7 @@ command CreateChecklist creates Checklist {
   customer: CustomerName?
   description: Description?
   label en "New checklist"
-  emits Created from input { draft <- "# Arrival\n\n- Delivery note number {text}\n" }
+  emits Created from input { draft <- "# Arrival\nDelivery note number: text\n" }
 }
 
 command CopyChecklist creates Checklist {

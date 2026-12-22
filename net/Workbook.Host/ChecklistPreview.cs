@@ -35,6 +35,9 @@ public static class ChecklistPreview
 
 /// <summary>The host's own JSON: no reflection.</summary>
 [JsonSerializable(typeof(PreviewRequest))]
+[JsonSerializable(typeof(DraftRequest))]
+[JsonSerializable(typeof(DraftResult))]
+[JsonSerializable(typeof(LanguageInfo))]
 [JsonSerializable(typeof(Microsoft.AspNetCore.Mvc.ProblemDetails))]
 [JsonSourceGenerationOptions(System.Text.Json.JsonSerializerDefaults.Web)]
 public sealed partial class HostJson : JsonSerializerContext;

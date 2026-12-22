@@ -64,7 +64,7 @@ public sealed class WorkbookModelTests
         var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
         var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
         Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new SaveDraft(inbound, new ChecklistSource("- Plate {text}\n- Seal intact {yes/no, expect yes}\n")), Actor.User("ada"));
+        var outcome3 = await test.When(new SaveDraft(inbound, new ChecklistSource("Plate: text\nSeal intact: yes / no, expect yes\n")), Actor.User("ada"));
         Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
         var outcome4 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
         Assert.Equal(ChecklistState.Published, test.Load(inbound).State);
@@ -84,7 +84,7 @@ public sealed class WorkbookModelTests
         var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
         Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
         var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("- Temperature {number 8..2}\n")), Actor.User("ada"));
+        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Temperature: number 8..2\n")), Actor.User("ada"));
         Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
         var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
         Assert.True(outcome3.Result.TryGetValue(out Violation? violation3), "expected the error DraftInvalid");
@@ -116,7 +116,7 @@ public sealed class WorkbookModelTests
         var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
         var outcome2 = await test.When(new RetireChecklist(inbound), Actor.User("ada"));
         Assert.True(outcome2.Result.IsSuccess, $"given RetireChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new SaveDraft(inbound, new ChecklistSource("- Plate {text}\n")), Actor.User("ada"));
+        var outcome3 = await test.When(new SaveDraft(inbound, new ChecklistSource("Plate: text\n")), Actor.User("ada"));
         Assert.True(outcome3.Result.TryGetValue(out Violation? violation3), "expected the error ChecklistRetired");
         Assert.Equal(ChecklistErrors.ChecklistRetired, Assert.IsType<Error>(violation3).Code);
     }
@@ -167,7 +167,7 @@ public sealed class WorkbookModelTests
         var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
         Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
         var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("- Temperature {number °C 2..8}\n")), Actor.User("ada"));
+        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Temperature: number °C 2..8\n")), Actor.User("ada"));
         Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
         var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
         Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
@@ -188,7 +188,7 @@ public sealed class WorkbookModelTests
         var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
         Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
         var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("- Temperature {number °C 2..8}\n")), Actor.User("ada"));
+        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Temperature: number °C 2..8\n")), Actor.User("ada"));
         Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
         var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
         Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
