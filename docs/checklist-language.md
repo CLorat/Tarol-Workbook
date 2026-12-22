@@ -1,90 +1,166 @@
 # The checklist language
 
-Admins write a checklist as plain text in the editor (Checklists → a checklist → **Edit the checklist text**). The preview
-beside it shows what a worker will see, and the mistakes by line. **Publish** makes the text the version workers fill in.
-A run keeps the version it was started on, so a later change never alters a checklist that is already filled in.
-
-The parser is `net/Workbook/Language/ChecklistParser.cs`. Its tests (`net/Workbook.Tests/ChecklistParserTests.cs`) are the
-exact reference for every rule below.
+A checklist is plain text: one question per line. Workers answer it on a phone; the editor shows beside the text what
+they will see, and the mistakes by line. This page is also what the editor's **Copy for a chat AI** button copies, and
+what **Write with AI** sends: it is the complete description of the language.
 
 ## An example
 
-```text
+```checklist
 # Arrival
-Check the truck at the dock before anything is unloaded.
-
-- Truck licence plate {text}
-- Seal intact {yes/no, expect yes}
+> Check the truck at the dock before anything is unloaded.
+Truck licence plate: text
+Seal intact: yes / no, expect yes
   > A broken or missing seal: stop and call the shift lead.
-  - when no:
-    - Seal number on the delivery note {text, optional}
-    - Shift lead informed
-- Load space temperature {number °C 2..7}
-  - when deviation:
-    - Temperature log printed and attached
+  If no:
+    Seal number on the delivery note: text, optional
+    Shift lead informed
+Load space temperature: number °C 2..7
+  If deviation:
+    Temperature log printed and attached
 
 # Unloading
-- Pallets received {count 1..40}
-- Pallet condition {one of: ok / damaged / rejected, expect ok}
-  - when damaged / rejected:
-    - What is damaged {many of: wrapping / goods / pallet / labels}
-- Best before {date}
-- Goods receipt booked in the WMS
-- Remarks {text, optional}
+Pallets received: count 1..40
+For each pallet:
+  Pallet label: text
+  Condition: ok / damaged / rejected, expect ok
+    If damaged or rejected:
+      What is damaged: many of wrapping / goods / pallet / labels
+Documents: many of CMR / delivery note / invoice
+For each document:
+  Document number: text
+Best before: date
+Goods receipt booked in the WMS
+Remarks: text, optional
 
-// a comment line is ignored, as is <!-- this -->
+If Seal intact is no:
+  # Incident
+  > Fill this in together with the shift lead.
+  Incident number: text
+  For each photo, as many as needed:
+    What the photo shows: text
+
+// a comment line is ignored
 ```
 
 ## Lines
 
 | Line | Meaning |
 |---|---|
-| `# Title` | starts a section. Plain text right below the heading, before the first item, is the section's introduction. |
-| `- Text {…}` | an item. `* ` works too, and so does a leading `[ ]`. The text is what the worker reads, at most 200 characters. |
-| `  > Text` | a hint, shown below the item it is indented under. |
-| `  - when a / b:` | indented under an item: the items indented below it show only when the item has one of these answers. |
-| `  - when deviation:` | the same, for an answer outside the expected range or answers. |
-| `// …`, `<!-- …` | a comment. |
+| `# Title` | Starts a section. |
+| `> Text` | Right below a heading: the section's introduction. Indented below a question: a note the worker reads with it. |
+| `Question: kind` | A question. The text before the last colon is what the worker reads (at most 300 characters); after it, what kind of answer it takes. |
+| `Question` | A line without a colon is a tick: the worker taps **Done**. |
+| `If …:` | The questions indented below it show only for some answers (see below). |
+| `For each …:` | The questions indented below it are asked once per pallet, document, … (see below). |
+| `// …`, `<!-- …` | A comment. |
 
-Indent with spaces, never tabs. In the editor, the Tab key writes two spaces. A condition must be indented more than its
-item, and the condition's items more than the condition. Conditions can be nested.
+Indent with two spaces, never tabs (in the editor the Tab key writes two spaces). A line that ends in a colon must start
+with `If` or `For each`.
 
-## What an item asks for: `{…}` at its end
-
-The parts are separated by commas. An item without `{…}` is a tick.
+## Kinds of answers
 
 | Kind | The worker gives | Example |
 |---|---|---|
-| `check` (or nothing) | a tick: **Done** | `- Goods dry and covered` |
-| `yes/no` | Yes or No | `{yes/no, expect yes}` |
-| `number [unit] [range]` | a number with a decimal point | `{number °C 2..7}`, `{number kg ..1200}` |
-| `count [range]` | a whole number from 0 | `{count}`, `{count 1..40}` |
-| `text` | a line of text | `{text}` |
-| `date` | a date | `{date}` |
-| `one of: a / b / c` | one option | `{one of: ok / damaged / rejected}` |
-| `many of: a / b / c` | one or more options | `{many of: CMR / delivery note / invoice}` |
+| `check` (or no colon at all) | a tick: **Done** | `Goods dry and covered` |
+| `yes / no` | Yes or No | `Seal intact: yes / no, expect yes` |
+| `number [unit] [range]` | a number with a decimal point | `Temperature: number °C 2..7`, `Weight: number kg ..1200` |
+| `count [range]` | a whole number from 0 | `Pallets: count 1..40` |
+| `text` | a line of text | `Licence plate: text` |
+| `date` | a date | `Best before: date` |
+| `a / b / c` | one of the options (`one of a / b` works too) | `Condition: ok / damaged / rejected` |
+| `many of a / b / c` | one or more of the options | `Documents: many of CMR / delivery note` |
 
-More parts:
+After the kind, separated by commas:
 
-* **A range**: `from..to`, `from..` or `..to`. Numbers use a decimal point (`-25.5..-18`), never a comma, because a
-  comma separates the parts. A number outside the range is a deviation.
-* `expect x / y`: the expected answers of a yes/no or a one-of item. Any other answer is a deviation.
-* `optional`: the item may stay unanswered. Every item is required otherwise. `required` says so explicitly.
-* `#key`: the item's own key. The key normally comes from the text (`Seal intact` → `seal-intact`, umlauts written out:
-  `Prüfung` → `pruefung`). It is what an answer is stored under. Give a key when two items share a text, or to keep the
-  answers of earlier versions comparable after rewording an item.
-
-A count has no unit: say what is counted in the text (`- Pallets received {count}`).
+* **A range** for a number or a count: `from..to`, `from..` or `..to`. Numbers use a decimal point (`-25.5..-18`), never a
+  comma. An answer outside the range is a deviation. A count has no unit: say what is counted in the question.
+* `expect x` (or `expect x / y`, `expect x or y`): the expected answers of a yes / no or a one-of question. Any other answer
+  is a deviation.
+* `optional`: the question may stay unanswered. Every question is required otherwise.
+* `#key`: the question's own key. The key normally comes from the text (`Seal intact` → `seal-intact`, umlauts written out:
+  `Prüfung` → `pruefung`). Answers are stored under it, so two questions can't have the same key: give one its own key, or
+  keep the key when rewording a question so that answers stay comparable.
 
 ## Deviations
 
 A deviation is an answer outside the range or the expected answers. The phone asks for a note before it saves one, and
-the server refuses a deviation without a note. Deviations are counted on the run, marked in the list of runs, and
-highlighted in the PDF with the note. A `when deviation:` condition shows its items (e.g. "supervisor informed") only on
-a deviation.
+the server refuses a deviation without a note. Deviations are counted, marked in the list of runs and highlighted in the
+PDF with their note.
+
+## If: questions for some answers
+
+**Below a question**, indented, `If` looks at that question's answer:
+
+```checklist
+Seal intact: yes / no
+  If no:
+    Seal number: text
+Condition: ok / damaged / rejected, expect ok
+  If damaged or rejected:
+    Photo of the damage taken
+Temperature: number °C 2..7
+  If deviation:
+    Shift lead informed
+Pallets: count
+  If 0:
+    Why is nothing delivered: text
+  If 20..:
+    Second forklift booked
+```
+
+**Anywhere else**, `If` names the question it looks at, by its text (or its key), written above it:
+
+```checklist
+Delivery type: frozen / chilled / dry
+Seal intact: yes / no
+If Delivery type is frozen or chilled:
+  Temperature: number °C
+If Seal intact is not yes:
+  Shift lead informed
+
+If Delivery type is frozen:
+  # Frozen goods
+  Core temperature: number °C ..-18
+```
+
+* The answers: `yes`, `no`, options of a choice (`a or b`, `a / b`), `deviation`, and for a number or a count a value or a
+  range (`0`, `1..5`, `10..`). `is not …` turns it around. For a `many of` question, the condition holds when any chosen
+  option is one of them.
+* An unanswered question meets no condition, not even `is not`.
+* An `If` at the beginning of a line may hold `# headings`: whole sections that show only for that answer.
+* `If` can be nested. Questions it hides don't count for completing, and their answers are not printed.
+
+## For each: questions asked once per pallet
+
+```checklist
+Pallets received: count 1..40
+For each pallet:
+  Pallet label: text
+  Condition: ok / damaged, expect ok
+
+Documents: many of CMR / delivery note / invoice
+For each document:
+  Document number: text
+
+For each damage, as many as needed:
+  What is damaged: text
+```
+
+* Right after a **count** (at the same indentation), `For each` asks its questions once per counted thing: "Pallet 1",
+  "Pallet 2", …
+* Right after a **choice**, once per chosen option: "CMR", "invoice", …
+* Elsewhere, or with `, as many as needed`, the worker adds them on the phone with **Add damage**.
+* `For each pallet in Pallets received:` names the count or the choice when it is not the question right above.
+* At most 100 per `For each`, and at most three `For each` inside each other. An `If` inside a `For each` may look at the
+  questions of the same pallet; questions inside a `For each` can't be looked at from outside it.
 
 ## Completing
 
-**Complete** is offered once every required item that shows has an answer and every deviation has a note. Items hidden by
-a condition do not count. An answer that a later change hid is not printed. The server checks this again (`isComplete`
-in the model).
+**Complete** is offered once every required question that shows has an answer and every deviation has a note, for every
+pallet and every document. The server checks this again.
+
+## Texts in the first format
+
+Checklists written before 2026-12-22 used `- Question {kind}` and `- when no:`. They are still read; the editor offers to
+convert such a text to this format in one click, without changing the checklist.

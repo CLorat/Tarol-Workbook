@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 // End-to-end tests on the real backend: Workbook.Host on the in-memory store, seeded with seed/checklists.json (the seed runs
 // before the host listens, so /api/me answering means the data is in), and the built app (`vite preview`, which proxies /api
-// to the host). PW_CHROMIUM points at a preinstalled Chromium where this Playwright version's browsers are not installed.
+// to the host). The host's AI is e2e/fake-ai.ts, a stand-in on loopback. PW_CHROMIUM points at a preinstalled Chromium where this Playwright version's browsers are not installed.
 const executablePath = process.env['PW_CHROMIUM'];
 
 export default defineConfig({
@@ -22,11 +22,19 @@ export default defineConfig({
     },
     webServer: [
         {
+            command: 'node --experimental-strip-types --no-warnings e2e/fake-ai.ts',
+            port: 5099,
+            reuseExistingServer: false,
+        },
+        {
             command: 'dotnet run --project ../net/Workbook.Host',
             env: {
                 ASPNETCORE_ENVIRONMENT: 'Development',
                 ASPNETCORE_URLS: 'http://127.0.0.1:5080',
                 Workbook__Seed: resolve(import.meta.dirname, '../seed/checklists.json'),
+                Workbook__Ai__Endpoint: 'http://127.0.0.1:5099',
+                Workbook__Ai__Model: 'e2e',
+                Workbook__Ai__Key: 'e2e-key',
             },
             url: 'http://127.0.0.1:5080/api/me',
             timeout: 240_000,

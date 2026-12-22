@@ -13,12 +13,21 @@ checklist is kept and can be downloaded as a PDF.
 
 ```text
 # Arrival
-- Delivery note number {text}
-- Seal intact {yes/no, expect yes}
-  - when no:
-    - Shift lead informed
-- Load space temperature {number °C 2..7}
+Delivery note number: text
+Seal intact: yes / no, expect yes
+  If no:
+    Shift lead informed
+Load space temperature: number °C 2..7
+
+# Unloading
+Pallets received: count 1..40
+For each pallet:
+  Pallet label: text
+  Condition: ok / damaged, expect ok
 ```
+
+The editor shows the whole language and copies it, as a prompt, for a chat AI; with an AI configured on the server
+(`Workbook:Ai`, e.g. a deployment in Azure AI Foundry) it can write the checklist itself.
 
 The test site is <https://check.dev.lorat.eu>, deployed by CLorat/tarol-deploy ([deploy/README.md](deploy/README.md)). Building and testing:
 [AGENTS.md](AGENTS.md). Where the work stands: [PROGRESS.md](PROGRESS.md).

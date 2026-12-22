@@ -11,7 +11,8 @@ using Tarol.StronglyTypedId;
 // Workbook's host (hand-written). With ConnectionStrings:Workbook the data is kept in PostgreSQL, else in memory
 // (WorkbookStorage); the seed (seed/checklists.json, through the generated WorkbookSeed) is loaded when Workbook:Seed names a
 // file and the store is still empty. Development signs every request in as Workbook:Dev and Staging as the fixed test user
-// Workbook:TestUser (WorkbookSignIn); other environments refuse every call. The built app, when it is in wwwroot (the
+// Workbook:TestUser (WorkbookSignIn); other environments refuse every call. With Workbook:Ai (ChecklistAi), the editor can
+// have an AI write a checklist. The built app, when it is in wwwroot (the
 // container image), is served from the same origin.
 var builder = WebApplication.CreateSlimBuilder(args);
 var database = builder.Configuration.GetConnectionString(WorkbookStorage.ConnectionName);
@@ -22,6 +23,7 @@ var tarol = builder.Services.AddTarol(Workbook.GeneratedModule.Module.With(new S
     .AddEndpoints();
 builder.Services.AddWorkbookSignIn(builder.Environment, builder.Configuration);
 builder.Services.AddAuthorization();
+builder.Services.AddChecklistAi(builder.Configuration);
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.TypeInfoResolverChain.Add(HostJson.Default);
@@ -42,6 +44,7 @@ app.MapOpenApi();
 app.MapModules();
 app.MapTarolMe("/api/me");
 app.MapChecklistPreview();
+app.MapChecklistAi();
 app.MapRunPdf();
 
 if (args is ["openapi", var file])

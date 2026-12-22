@@ -6,4 +6,8 @@
     <PackageReference Include="Tarol" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- the language's description: the editor shows it, a chat AI gets it (ChecklistLanguage) -->
+    <EmbeddedResource Include="../../docs/checklist-language.md" LogicalName="checklist-language.md" />
+  </ItemGroup>
 </Project>
