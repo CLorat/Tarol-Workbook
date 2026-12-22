@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import repeatsJson from './fixtures/repeats.json';
 import {
     deviates,
+    keyOf,
+    rows,
+    showingIn,
+    sectionShows,
     expected,
     fits,
     normalizeNumber,
@@ -82,5 +87,105 @@ describe('checklist', () => {
         expect(shown(seal, 'no')).toBe('No');
         expect(normalizeNumber(' 4,5 ')).toBe('4.5');
         expect(normalizeNumber('four')).toBeNull();
+    });
+
+    it('makes keys as the server does', () => {
+        expect(keyOf('Ladungssicherung geprüft')).toBe('ladungssicherung-geprueft');
+        expect(keyOf('Größe & Maße (cm)')).toBe('groesse-masse-cm');
+        expect(keyOf('Café crème')).toBe('cafe-creme');
+        expect(keyOf('  --  ')).toBe('');
+        expect(keyOf('delivery note')).toBe('delivery-note');
+    });
+});
+
+// the checklist of the server's ChecklistAnswersTests, as its parser writes it (a server test keeps the file in step), and
+// the same cases
+describe('repeats and references', () => {
+    const repeats = repeatsJson as Definition;
+    const keys = (entries: Record<string, string>): string[] =>
+        showing(repeats, new Map(Object.entries(entries).map(([k, value]) => [k, { value, note: null }]))).map(
+            (a) => a.key,
+        );
+
+    it('asks a repeat’s questions once per instance', () => {
+        expect(keys({ pallets: '2', 'pallet.2.condition': 'damaged', documents: 'delivery note', seal: '1' })).toEqual([
+            'pallets',
+            'pallet',
+            'pallet.1.label',
+            'pallet.1.condition',
+            'pallet.2.label',
+            'pallet.2.condition',
+            'pallet.2.photo-of-the-damage',
+            'documents',
+            'document',
+            'document.delivery-note.number',
+            'seal',
+            'seal.1.seal-number',
+        ]);
+    });
+
+    it('looks at another question’s answer anywhere', () => {
+        expect(keys({ pallets: '2' })).not.toContain('forklift-used');
+        expect(keys({ pallets: '3' })).toContain('forklift-used');
+        expect(keys({})).not.toContain('forklift-used');
+        expect(keys({ pallets: '10', seal: '1' })).toContain('seal.1.second-seal');
+        expect(keys({ pallets: '9', seal: '1' })).not.toContain('seal.1.second-seal');
+    });
+
+    it('shows a section for another question’s answer', () => {
+        expect(keys({ documents: 'delivery note' })).not.toContain('customs-stamp');
+        expect(keys({ documents: 'CMR\ndelivery note' })).toContain('customs-stamp');
+        const customs = repeats.sections[1];
+        expect(customs && sectionShows(repeats, customs, new Map())).toBe(false);
+    });
+
+    it('stops instances at the limit', () => {
+        expect(keys({ seal: '1000' }).filter((k) => k.endsWith('.seal-number'))).toHaveLength(100);
+        const seal = repeats.sections[0]?.items.find((i) => i.key === 'seal');
+        expect(seal && fits(seal, '101')).toBe(false);
+        expect(seal && fits(seal, '0')).toBe(true);
+    });
+
+    it('names the open questions of every instance', () => {
+        const given = (entries: Record<string, [string, string | null]>): Map<string, Given> =>
+            new Map(Object.entries(entries).map(([k, [value, note]]) => [k, { value, note }]));
+        const answered = {
+            pallets: ['2', null],
+            'pallet.1.label': ['A', null],
+            'pallet.1.condition': ['ok', null],
+            'pallet.2.label': ['B', null],
+            documents: ['delivery note', null],
+            'document.delivery-note.number': ['1', null],
+            'forklift-used': ['done', null],
+        } satisfies Record<string, [string, string | null]>;
+        expect(open(repeats, given(answered)).missing.map((a) => a.key)).toEqual(['pallet.2.condition']);
+        const damaged = open(repeats, given({ ...answered, 'pallet.2.condition': ['damaged', null] }));
+        expect(damaged.missing.map((a) => a.key)).toEqual(['pallet.2.photo-of-the-damage']);
+        expect(damaged.unexplained.map((a) => a.key)).toEqual(['pallet.2.condition']);
+        expect(open(repeats, given({ ...answered, 'pallet.2.condition': ['ok', null] }))).toEqual({
+            missing: [],
+            unexplained: [],
+        });
+    });
+});
+
+describe('rows', () => {
+    it('puts a heading before each instance, as the PDF does', () => {
+        const repeats = repeatsJson as Definition;
+        const unloading = repeats.sections[0];
+        if (!unloading) throw new Error('no section');
+        const laid = rows(
+            showingIn(repeats, unloading, new Map([['pallets', { value: '2', note: null }]])).slice(0, 6),
+        ).map((r) => (r.kind === 'heading' ? `${r.instance.label}@${String(r.depth)}` : r.id));
+        expect(laid).toEqual([
+            'pallets',
+            'pallet',
+            'Pallet 1@0',
+            'pallet.1.label',
+            'pallet.1.condition',
+            'Pallet 2@0',
+            'pallet.2.label',
+            'pallet.2.condition',
+        ]);
     });
 });

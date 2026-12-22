@@ -1,13 +1,25 @@
 <!--
   @component
-  A checklist as a worker will see it, read-only: sections, items with their kind, range and expected answers, hints, and
-  the items a condition shows, indented. With `answers` (a run), each item shows its answer and a deviation its note; the
-  items a condition hid are left out.
+  A checklist as a worker will see it, read-only. Without `answers` (the editor's preview) everything is shown: sections,
+  questions with their kind, range and expected answer, notes, and what shows only for some answers ("If no", "If Seal
+  intact is no") or once per instance ("For each pallet"), indented. With `answers` (a run), the questions that showed, a
+  heading per instance, each answer and a deviation's note.
 -->
 <script lang="ts">
     import { getMessages } from '@clorat/tarol-design';
     import type { Answer } from './api';
-    import { expected, shown, shows, type Definition, type Given, type Item } from './checklist';
+    import {
+        allItems,
+        answered,
+        expected,
+        rows,
+        showingIn,
+        shown,
+        type Condition,
+        type Definition,
+        type Given,
+        type Item,
+    } from './checklist';
 
     const { definition, answers }: { definition: Definition; answers?: readonly Answer[] | undefined } = $props();
     const t = getMessages();
@@ -15,53 +27,110 @@
         new Map<string, Given>((answers ?? []).map((a) => [a.item, { value: a.value, note: a.note }])),
     );
     const byKey = $derived(new Map((answers ?? []).map((a) => [a.item, a])));
+    const labels = $derived(new Map(allItems(definition).map((i) => [i.key, i.label])));
 
-    function visibleChildren(item: Item): Item[] {
-        return answers ? item.children.filter((c) => shows(item, c, given)) : item.children;
+    // "If no", "If Seal intact is not 1 to 2", "If deviation"
+    function condition(when: Condition): string {
+        const values = when.deviation
+            ? t('preview.deviation')
+            : when.min !== undefined || when.max !== undefined
+              ? when.min === when.max
+                  ? String(when.min)
+                  : (expected({ kind: 'Number', min: when.min, max: when.max } as Item) ?? '')
+              : when.values.join(' / ');
+        const answer = when.not ? t('preview.not', { values }) : values;
+        return when.of === undefined
+            ? t('preview.when', { values: answer })
+            : t('preview.whenOther', { question: labels.get(when.of) ?? when.of, values: answer });
     }
 
-    function condition(item: Item): string | null {
-        if (!item.when) return null;
-        if (item.when.deviation) return t('preview.whenDeviation');
-        return t('preview.when', { values: item.when.values.join(' / ') });
+    function repeat(item: Item): string {
+        const spec = item.repeat;
+        if (!spec) return item.label;
+        return spec.source === 'Rows' || spec.of === undefined
+            ? t('preview.repeatRows', { noun: spec.noun })
+            : t('preview.repeat', { noun: spec.noun, question: labels.get(spec.of) ?? spec.of });
     }
 </script>
 
 {#snippet itemRow(item: Item)}
-    {@const answer = byKey.get(item.key)}
     {@const range = expected(item)}
-    {@const children = visibleChildren(item)}
-    <li class:deviation={answer?.deviation}>
-        {#if condition(item)}<span class="when">{condition(item)}</span>{/if}
-        <div class="line">
-            <span class="label">{item.label}</span>
-            {#if answers}
-                <span class="answer">{answer ? shown(item, answer.value) : '—'}</span>
-            {:else}
+    <li>
+        {#if item.when}<span class="when">{condition(item.when)}</span>{/if}
+        {#if item.kind === 'Group'}
+            <ul>
+                {#each item.children as child (child.key)}{@render itemRow(child)}{/each}
+            </ul>
+        {:else if item.kind === 'Repeat'}
+            <span class="when">{repeat(item)}</span>
+            <ul>
+                {#each item.children as child (child.key)}{@render itemRow(child)}{/each}
+            </ul>
+        {:else}
+            <div class="line">
+                <span class="label">{item.label}</span>
                 <span class="kind">
                     {t(`kind.${item.kind}`)}{item.unit ? ` (${item.unit})` : ''}{item.options.length > 0
                         ? `: ${item.options.join(' / ')}`
                         : ''}{item.optional ? ` · ${t('run.optional')}` : ''}
                 </span>
+            </div>
+            {#if range}<span class="hint">{t('run.expected', { range })}</span>{/if}
+            {#if item.hint}<span class="hint">{item.hint}</span>{/if}
+            {#if item.children.length > 0}
+                <ul>
+                    {#each item.children as child (child.key)}{@render itemRow(child)}{/each}
+                </ul>
             {/if}
-        </div>
-        {#if range && !answers}<span class="hint">{t('run.expected', { range })}</span>{/if}
-        {#if item.hint && !answers}<span class="hint">{item.hint}</span>{/if}
-        {#if answer?.note}<span class="note">{answer.note}</span>{/if}
-        {#if children.length > 0}
-            <ul>
-                {#each children as child (child.key)}{@render itemRow(child)}{/each}
-            </ul>
         {/if}
     </li>
 {/snippet}
 
 {#if definition.sections.length === 0}
     <p class="hint">{t('preview.empty')}</p>
+{:else if answers}
+    <div class="view">
+        {#each definition.sections as section, index (index)}
+            {@const asked = showingIn(definition, section, given)}
+            {#if asked.length > 0}
+                <section>
+                    {#if section.title}<h3>{section.title}</h3>{/if}
+                    {#if section.text}<p class="hint">{section.text}</p>{/if}
+                    <ul class="flat">
+                        {#each rows(asked) as row (row.id)}
+                            {#if row.kind === 'heading'}
+                                <li class="instance" style:--depth={row.depth}>{row.instance.label}</li>
+                            {:else if answered(row.asked.item)}
+                                {@const answer = byKey.get(row.asked.key)}
+                                {@const item = row.asked.item}
+                                <li class:deviation={answer?.deviation} style:--depth={row.asked.depth}>
+                                    <div class="line">
+                                        <span class="label">
+                                            {item.kind === 'Repeat'
+                                                ? t('run.rows', {
+                                                      noun: item.repeat?.noun ?? '',
+                                                      count: answer?.value ?? '0',
+                                                  })
+                                                : item.label}
+                                        </span>
+                                        {#if item.kind !== 'Repeat'}
+                                            <span class="answer">{answer ? shown(item, answer.value) : '—'}</span>
+                                        {/if}
+                                    </div>
+                                    {#if answer?.note}<span class="note">{answer.note}</span>{/if}
+                                </li>
+                            {/if}
+                        {/each}
+                    </ul>
+                </section>
+            {/if}
+        {/each}
+    </div>
 {:else}
     <div class="view">
         {#each definition.sections as section, index (index)}
             <section>
+                {#if section.when}<span class="when">{condition(section.when)}</span>{/if}
                 {#if section.title}<h3>{section.title}</h3>{/if}
                 {#if section.text}<p class="hint">{section.text}</p>{/if}
                 <ul>
@@ -99,6 +168,13 @@
         display: flex;
         flex-direction: column;
         gap: 0.1rem;
+    }
+    ul.flat > li {
+        margin-left: calc(var(--depth, 0) * 0.75rem);
+    }
+    .instance {
+        font-weight: 600;
+        margin-top: 0.25rem;
     }
     li.deviation > .line .answer {
         color: #b71c1c;

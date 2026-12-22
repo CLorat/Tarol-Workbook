@@ -1,16 +1,28 @@
 <!--
   @component
-  A checklist being filled in, made for a phone: the sections and their items one below the other, each answer saved as it
-  is given (the server keeps it, so a closed browser loses nothing), what is still open at the bottom, and Complete once
-  nothing is. A completed run shows its answers and the PDF.
+  A checklist being filled in, made for a phone: the sections and their questions one below the other, each answer saved as
+  it is given (the server keeps it, so a closed browser loses nothing), what is still open at the bottom, and Complete once
+  nothing is. Questions an answer shows appear indented below it; a repeat's questions come once per instance, below a
+  heading ("Pallet 2"); for rows the worker adds, buttons add and remove one. A completed run shows its answers and the PDF.
 -->
 <script lang="ts">
     import { Button, getMessages, Spinner } from '@clorat/tarol-design';
     import { action, query } from '@clorat/tarol-svelte';
     import { requests, type RunDetails, type RunId } from './api';
     import ChecklistView from './ChecklistView.svelte';
-    import ItemTree from './ItemTree.svelte';
-    import { open, parseDefinition, showing, type Given, type Item } from './checklist';
+    import ItemCard from './ItemCard.svelte';
+    import {
+        answered,
+        maxInstances,
+        open,
+        parseDefinition,
+        rows,
+        showing,
+        showingIn,
+        type Asked,
+        type Given,
+        type Item,
+    } from './checklist';
 
     const { id }: { id: string } = $props();
     const t = getMessages();
@@ -24,8 +36,11 @@
     const answers = $derived(
         new Map<string, Given>((run.value?.answers ?? []).map((a) => [a.item, { value: a.value, note: a.note }])),
     );
-    const visible = $derived(showing(definition, answers));
-    const answeredCount = $derived(visible.filter((i) => answers.has(i.key)).length);
+    // the questions that show (a condition or a repeat can add some): groups and repeats are no questions
+    const visible = $derived(
+        showing(definition, answers).filter((a) => a.item.kind !== 'Group' && a.item.kind !== 'Repeat'),
+    );
+    const answeredCount = $derived(visible.filter((a) => answers.has(a.key)).length);
     const remaining = $derived(open(definition, answers));
     const ready = $derived(remaining.missing.length === 0 && remaining.unexplained.length === 0);
     const closed = $derived(run.value !== undefined && run.value.state !== 'InProgress');
@@ -34,18 +49,28 @@
     let pending = $state<string | null>(null);
     let errors = $state<Record<string, string>>({});
 
-    async function save(item: Item, value: string, note: string | null): Promise<void> {
-        pending = item.key;
-        const result = await answer.run({ run: id as RunId, item: item.key, value, note });
+    // key: the answer key (pallet.3.label)
+    async function save(key: string, value: string, note: string | null): Promise<void> {
+        pending = key;
+        const result = await answer.run({ run: id as RunId, item: key, value, note });
         pending = null;
-        const others = Object.fromEntries(Object.entries(errors).filter(([key]) => key !== item.key));
-        errors = result && !result.ok ? { ...others, [item.key]: t(answer.code ?? 'Unexpected') } : others;
+        const others = Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key));
+        errors = result && !result.ok ? { ...others, [key]: t(answer.code ?? 'Unexpected') } : others;
     }
 
-    async function remove(item: Item): Promise<void> {
-        pending = item.key;
-        await clear.run({ run: id as RunId, item: item.key });
+    async function remove(key: string): Promise<void> {
+        pending = key;
+        await clear.run({ run: id as RunId, item: key });
         pending = null;
+    }
+
+    // rows the worker adds: the repeat's answer is their number
+    function rowCount(asked: Asked): number {
+        return Number(answers.get(asked.key)?.value ?? '0');
+    }
+
+    function noun(item: Item): string {
+        return item.repeat?.noun ?? item.label;
     }
 
     async function finish(): Promise<void> {
@@ -53,13 +78,12 @@
         if (result?.ok) scrollTo({ top: 0 });
     }
 
-    function goTo(item: Item): void {
-        const element = document.getElementById(`item-${item.key}`);
+    function goTo(asked: Asked): void {
+        const element = document.getElementById(`item-${asked.key}`);
         element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         element?.querySelector<HTMLElement>('button, input, textarea')?.focus({ preventScroll: true });
     }
 
-    // the progress counts the items that show (a condition can add some)
     const total = $derived(visible.length);
 </script>
 
@@ -102,23 +126,60 @@
             <ChecklistView {definition} answers={r.answers} />
         {:else}
             {#each definition.sections as section, index (index)}
-                <section class="section">
-                    {#if section.title}<h2>{section.title}</h2>{/if}
-                    {#if section.text}<p class="intro">{section.text}</p>{/if}
-                    <ul class="items">
-                        {#each section.items as item (item.key)}
-                            <ItemTree
-                                {item}
-                                {answers}
-                                disabled={pending !== null}
-                                {pending}
-                                {errors}
-                                onanswer={(i: Item, value: string, note: string | null) => void save(i, value, note)}
-                                onclear={(i: Item) => void remove(i)}
-                            />
-                        {/each}
-                    </ul>
-                </section>
+                {@const asked = showingIn(definition, section, answers)}
+                {#if asked.length > 0}
+                    <section class="section">
+                        {#if section.title}<h2>{section.title}</h2>{/if}
+                        {#if section.text}<p class="intro">{section.text}</p>{/if}
+                        <ul class="items">
+                            {#each rows(asked) as row (row.id)}
+                                {#if row.kind === 'heading'}
+                                    <li class="instance" style:--depth={row.depth} class:inner={row.depth > 0}>
+                                        <h3>{row.instance.label}</h3>
+                                    </li>
+                                {:else if row.asked.item.kind === 'Repeat' && answered(row.asked.item)}
+                                    {@const count = rowCount(row.asked)}
+                                    <li class="rows" style:--depth={row.asked.depth} class:inner={row.asked.depth > 0}>
+                                        <span id={`item-${row.asked.key}`}>
+                                            {t('run.rows', { noun: noun(row.asked.item), count })}
+                                        </span>
+                                        <Button
+                                            disabled={pending !== null || count >= maxInstances}
+                                            onclick={() => void save(row.asked.key, String(count + 1), null)}
+                                        >
+                                            {t('run.addRow', { noun: noun(row.asked.item) })}
+                                        </Button>
+                                        {#if count > 0}
+                                            <button
+                                                type="button"
+                                                class="link"
+                                                disabled={pending !== null}
+                                                onclick={() => void save(row.asked.key, String(count - 1), null)}
+                                            >
+                                                {t('run.removeRow', { noun: noun(row.asked.item) })}
+                                            </button>
+                                        {/if}
+                                    </li>
+                                {:else if answered(row.asked.item)}
+                                    {@const key = row.asked.key}
+                                    <li style:--depth={row.asked.depth} class:inner={row.asked.depth > 0}>
+                                        <ItemCard
+                                            item={row.asked.item}
+                                            answerKey={key}
+                                            answer={answers.get(key)}
+                                            disabled={pending !== null}
+                                            pending={pending === key}
+                                            error={errors[key]}
+                                            onanswer={(value: string, note: string | null) =>
+                                                void save(key, value, note)}
+                                            onclear={() => void remove(key)}
+                                        />
+                                    </li>
+                                {/if}
+                            {/each}
+                        </ul>
+                    </section>
+                {/if}
             {/each}
         {/if}
 
@@ -215,6 +276,27 @@
         display: flex;
         flex-direction: column;
         gap: 0.6rem;
+    }
+    .items > li {
+        list-style: none;
+        margin-left: calc(var(--depth, 0) * 0.9rem);
+    }
+    /* below a question that shows it, or in an instance */
+    .items > li.inner {
+        padding-left: 0.6rem;
+        border-left: 3px dashed var(--t-color-border, #c4c9d0);
+    }
+    .instance h3 {
+        font-size: 1rem;
+        margin: 0.4rem 0 0;
+    }
+    .rows {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0;
+        font-weight: 600;
     }
     .banner {
         border-radius: 8px;

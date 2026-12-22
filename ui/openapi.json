@@ -4218,7 +4218,7 @@
         "x-tarol-id": "Checklist"
       },
       "ItemKey": {
-        "maxLength": 100,
+        "maxLength": 500,
         "minLength": 1,
         "type": "string",
         "x-tarol-rules": [
@@ -4226,7 +4226,7 @@
             "rule": "Length",
             "code": "Length",
             "min": 1,
-            "max": 100
+            "max": 500
           }
         ]
       },

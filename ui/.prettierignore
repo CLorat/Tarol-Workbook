@@ -7,3 +7,5 @@ playwright-report
 openapi.json
 src/lib/api.ts
 src/lib/tarol
+# written by the server's parser (ChecklistAnswersTests keeps it byte for byte)
+src/lib/fixtures/

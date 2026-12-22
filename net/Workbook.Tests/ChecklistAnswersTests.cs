@@ -96,7 +96,8 @@ public sealed class ChecklistAnswersTests
         Assert.True(ChecklistAnswers.IsComplete(Definition, warm.Select(a => a.Item1 == "temperature" ? (a.Item1, a.Item2, true) : a)));
     }
 
-    private static readonly ChecklistDefinition Repeats = ChecklistParser.Parse("""
+    /// <summary>The checklist the phone's tests read too (ui/src/lib/fixtures/repeats.json), as the server's parser writes it.</summary>
+    internal const string RepeatsSource = """
         # Unloading
         Pallets: count 1..40
         For each pallet:
@@ -117,7 +118,30 @@ public sealed class ChecklistAnswersTests
         If Documents is CMR:
           # Customs
           Customs stamp: yes / no
-        """).Definition!;
+        """;
+
+    private static readonly ChecklistDefinition Repeats = ChecklistParser.Parse(RepeatsSource).Definition!;
+
+    [Fact]
+    public void ThePhonesTestsReadTheSameChecklist()
+    {
+        var path = Path.Combine(Root(), "ui", "src", "lib", "fixtures", "repeats.json");
+        var json = Repeats.ToJson() + "\n";
+
+        if (!File.Exists(path) || File.ReadAllText(path) != json)
+        {
+            File.WriteAllText(path + ".received", json);
+            Assert.Fail($"{path} is not what the parser writes; compare it with {path}.received and take that over.");
+        }
+    }
+
+    private static string Root()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AGENTS.md")))
+            directory = directory.Parent;
+        return directory?.FullName ?? throw new InvalidOperationException("The repository's root (AGENTS.md) was not found.");
+    }
 
     private static List<string> Keys(params (string Key, string Value)[] answers) =>
         ChecklistAnswers.Showing(Repeats, answers.ToDictionary(a => a.Key, a => a.Value)).Select(a => a.Key).ToList();

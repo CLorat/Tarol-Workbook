@@ -155,6 +155,7 @@ public sealed record Item(
     Repeat? Repeat = null)
 {
     /// <summary>Whether a worker answers it: every kind but a group (a repeat answers with its number of rows).</summary>
+    [JsonIgnore]
     public bool Answered => Kind != ItemKind.Group && (Kind != ItemKind.Repeat || Repeat?.Source == RepeatSource.Rows);
 }
 
@@ -177,6 +178,7 @@ public sealed record Condition(
     decimal? Max = null)
 {
     /// <summary>Whether it looks at a number's range.</summary>
+    [JsonIgnore]
     public bool Ranged => Min is not null || Max is not null;
 }
 
