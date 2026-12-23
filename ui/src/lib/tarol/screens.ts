@@ -238,7 +238,7 @@ export const pickers = {
   }
 } as const;
 
-/** Widget hints per command input that the OpenAPI document can't say (`multiline`: a long text). */
+/** Widget hints per command input that the OpenAPI document can't say (`multiline`: a long text; `scan`: typed or scanned). */
 export const hints = {
   answerItem: {
     value: "multiline",
