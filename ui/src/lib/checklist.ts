@@ -3,7 +3,7 @@
 // will decide. The server decides: it refuses an answer that doesn't fit and a run that isn't complete.
 
 export type ItemKind =
-    'Check' | 'YesNo' | 'Number' | 'Count' | 'Text' | 'Date' | 'OneOf' | 'ManyOf' | 'Group' | 'Repeat';
+    'Check' | 'YesNo' | 'Number' | 'Count' | 'Text' | 'Scan' | 'Date' | 'OneOf' | 'ManyOf' | 'Group' | 'Repeat';
 
 /**
  * When an item shows: the answer it looks at (its parent's, or `of`'s) is one of `values`, in the range, or a deviation;
@@ -316,6 +316,7 @@ export function fits(item: Item, value: string): boolean {
         case 'Group':
             return false;
         case 'Text':
+        case 'Scan':
             return value.trim() !== '';
         case 'Date':
             return day.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
@@ -436,4 +437,26 @@ export function shown(item: Item, value: string): string {
 export function normalizeNumber(text: string): string | null {
     const value = text.trim().replace(',', '.');
     return decimal.test(value) ? value : null;
+}
+
+// the names a person reads for a scan's barcode formats (ScanFormats.Name on the server)
+const formatNames: Record<string, string> = {
+    qr_code: 'QR code',
+    data_matrix: 'Data Matrix',
+    code_128: 'Code 128',
+    code_39: 'Code 39',
+    code_93: 'Code 93',
+    codabar: 'Codabar',
+    ean_13: 'EAN-13',
+    ean_8: 'EAN-8',
+    itf: 'ITF',
+    pdf417: 'PDF417',
+    upc_a: 'UPC-A',
+    upc_e: 'UPC-E',
+    aztec: 'Aztec',
+};
+
+/** What a question offers, as the preview lists it: a choice's options, or a scan's barcode formats by their names. */
+export function offered(item: Item): string[] {
+    return item.kind === 'Scan' ? item.options.map((f) => formatNames[f] ?? f) : item.options;
 }

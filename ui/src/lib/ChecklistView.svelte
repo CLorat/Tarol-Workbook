@@ -12,6 +12,7 @@
         allItems,
         answered,
         expected,
+        offered,
         rows,
         showingIn,
         shown,
@@ -71,7 +72,7 @@
                 <span class="label">{item.label}</span>
                 <span class="kind">
                     {t(`kind.${item.kind}`)}{item.unit ? ` (${item.unit})` : ''}{item.options.length > 0
-                        ? `: ${item.options.join(' / ')}`
+                        ? `: ${offered(item).join(' / ')}`
                         : ''}{item.optional ? ` · ${t('run.optional')}` : ''}
                 </span>
             </div>

@@ -5,7 +5,7 @@
   is saved, as the server requires one. Saving calls `onanswer`; the server decides, and its refusal shows at the item.
 -->
 <script lang="ts">
-    import { Button, getMessages } from '@clorat/tarol-design';
+    import { Button, getMessages, ScanInput } from '@clorat/tarol-design';
     import { deviates, done, expected, fits, many, normalizeNumber, shown, type Given, type Item } from './checklist';
 
     const {
@@ -53,7 +53,7 @@
     const value = $derived.by((): string | null => {
         if (item.kind === 'Number') return normalizeNumber(draft);
         if (item.kind === 'Count') return /^\s*\d+\s*$/.test(draft) ? draft.trim() : null;
-        if (item.kind === 'Text') return draft.trim() === '' ? null : draft.trim();
+        if (item.kind === 'Text' || item.kind === 'Scan') return draft.trim() === '' ? null : draft.trim();
         return draft === '' ? null : draft;
     });
     const deviation = $derived(value !== null && fits(item, value) && deviates(item, value));
@@ -102,7 +102,11 @@
             : item.options.map((o) => ({ value: o, label: o })),
     );
     const typed = $derived(
-        item.kind === 'Number' || item.kind === 'Count' || item.kind === 'Text' || item.kind === 'Date',
+        item.kind === 'Number' ||
+            item.kind === 'Count' ||
+            item.kind === 'Text' ||
+            item.kind === 'Scan' ||
+            item.kind === 'Date',
     );
 </script>
 
@@ -171,19 +175,43 @@
             {/each}
         </div>
     {:else}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the form only hears the Enter that bubbles up from its
+             scan input, which is the input's own keyboard use; ScanInput has no callback for it, upstream-suggestions WS-17) -->
         <form
             class="typed"
             onsubmit={(e) => {
                 e.preventDefault();
                 save();
             }}
+            onkeydown={(e) => {
+                // ScanInput turns a scanner's closing Enter into "go to the next field"; a card has one field, so it saves
+                if (item.kind === 'Scan' && e.key === 'Enter' && !e.isComposing && e.target instanceof HTMLInputElement)
+                    save();
+            }}
         >
-            <label class="visually-hidden" for={`input-${answerKey}`}>{item.label}</label>
-            {#if item.kind === 'Text'}
+            {#if item.kind === 'Scan'}
+                <!-- typed, typed by a scanner (Zebra DataWedge: the code, then Enter; the form hears the Enter) or read
+                     with the camera: each saves at once -->
+                <div class="scan">
+                    <ScanInput
+                        id={`input-${answerKey}`}
+                        label={t('run.code')}
+                        formats={item.options}
+                        bind:value={draft}
+                        {disabled}
+                        onscan={(code) => {
+                            save(code.trim());
+                        }}
+                    />
+                </div>
+            {:else if item.kind === 'Text'}
+                <label class="visually-hidden" for={`input-${answerKey}`}>{item.label}</label>
                 <input id={`input-${answerKey}`} type="text" bind:value={draft} {disabled} autocomplete="off" />
             {:else if item.kind === 'Date'}
+                <label class="visually-hidden" for={`input-${answerKey}`}>{item.label}</label>
                 <input id={`input-${answerKey}`} type="date" bind:value={draft} {disabled} />
             {:else}
+                <label class="visually-hidden" for={`input-${answerKey}`}>{item.label}</label>
                 <input
                     id={`input-${answerKey}`}
                     type="text"
@@ -330,6 +358,14 @@
         display: flex;
         gap: 0.5rem;
         align-items: center;
+    }
+    /* a scan field has its label above the input: Save lines up with the input */
+    .typed:has(.scan) {
+        align-items: end;
+    }
+    .scan {
+        flex: 1;
+        min-width: 0;
     }
     .typed input {
         flex: 1;

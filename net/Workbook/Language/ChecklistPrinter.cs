@@ -124,6 +124,9 @@ public static class ChecklistPrinter
                 case ItemKind.Text:
                     parts.Add("text");
                     break;
+                case ItemKind.Scan:
+                    parts.Add(item.Options.Count == 0 ? "scan" : "scan " + string.Join(" / ", item.Options.Select(ScanFormats.Name)));
+                    break;
                 case ItemKind.Date:
                     parts.Add("date");
                     break;

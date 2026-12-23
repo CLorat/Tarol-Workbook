@@ -9,6 +9,7 @@ import {
     expected,
     fits,
     normalizeNumber,
+    offered,
     open,
     parseDefinition,
     shown,
@@ -43,6 +44,9 @@ describe('checklist', () => {
         expect(fits(item({ key: 'd', kind: 'Date' }), '2027-02-30')).toBe(true); // the server refuses it; the field never sends it
         expect(fits(item({ key: 'm', kind: 'ManyOf', options: ['a', 'b'] }), 'a\na')).toBe(false);
         expect(fits(item({ key: 'k', kind: 'Check' }), 'done')).toBe(true);
+        expect(fits(item({ key: 's', kind: 'Scan' }), '340123450000000017')).toBe(true);
+        expect(fits(item({ key: 's', kind: 'Scan' }), '  ')).toBe(false);
+        expect(deviates(item({ key: 's', kind: 'Scan' }), 'x')).toBe(false);
     });
 
     it('finds deviations outside a range or an expected answer', () => {
@@ -166,6 +170,16 @@ describe('repeats and references', () => {
             missing: [],
             unexplained: [],
         });
+    });
+});
+
+describe('scan', () => {
+    it('reads the formats the server writes and names them as the printer does', () => {
+        const repeats = parseDefinition(JSON.stringify(repeatsJson));
+        const label = repeats.sections[0]!.items[1]!.children[0]!;
+        expect(label.kind).toBe('Scan');
+        expect(label.options).toEqual(['code_128', 'qr_code']);
+        expect(offered(label)).toEqual(['Code 128', 'QR code']);
     });
 });
 
