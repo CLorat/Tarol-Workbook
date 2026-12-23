@@ -16,9 +16,13 @@ public static partial class WorkbookRules
     public static partial bool Deviates(string definition, ItemKey item, AnswerValue value) =>
         ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is { } found && ChecklistAnswers.Deviates(found, value.Value);
 
-    public static partial bool IsComplete(string definition, IReadOnlyList<Answer> answers) =>
+    public static partial bool IsComplete(string definition, IReadOnlyList<Answer> answers, IReadOnlyList<PhotoOf> photos) =>
         ChecklistAnswers.IsComplete(ChecklistDefinition.FromJson(definition),
-            answers.Select(a => (a.Item.Value, a.Value.Value, a.Note.IsSome)));
+            answers.Select(a => (a.Item.Value, a.Value.Value, a.Note.IsSome)), photos.Select(p => p.Item.Value));
+
+    // a photo question at that answer key, below its most photos
+    public static partial bool TakesPhoto(string definition, ItemKey item, IReadOnlyList<PhotoOf> photos) =>
+        ChecklistAnswers.TakesPhoto(ChecklistDefinition.FromJson(definition), item.Value, photos.Select(p => p.Item.Value));
 }
 
 public partial class Checklist

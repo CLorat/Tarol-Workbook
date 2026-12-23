@@ -90,6 +90,12 @@ public enum ItemKind
     /// <summary>A day, <c>yyyy-mm-dd</c>.</summary>
     Date,
 
+    /// <summary>
+    /// Photos the worker takes, between <see cref="Item.Min"/> (default 1, none when optional) and <see cref="Item.Max"/>
+    /// (default <see cref="ChecklistAnswers.MaxPhotos"/>). They are no answer: each photo is stored on its own (RunPhoto).
+    /// </summary>
+    Photo,
+
     /// <summary>One of the options.</summary>
     OneOf,
 

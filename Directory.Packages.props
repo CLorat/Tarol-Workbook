@@ -9,6 +9,7 @@
     <PackageVersion Include="Tarol" Version="$(TarolVersion)" />
     <PackageVersion Include="Tarol.Audit" Version="$(TarolVersion)" />
     <PackageVersion Include="Tarol.Audit.Npgsql" Version="$(TarolVersion)" />
+    <PackageVersion Include="Tarol.Files.Npgsql" Version="$(TarolVersion)" />
     <PackageVersion Include="Tarol.Persistence.Npgsql" Version="$(TarolVersion)" />
     <PackageVersion Include="Tarol.Queries.Npgsql" Version="$(TarolVersion)" />
     <!-- the PDF of a filled-in checklist; QuestPDF Community licence (docs/decisions.md W-12) -->

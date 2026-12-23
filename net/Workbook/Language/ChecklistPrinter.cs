@@ -130,6 +130,9 @@ public static class ChecklistPrinter
                 case ItemKind.Date:
                     parts.Add("date");
                     break;
+                case ItemKind.Photo:
+                    parts.Add(item.Min is null && item.Max is null ? "photo" : $"photo {Format(item.Min)}..{Format(item.Max)}");
+                    break;
                 case ItemKind.OneOf:
                     parts.Add(string.Join(" / ", item.Options));
                     break;

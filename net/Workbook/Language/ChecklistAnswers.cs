@@ -129,19 +129,31 @@ public static class ChecklistAnswers
             && id == n.ToString(CultureInfo.InvariantCulture),
     };
 
-    /// <summary>Whether a run is complete: every required item that shows is answered, and every deviation has a note.</summary>
+    /// <summary>
+    /// Whether every required item that shows is answered, every deviation has a note, and every photo question that shows has
+    /// its photos.
+    /// </summary>
     /// <param name="definition">The definition.</param>
-    /// <param name="answers">The answers: answer key, value and whether a note was given.</param>
-    /// <returns>Whether it is complete.</returns>
-    public static bool IsComplete(ChecklistDefinition definition, IEnumerable<(string Item, string Value, bool Noted)> answers)
+    /// <param name="answers">The answers: the answer key, the value, and whether it has a note.</param>
+    /// <param name="photos">The answer key of each photo the run holds; none when left out.</param>
+    /// <returns>Whether the run can be completed.</returns>
+    public static bool IsComplete(ChecklistDefinition definition, IEnumerable<(string Item, string Value, bool Noted)> answers,
+        IEnumerable<string>? photos = null)
     {
         var given = answers.ToDictionary(a => a.Item, a => a, StringComparer.Ordinal);
         var values = given.ToDictionary(a => a.Key, a => a.Value.Value, StringComparer.Ordinal);
+        var taken = (photos ?? []).CountBy(p => p, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
         foreach (var asked in Showing(definition, values))
         {
             // a group has no answer, and a repeat's rows may be none
             if (asked.Item.Kind is ItemKind.Group or ItemKind.Repeat)
                 continue;
+            if (asked.Item.Kind == ItemKind.Photo)
+            {
+                if (!EnoughPhotos(asked.Item, taken.GetValueOrDefault(asked.Key)))
+                    return false;
+                continue;
+            }
             if (!given.TryGetValue(asked.Key, out var answer))
             {
                 if (!asked.Item.Optional)
@@ -153,6 +165,25 @@ public static class ChecklistAnswers
         }
         return true;
     }
+
+    /// <summary>The most photos a photo question takes.</summary>
+    public const int MaxPhotos = 20;
+
+    /// <summary>Whether a photo question has its photos: none for an optional one, else at least its least (1 by default).</summary>
+    /// <param name="item">The photo question.</param>
+    /// <param name="count">The photos it has.</param>
+    /// <returns>Whether that is enough.</returns>
+    public static bool EnoughPhotos(Item item, int count) =>
+        (count == 0 && item.Optional) || count >= (int)(item.Min ?? 1);
+
+    /// <summary>Whether the answer key names a photo question that takes one more photo.</summary>
+    /// <param name="definition">The definition.</param>
+    /// <param name="answerKey">The answer key (<c>pallet.3.photo-of-the-damage</c>).</param>
+    /// <param name="photos">The answer key of each photo the run holds.</param>
+    /// <returns>Whether a photo may be added there.</returns>
+    public static bool TakesPhoto(ChecklistDefinition definition, string answerKey, IEnumerable<string> photos) =>
+        Resolve(definition, answerKey) is { Kind: ItemKind.Photo } item
+        && photos.Count(p => p == answerKey) < (int)(item.Max ?? MaxPhotos);
 
     /// <summary>A number as the API sends it: invariant, with a point.</summary>
     /// <param name="value">The text.</param>

@@ -43,7 +43,7 @@ public sealed class RunReportTests
             PersonName.Create("Deniz Aydin").GetValueOrThrow(), "dev", at, at.AddMinutes(20), Option.None, answers.Length,
             answers.Count(a => a.Deviation), RunState.Completed,
             answers.Select(a => new Answer(ItemKey.Create(a.Item).GetValueOrThrow(), AnswerValue.Create(a.Value).GetValueOrThrow(),
-                NoteOf(a.Note), a.Deviation, at, "dev")).ToList(), definition);
+                NoteOf(a.Note), a.Deviation, at, "dev")).ToList(), [], definition);
     }
 
     private static Option<Note> NoteOf(string? note) =>

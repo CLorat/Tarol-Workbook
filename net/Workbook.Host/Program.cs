@@ -18,6 +18,7 @@ var builder = WebApplication.CreateSlimBuilder(args);
 var database = builder.Configuration.GetConnectionString(WorkbookStorage.ConnectionName);
 var tarol = builder.Services.AddTarol(Workbook.GeneratedModule.Module.With(new SecurityModule(WorkbookSecurity.Map)))
     .UseWorkbookStore(database)
+    .UseWorkbookFiles(database, builder.Configuration)
     .AddProjections(p => p.AddModules())
     .AddSecurity(roles => { })
     .AddEndpoints();

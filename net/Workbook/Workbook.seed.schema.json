@@ -325,6 +325,124 @@
           {
             "type": "object",
             "properties": {
+              "RemovePhoto": {
+                "type": "object",
+                "properties": {
+                  "runPhoto": {
+                    "description": "The name of a RunPhoto an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "run": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a Run an earlier step created."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "runPhoto",
+                  "run"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the RunPhoto, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "RemovePhoto"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "The run notes the photo, so completing it can count the photos of each question.",
+            "type": "object",
+            "properties": {
+              "NotePhoto": {
+                "type": "object",
+                "properties": {
+                  "run": {
+                    "description": "The name of a Run an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "photo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a RunPhoto an earlier step created."
+                  },
+                  "item": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "run",
+                  "photo",
+                  "item"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Run, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "NotePhoto"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ForgetPhoto": {
+                "type": "object",
+                "properties": {
+                  "run": {
+                    "description": "The name of a Run an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "photo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a RunPhoto an earlier step created."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "run",
+                  "photo"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Run, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ForgetPhoto"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
               "StartRun": {
                 "type": "object",
                 "properties": {

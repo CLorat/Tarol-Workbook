@@ -17,9 +17,23 @@ public partial class Run : AggregateRoot<Run>
     public string StartedBy { get; private set; } = "";
     public DateTimeOffset StartedAt { get; private set; }
     public IReadOnlyList<Answer> Answers { get; private set; } = [];
+    public IReadOnlyList<PhotoOf> Photos { get; private set; } = [];
     public Option<DateTimeOffset> CompletedAt { get; private set; }
     public Option<Reason> CancelReason { get; private set; }
     public RunState State { get; private set; }
+
+    /// <summary>The run notes the photo, so completing it can count the photos of each question.</summary>
+    public Result NotePhoto(Id<RunPhoto> photo, ItemKey item)
+    {
+        if (State is RunState.Completed or RunState.Cancelled) return Result.Success();
+        return Raise(new PhotoNoted(photo, item));
+    }
+
+    public Result ForgetPhoto(Id<RunPhoto> photo)
+    {
+        if (State is RunState.Completed or RunState.Cancelled || !Photos.Any(p => p.Photo == photo)) return Result.Success();
+        return Raise(new PhotoForgotten(photo));
+    }
 
     public static Result<Run> StartRun(Id<Checklist> checklist, Reference reference, PersonName performedBy, Checklist checklistAggregate, string actor, DateTimeOffset now)
     {
@@ -50,7 +64,7 @@ public partial class Run : AggregateRoot<Run>
     {
         if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
         if (State.RequireTransitionTo(RunState.Completed).TryGetValue(out Violation? notAllowed)) return notAllowed;
-        if (!WorkbookRules.IsComplete(Definition, Answers)) return Error.Conflict(RunErrors.Incomplete);
+        if (!WorkbookRules.IsComplete(Definition, Answers, Photos)) return Error.Conflict(RunErrors.Incomplete);
         return Raise(new Completed(now));
     }
 

@@ -182,6 +182,39 @@
         "startedBy"
       ]
     },
+    "runPhotoDetails": {
+      "kind": "view",
+      "aggregate": "RunPhoto",
+      "references": {
+        "run": "Run"
+      },
+      "users": [
+        "takenBy"
+      ],
+      "photos": [
+        {
+          "field": "photo",
+          "request": "runPhotoDetailsPhoto"
+        }
+      ]
+    },
+    "runPhotos": {
+      "kind": "list",
+      "aggregate": "RunPhoto",
+      "columns": [
+        "run",
+        "item",
+        "takenBy",
+        "takenAt",
+        "state"
+      ],
+      "references": {
+        "run": "Run"
+      },
+      "users": [
+        "takenBy"
+      ]
+    },
     "runs": {
       "kind": "list",
       "aggregate": "Run",
@@ -212,6 +245,10 @@
     "Run": {
       "list": "runs",
       "label": "reference"
+    },
+    "RunPhoto": {
+      "list": "runPhotos",
+      "label": "item"
     }
   },
   "hints": {
@@ -244,6 +281,9 @@
     }
   },
   "access": {
+    "addPhoto": {
+      "worker": "always"
+    },
     "answerItem": {
       "worker": "always"
     },
@@ -279,6 +319,9 @@
     "reactivateChecklist": {
       "admin": "always"
     },
+    "removePhoto": {
+      "worker": "always"
+    },
     "renameChecklist": {
       "admin": "always"
     },
@@ -286,6 +329,18 @@
       "admin": "always"
     },
     "runDetails": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "runPhotoDetails": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "runPhotoDetailsPhoto": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "runPhotos": {
       "admin": "always",
       "worker": "always"
     },
