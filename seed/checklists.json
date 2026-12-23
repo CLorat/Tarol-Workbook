@@ -11,7 +11,7 @@
     {
       "SaveDraft": {
         "checklist": "standard",
-        "draft": "# Arrival\n> Check the truck at the dock before anything is unloaded.\nTruck licence plate: text\nDelivery note number: text\nSeal intact: yes / no, expect yes\n  > A broken or missing seal: stop and call the shift lead.\n  If no:\n    Seal number on the delivery note: text, optional\n    Shift lead informed\nLoad secured: yes / no, expect yes\n  If no:\n    What was not secured: text\n\n# Unloading\nPallets as per delivery note: count\nPallets received: count\nPallet condition: ok / damaged / rejected, expect ok\n  If damaged or rejected:\n    What is damaged: many of wrapping / goods / pallet / labels\n    Driver signed the damage on the delivery note: yes / no, expect yes\nGoods dry and covered\n\n# Booking\nGoods receipt booked in the WMS\nRemarks: text, optional\n"
+        "draft": "# Arrival\n> Check the truck at the dock before anything is unloaded.\nTruck licence plate: text\nDelivery note number: text\nSeal intact: yes / no, expect yes\n  > A broken or missing seal: stop and call the shift lead.\n  If no:\n    Seal number on the delivery note: text, optional\n    Shift lead informed\nLoad secured: yes / no, expect yes\n  If no:\n    What was not secured: text\n\n# Unloading\nPallets as per delivery note: count\nPallets received: count\nPallet condition: ok / damaged / rejected, expect ok\n  If damaged or rejected:\n    What is damaged: many of wrapping / goods / pallet / labels\n    Photos of the damage: photo ..5, optional\n    Driver signed the damage on the delivery note: yes / no, expect yes\nGoods dry and covered\n\n# Booking\nGoods receipt booked in the WMS\nRemarks: text, optional\n"
       }
     },
     {
@@ -30,7 +30,7 @@
     {
       "SaveDraft": {
         "checklist": "chilled",
-        "draft": "# Arrival\n> Müller GmbH delivers chilled dairy goods: the cold chain comes first.\nTruck licence plate: text\nDelivery note number: text\nLoad space temperature: number °C 2..7\n  > Out of range: do not unload; call the shift lead and Müller's dispatcher (+49 40 555 0100).\n  If deviation:\n    Temperature log printed and attached\n    Decision of the shift lead: unload / reject, expect unload\nSeal intact: yes / no, expect yes\n  If no:\n    Seal number on the delivery note: text, optional\n\n# Unloading\nUnloaded within 20 minutes: yes / no, expect yes\nCore temperature of a sample: number °C 2..7\nPallets received: count\nPallet condition: ok / damaged / rejected, expect ok\n  If damaged or rejected:\n    What is damaged: many of wrapping / goods / pallet / labels\nBest before of the sample: date\nMoved into the cold store\n\n# Booking\nGoods receipt booked in the WMS\nRemarks: text, optional\n"
+        "draft": "# Arrival\n> Müller GmbH delivers chilled dairy goods: the cold chain comes first.\nTruck licence plate: text\nDelivery note number: text\nLoad space temperature: number °C 2..7\n  > Out of range: do not unload; call the shift lead and Müller's dispatcher (+49 40 555 0100).\n  If deviation:\n    Temperature log printed and attached\n    Decision of the shift lead: unload / reject, expect unload\nSeal intact: yes / no, expect yes\n  If no:\n    Seal number on the delivery note: text, optional\n\n# Unloading\nUnloaded within 20 minutes: yes / no, expect yes\nCore temperature of a sample: number °C 2..7\nPallets received: count\nPallet condition: ok / damaged / rejected, expect ok\n  If damaged or rejected:\n    What is damaged: many of wrapping / goods / pallet / labels\n    Photos of the damage: photo 1..5\nBest before of the sample: date\nMoved into the cold store\n\n# Booking\nGoods receipt booked in the WMS\nRemarks: text, optional\n"
       }
     },
     {
@@ -48,7 +48,7 @@
     {
       "SaveDraft": {
         "checklist": "returns",
-        "draft": "# Returns\n> Returns from shops are checked carton by carton.\nReturn note number: text\nCartons announced: count\nCartons received: count 1..\nFor each carton:\n  Carton label: scan\n  Condition of the goods: as new / used / damaged, expect as new\n    If used or damaged:\n      Sorted to: B-stock / disposal\n      Photo of the goods taken\nDamage from the transport: yes / no, expect no\nReturns booked in the WMS\n\nIf Damage from the transport is yes:\n  # Transport damage\n  > Report it to the carrier on the same day.\n  Carrier: text\n  For each photo, as many as needed:\n    What the photo shows: text\n"
+        "draft": "# Returns\n> Returns from shops are checked carton by carton.\nReturn note number: text\nCartons announced: count\nCartons received: count 1..\nFor each carton:\n  Carton label: scan\n  Condition of the goods: as new / used / damaged, expect as new\n    If used or damaged:\n      Sorted to: B-stock / disposal\n      Photo of the goods taken\nDamage from the transport: yes / no, expect no\nReturns booked in the WMS\n\nIf Damage from the transport is yes:\n  # Transport damage\n  > Report it to the carrier on the same day.\n  Carrier: text\n  Photos of the damage: photo 1..10\n  What the photos show: text\n"
       }
     },
     {
@@ -66,7 +66,7 @@
     {
       "SaveDraft": {
         "checklist": "drinks",
-        "draft": "# Arrival\nTruck licence plate: text\nDelivery note number: text\nLoad space temperature: number °C 5..25\n  > Drinks must neither freeze nor overheat.\n\n# Full goods\nPallets received: count 1..\nFor each pallet:\n  Article: text\n  Best before: date\n  Broken bottles: count ..0\n    If deviation:\n      Crates affected: count 1..\n      Photo for the claim taken\n\n# Empties\nEmpties taken back: many of crates / kegs / pallets\nFor each empty in Empties taken back:\n  Quantity: count 1..\nDeposit receipt signed by the driver: yes / no, expect yes\n"
+        "draft": "# Arrival\nTruck licence plate: text\nDelivery note number: text\nLoad space temperature: number °C 5..25\n  > Drinks must neither freeze nor overheat.\n\n# Full goods\nPallets received: count 1..\nFor each pallet:\n  Article: text\n  Best before: date\n  Broken bottles: count ..0\n    If deviation:\n      Crates affected: count 1..\n      Photos for the claim: photo 1..3\n\n# Empties\nEmpties taken back: many of crates / kegs / pallets\nFor each empty in Empties taken back:\n  Quantity: count 1..\nDeposit receipt signed by the driver: yes / no, expect yes\n"
       }
     },
     {
@@ -97,7 +97,7 @@
     {
       "SaveDraft": {
         "checklist": "forklift",
-        "draft": "# Before the shift\n> Every forklift is checked before its first use of the day. A failed check means: the forklift stays parked.\nForklift: FS-01 / FS-02 / FS-03 / RT-01\nOperating hours: number h\nForks and chains without cracks: yes / no, expect yes\nTyres in order: yes / no, expect yes\nBrakes work: yes / no, expect yes\nHorn and lights work: yes / no, expect yes\nBattery charge: number % 30..100\n  If deviation:\n    Put on the charger\nLeaks under the forklift: yes / no, expect no\nIf Forklift is RT-01:\n  Mast tilt and reach checked\n\nIf Brakes work is no:\n  # Out of service\n  > Hang the red tag on the steering wheel and tell the workshop.\n  Red tag hung up\n  Workshop informed by: text\n"
+        "draft": "# Before the shift\n> Every forklift is checked before its first use of the day. A failed check means: the forklift stays parked.\nForklift: FS-01 / FS-02 / FS-03 / RT-01\nOperating hours: number h\nForks and chains without cracks: yes / no, expect yes\nTyres in order: yes / no, expect yes\nBrakes work: yes / no, expect yes\nHorn and lights work: yes / no, expect yes\nBattery charge: number % 30..100\n  If deviation:\n    Put on the charger\nLeaks under the forklift: yes / no, expect no\n  If yes:\n    Photo of the leak: photo\nIf Forklift is RT-01:\n  Mast tilt and reach checked\n\nIf Brakes work is no:\n  # Out of service\n  > Hang the red tag on the steering wheel and tell the workshop.\n  Red tag hung up\n  Workshop informed by: text\n"
       }
     },
     {

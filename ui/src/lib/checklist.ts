@@ -3,7 +3,18 @@
 // will decide. The server decides: it refuses an answer that doesn't fit and a run that isn't complete.
 
 export type ItemKind =
-    'Check' | 'YesNo' | 'Number' | 'Count' | 'Text' | 'Scan' | 'Date' | 'OneOf' | 'ManyOf' | 'Group' | 'Repeat';
+    | 'Check'
+    | 'YesNo'
+    | 'Number'
+    | 'Count'
+    | 'Text'
+    | 'Scan'
+    | 'Date'
+    | 'Photo'
+    | 'OneOf'
+    | 'ManyOf'
+    | 'Group'
+    | 'Repeat';
 
 /**
  * When an item shows: the answer it looks at (its parent's, or `of`'s) is one of `values`, in the range, or a deviation;
@@ -314,6 +325,7 @@ export function fits(item: Item, value: string): boolean {
             return rows !== null && rows <= BigInt(maxInstances);
         }
         case 'Group':
+        case 'Photo':
             return false;
         case 'Text':
         case 'Scan':
@@ -384,16 +396,51 @@ export function rows(asked: readonly Asked[]): Row[] {
     return out;
 }
 
-/** What still keeps a run from completing: required questions without an answer, deviations without a note. */
+/** The most photos a photo question takes (ChecklistAnswers.MaxPhotos). */
+export const maxPhotos = 20;
+
+/** Whether a photo question has its photos: none for an optional one, else at least its least (1 by default). */
+export function enoughPhotos(item: Item, count: number): boolean {
+    return (count === 0 && item.optional) || count >= (item.min ?? 1);
+}
+
+/** The photos a photo question takes at most. */
+export function mostPhotos(item: Item): number {
+    return item.max ?? maxPhotos;
+}
+
+/** The photos of each answer key, oldest first (`Run.photos`). */
+export function photosByKey<T extends string>(photos: readonly { photo: T; item: string }[]): Map<string, T[]> {
+    const byKey = new Map<string, T[]>();
+    for (const p of photos) byKey.set(p.item, [...(byKey.get(p.item) ?? []), p.photo]);
+    return byKey;
+}
+
+/** How many photos each answer key holds (`Run.photos`). */
+export function photoCounts(photos: readonly { item: string }[]): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const p of photos) counts.set(p.item, (counts.get(p.item) ?? 0) + 1);
+    return counts;
+}
+
+/**
+ * What still keeps a run from completing: required questions without an answer (a photo question without its photos),
+ * deviations without a note.
+ */
 export function open(
     definition: Definition,
     answers: ReadonlyMap<string, Given>,
+    photos: ReadonlyMap<string, number> = new Map(),
 ): { missing: Asked[]; unexplained: Asked[] } {
     const missing: Asked[] = [];
     const unexplained: Asked[] = [];
     for (const asked of showing(definition, answers)) {
         // a group has no answer, and a repeat's rows may be none
         if (asked.item.kind === 'Group' || asked.item.kind === 'Repeat') continue;
+        if (asked.item.kind === 'Photo') {
+            if (!enoughPhotos(asked.item, photos.get(asked.key) ?? 0)) missing.push(asked);
+            continue;
+        }
         const answer = answers.get(asked.key);
         if (!answer) {
             if (!asked.item.optional) missing.push(asked);

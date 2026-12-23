@@ -9,6 +9,8 @@ import {
     expected,
     fits,
     normalizeNumber,
+    enoughPhotos,
+    photoCounts,
     offered,
     open,
     parseDefinition,
@@ -170,6 +172,21 @@ describe('repeats and references', () => {
             missing: [],
             unexplained: [],
         });
+    });
+});
+
+describe('photo', () => {
+    it('completes with its photos, as the server does', () => {
+        const damage = item({ key: 'damage', kind: 'Photo', min: 2, max: 3 });
+        const definition: Definition = { sections: [{ title: '', items: [damage] }] };
+        expect(fits(damage, '1')).toBe(false);
+        expect(enoughPhotos(damage, 1)).toBe(false);
+        expect(enoughPhotos(damage, 2)).toBe(true);
+        expect(enoughPhotos(item({ key: 'extra', kind: 'Photo', optional: true }), 0)).toBe(true);
+        expect(enoughPhotos(item({ key: 'one', kind: 'Photo' }), 0)).toBe(false);
+        expect(open(definition, new Map()).missing.map((a) => a.key)).toEqual(['damage']);
+        const counts = photoCounts([{ item: 'damage' }, { item: 'damage' }]);
+        expect(open(definition, new Map(), counts).missing).toEqual([]);
     });
 });
 

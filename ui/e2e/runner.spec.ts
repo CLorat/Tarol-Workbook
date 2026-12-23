@@ -135,9 +135,23 @@ test('a repeat asks per carton, and an answer shows a whole section with rows th
     await item(page, 'damage-from-the-transport').getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('heading', { name: 'Transport damage', level: 2 })).toBeVisible();
     await typeAnswer(page, 'carrier', 'Nordhafen Logistik');
-    await page.getByRole('button', { name: 'Add photo' }).click();
-    await expect(page.getByRole('heading', { name: 'Photo 1', level: 3 })).toBeVisible();
-    await typeAnswer(page, 'photo\\.1\\.what-the-photo-shows', 'Crushed carton C-2');
+    // photos: the question takes 1 to 10; the run can't complete without one
+    const photos = item(page, 'photos-of-the-damage');
+    await expect(photos.getByText('0 taken, 1 to 10 needed')).toBeVisible();
+    for (const [index, file] of ['damage-1.jpg', 'damage-2.jpg'].entries()) {
+        const chooser = page.waitForEvent('filechooser');
+        await photos.getByRole('button', { name: 'Choose photo' }).click();
+        await (await chooser).setFiles(`e2e/fixtures/${file}`);
+        await expect(photos.getByText(`${index + 1} taken, 1 to 10 needed`)).toBeVisible();
+    }
+    // the photo shows through its signed link: the image loaded, it is not just its text
+    const secondPhoto = photos.getByRole('img', { name: /Photos of the damage, photo 2/ });
+    await expect(secondPhoto).toBeVisible();
+    await expect.poll(() => secondPhoto.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(640);
+    // a photo removed is gone from the run
+    await photos.getByRole('button', { name: 'Remove' }).first().click();
+    await expect(photos.getByText('1 taken, 1 to 10 needed')).toBeVisible();
+    await typeAnswer(page, 'what-the-photos-show', 'Crushed carton C-2');
     await tick(page, 'returns-booked-in-the-wms');
     await page.screenshot({ path: 'test-results/phone-repeat.png', fullPage: true });
 
