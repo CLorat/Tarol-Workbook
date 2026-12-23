@@ -30,6 +30,8 @@ silently. Every entry was met while building (an error, a refused check or a fai
 |---|---|---|---|
 | WS-3 | `tarol-codegen --strict` refuses every OpenAPI entry without `x-tarol-kind`, so a hand-written endpoint (the preview, the PDF) must be left out of the document and called untyped. | `.ExcludeFromDescription()`, plain `fetch` and links. | A kind for plain endpoints (e.g. `x-tarol-kind: custom`) that stays typed. |
 | WS-14 | A POST that changes nothing (the editor's live preview) can only go through `client.change`, which revalidates every open query after each call. | Plain `fetch` with a 300 ms debounce. | A request kind for side-effect-free POSTs, or `change(…, { revalidate: false })`. |
+| WS-16 | `ScanInput` always shows its label, so in a card whose question is the heading it repeats the question. | A short label, "Code". | A `labelHidden` option (visually hidden label, still the input's name and the camera dialog's title). |
+| WS-17 | `ScanInput` turns a scanner's closing Enter into "focus the next field", and its own `onkeydown` replaces one passed in; `onscan` fires for the camera only. A form with one field has no way to act on a typed scan but to listen to the form. | The card's form saves on an Enter from its input. | Call `onscan` for a scanner's Enter too (or add `onenter`), so every way of scanning ends in one callback. |
 | WS-6 | `ScreenApp`'s menu stacks above the page on a phone, pushing the checklist below the fold. | Start it closed (`navClosed`) on narrow screens and close it after a choice. | A default for small screens (closed, or the bottom bar) for phone-first apps. |
 
 ## Gaps in the backend (Tarol-Net)
