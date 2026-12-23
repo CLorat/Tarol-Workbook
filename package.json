@@ -10,6 +10,6 @@
     "model:verify": "tarol generate . --check"
   },
   "devDependencies": {
-    "@clorat/tarol": "0.1.0-preview.34"
+    "@clorat/tarol": "0.1.0-preview.35"
   }
 }

@@ -385,7 +385,7 @@ public static partial class ChecklistParser
             }
             if (text.Equals("deviation", StringComparison.OrdinalIgnoreCase) || text.Equals("a deviation", StringComparison.OrdinalIgnoreCase))
             {
-                if (target.Kind is ItemKind.Check or ItemKind.Text or ItemKind.Date or ItemKind.ManyOf
+                if (target.Kind is ItemKind.Check or ItemKind.Text or ItemKind.Scan or ItemKind.Date or ItemKind.ManyOf
                     || (target.Kind is ItemKind.YesNo or ItemKind.OneOf && target.Expect.Count == 0)
                     || (target.Kind is ItemKind.Number or ItemKind.Count && target.Min is null && target.Max is null))
                 {
@@ -651,6 +651,9 @@ public static partial class ChecklistParser
                 case "date" when words.Length == 1:
                     item.Kind = ItemKind.Date;
                     return true;
+                case "scan":
+                    item.Kind = ItemKind.Scan;
+                    return Formats(item, part[words[0].Length..].Trim(), line);
                 case "number":
                 case "count":
                     item.Kind = words[0].Equals("count", StringComparison.OrdinalIgnoreCase) ? ItemKind.Count : ItemKind.Number;
@@ -681,7 +684,7 @@ public static partial class ChecklistParser
             }
             if (list is null)
             {
-                Error(line, $"\"{part}\" is no kind of answer. Use check, yes / no, number, count, text, date, a / b / c (one of them) or many of a / b / c.");
+                Error(line, $"\"{part}\" is no kind of answer. Use check, yes / no, number, count, text, scan, date, a / b / c (one of them) or many of a / b / c.");
                 return false;
             }
             var options = Slash().Split(list).Select(o => o.Trim()).Where(o => o.Length > 0).ToArray();
@@ -703,6 +706,23 @@ public static partial class ChecklistParser
                 return false;
             }
             item.Options.AddRange(options);
+            return true;
+        }
+
+        // scan QR code / Code 128: the formats the camera looks for; none: any
+        private bool Formats(ItemBuilder item, string list, int line)
+        {
+            foreach (var written in Slash().Split(list).Select(f => f.Trim()).Where(f => f.Length > 0))
+            {
+                var format = ScanFormats.Parse(written);
+                if (format is null)
+                {
+                    Error(line, $"\"{written}\" is no barcode format. Leave it out for any, or name some: scan QR code / Code 128 ({string.Join(", ", ScanFormats.Names)}).");
+                    return false;
+                }
+                if (!item.Options.Contains(format, StringComparer.Ordinal))
+                    item.Options.Add(format);
+            }
             return true;
         }
 

@@ -48,6 +48,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'run.invalidNumber': 'Enter a number, e.g. 4.5',
     'run.invalidCount': 'Enter a whole number from 0',
     'run.empty': 'Enter an answer',
+    'run.code': 'Code',
     'run.rows': '{noun}: {count} added',
     'run.addRow': 'Add {noun}',
     'run.removeRow': 'Remove the last {noun}',
@@ -74,7 +75,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'editor.helpMore':
         'One question per line: the text, a colon, the kind of answer. Ranges and expect mark deviations, which need a note. The full description is below.',
     'editor.cheatSheet':
-        '# Arrival\n> Text right below a heading introduces the section.\nTruck licence plate: text\nSeal intact: yes / no, expect yes\n  > A note the worker reads with the question\n  If no:\n    Seal number: text, optional\n    Shift lead informed\nTemperature: number °C 2..7\n  If deviation:\n    Temperature log attached\nCarrier: DHL / DB Schenker / other\n\n# Unloading\nPallets received: count 1..40\nFor each pallet:\n  Pallet label: text\n  Condition: ok / damaged / rejected, expect ok\n    If damaged or rejected:\n      What is damaged: many of wrapping / goods / pallet\nFor each photo, as many as needed:\n  What it shows: text\nBest before: date\nRemarks: text, optional\n\nIf Seal intact is no:\n  # Incident\n  Incident number: text\n\n// a comment line is ignored',
+        '# Arrival\n> Text right below a heading introduces the section.\nTruck licence plate: text\nSeal intact: yes / no, expect yes\n  > A note the worker reads with the question\n  If no:\n    Seal number: text, optional\n    Shift lead informed\nTemperature: number °C 2..7\n  If deviation:\n    Temperature log attached\nCarrier: DHL / DB Schenker / other\n\n# Unloading\nPallets received: count 1..40\nFor each pallet:\n  Pallet label: scan Code 128 / QR code\n  Condition: ok / damaged / rejected, expect ok\n    If damaged or rejected:\n      What is damaged: many of wrapping / goods / pallet\nFor each photo, as many as needed:\n  What it shows: text\nBest before: date\nRemarks: text, optional\n\nIf Seal intact is no:\n  # Incident\n  Incident number: text\n\n// a comment line is ignored',
     'editor.language': 'The whole language',
     'editor.copyPrompt': 'Copy for a chat AI',
     'editor.copyPromptHint': 'Paste it into a chat AI, describe the checklist below it, and paste the answer here.',
@@ -109,6 +110,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'kind.Number': 'number',
     'kind.Count': 'count',
     'kind.Text': 'text',
+    'kind.Scan': 'scan',
     'kind.Date': 'date',
     'kind.OneOf': 'one of',
     'kind.ManyOf': 'some of',

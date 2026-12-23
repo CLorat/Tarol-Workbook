@@ -20,7 +20,7 @@ public sealed class ChecklistParserTests
         # Unloading
         Pallets received: count 1..40
         For each pallet:
-          Pallet label: text
+          Pallet label: scan Code 128 / QR code
           Condition: ok / damaged / rejected, expect ok
             If damaged or rejected:
               What is damaged: many of wrapping / goods / pallet
@@ -159,6 +159,23 @@ public sealed class ChecklistParserTests
     public void KeysComeFromLabels(string label, string key) => Assert.Equal(key, ChecklistParser.KeyOf(label));
 
     [Theory]
+    [InlineData("SSCC: scan", new string[0], "scan")]
+    [InlineData("SSCC: scan QR code / EAN-13", new[] { "qr_code", "ean_13" }, "scan QR code / EAN-13")]
+    [InlineData("SSCC: Scan qr / QRCode / code_128, optional", new[] { "qr_code", "code_128" }, "scan QR code / Code 128")]
+    [InlineData("SSCC: scan Data Matrix/pdf 417/UPC A", new[] { "data_matrix", "pdf417", "upc_a" }, "scan Data Matrix / PDF417 / UPC-A")]
+    public void AScanIsACodeTypedOrScannedNarrowedToFormats(string source, string[] formats, string printed)
+    {
+        var item = ChecklistParser.Parse(source).Definition!.Find("sscc")!;
+
+        Assert.Equal(ItemKind.Scan, item.Kind);
+        Assert.Equal(formats, item.Options);
+        Assert.Contains("SSCC: " + printed, ChecklistPrinter.Print(ChecklistParser.Parse(source).Definition!), StringComparison.Ordinal);
+        Assert.True(ChecklistAnswers.Fits(item, "340123450000000017"));
+        Assert.False(ChecklistAnswers.Fits(item, "  "));
+        Assert.False(ChecklistAnswers.Deviates(item, "anything"));
+    }
+
+    [Theory]
     [InlineData("Plate: text\nPlate: text", 2, "Two questions have the key \"plate\"")]
     [InlineData("# Arrival\nTemperature: number 8..2", 2, "The range starts above its end")]
     [InlineData("Temperature: numbr", 1, "\"numbr\" is no kind of answer")]
@@ -197,6 +214,9 @@ public sealed class ChecklistParserTests
     [InlineData("For each pallet:\n  Pallet: text", 2, "Two questions have the key \"pallet\"")]
     [InlineData("  # Arrival\nPlate: text", 1, "A heading starts at the beginning of the line")]
     [InlineData("For each ?:\n  A: text", 1, "Say what is repeated")]
+    [InlineData("SSCC: scan barcode", 1, "\"barcode\" is no barcode format")]
+    [InlineData("SSCC: scan\n  If deviation:\n    Why: text", 2, "expects no answer")]
+    [InlineData("SSCC: scan\nIf SSCC is x:\n  Why: text", 2, "can look at a yes / no, a choice, a number or a count")]
     public void NamesMistakesAtTheirLines(string source, int line, string message)
     {
         var result = ChecklistParser.Parse(source);

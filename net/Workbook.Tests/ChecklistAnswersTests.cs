@@ -101,7 +101,7 @@ public sealed class ChecklistAnswersTests
         # Unloading
         Pallets: count 1..40
         For each pallet:
-          Label: text
+          Label: scan Code 128 / QR code
           Condition: ok / damaged, expect ok
             If damaged:
               Photo of the damage: text

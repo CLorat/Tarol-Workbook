@@ -22,7 +22,7 @@ public static class ChecklistAnswers
         ItemKind.YesNo => value is "yes" or "no",
         ItemKind.Number => Decimal(value) is not null,
         ItemKind.Count => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _),
-        ItemKind.Text => value.Trim().Length > 0,
+        ItemKind.Text or ItemKind.Scan => value.Trim().Length > 0,
         ItemKind.Date => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
         ItemKind.OneOf => item.Options.Contains(value, StringComparer.Ordinal),
         ItemKind.Repeat => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var rows) && rows <= MaxInstances,

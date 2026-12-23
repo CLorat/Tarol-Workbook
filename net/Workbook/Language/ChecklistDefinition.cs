@@ -81,6 +81,12 @@ public enum ItemKind
     /// <summary>A text.</summary>
     Text,
 
+    /// <summary>
+    /// A code, typed or scanned: a scanner that types (Zebra DataWedge) or the phone's camera. Its
+    /// <see cref="Item.Options"/> narrow the camera to barcode formats (<see cref="ScanFormats"/>); empty: any.
+    /// </summary>
+    Scan,
+
     /// <summary>A day, <c>yyyy-mm-dd</c>.</summary>
     Date,
 
@@ -127,7 +133,7 @@ public sealed record Repeat(RepeatSource Source, string? Of, string Noun);
 /// <param name="Unit">A number's unit, or <see langword="null"/>.</param>
 /// <param name="Min">The lowest expected number or count, or <see langword="null"/>.</param>
 /// <param name="Max">The highest expected number or count, or <see langword="null"/>.</param>
-/// <param name="Options">A choice's options; empty otherwise.</param>
+/// <param name="Options">A choice's options, or a scan's barcode formats (<c>qr_code</c>); empty otherwise.</param>
 /// <param name="Expect">The expected answers of a yes/no or a choice; another answer is a deviation. Empty: none expected.</param>
 /// <param name="Optional">Whether the item may stay unanswered.</param>
 /// <param name="Hint">The hint shown with the item, or <see langword="null"/>.</param>

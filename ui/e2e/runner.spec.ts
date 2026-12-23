@@ -111,7 +111,12 @@ test('a repeat asks per carton, and an answer shows a whole section with rows th
     // one heading and one set of questions per carton
     await expect(page.getByRole('heading', { name: 'Carton 1', level: 3 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Carton 2', level: 3 })).toBeVisible();
-    await typeAnswer(page, 'carton\\.1\\.carton-label', 'C-1');
+    // the carton label is a scan: a hand scanner (Zebra DataWedge) types the code and Enter, which saves it at once
+    const label = item(page, 'carton\\.1\\.carton-label');
+    await label.getByRole('textbox', { name: 'Code' }).click();
+    await page.keyboard.type('C-1');
+    await page.keyboard.press('Enter');
+    await expect(label.getByText('✓ C-1')).toBeVisible();
     await typeAnswer(page, 'carton\\.2\\.carton-label', 'C-2');
     await choose(page, 'carton\\.1\\.condition-of-the-goods', 'as new');
     // a used carton deviates: a note, then the questions below it for that carton only

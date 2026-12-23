@@ -67,6 +67,7 @@ with `If` or `For each`.
 | `number [unit] [range]` | a number with a decimal point | `Temperature: number °C 2..7`, `Weight: number kg ..1200` |
 | `count [range]` | a whole number from 0 | `Pallets: count 1..40` |
 | `text` | a line of text | `Licence plate: text` |
+| `scan [formats]` | a code: typed, typed by a hand scanner, or read with the phone's camera | `SSCC: scan`, `Pallet label: scan Code 128 / QR code` |
 | `date` | a date | `Best before: date` |
 | `a / b / c` | one of the options (`one of a / b` works too) | `Condition: ok / damaged / rejected` |
 | `many of a / b / c` | one or more of the options | `Documents: many of CMR / delivery note` |
@@ -78,6 +79,10 @@ After the kind, separated by commas:
 * `expect x` (or `expect x / y`, `expect x or y`): the expected answers of a yes / no or a one-of question. Any other answer
   is a deviation.
 * `optional`: the question may stay unanswered. Every question is required otherwise.
+* **Formats** for a scan narrow the camera to some barcodes, separated by `/`: QR code, Data Matrix, Code 128, Code 39,
+  Code 93, Codabar, EAN-13, EAN-8, ITF, PDF417, UPC-A, UPC-E, Aztec. Without formats the camera reads any of them. A
+  scanner that types (such as a Zebra device) always works, and the code can always be typed; a scanned code saves at once.
+  A scan expects nothing, so it has no deviation and no `If` looks at it.
 * `#key`: the question's own key. The key normally comes from the text (`Seal intact` → `seal-intact`, umlauts written out:
   `Prüfung` → `pruefung`). Answers are stored under it, so two questions can't have the same key: give one its own key, or
   keep the key when rewording a question so that answers stay comparable.
@@ -136,7 +141,7 @@ If Delivery type is frozen:
 ```checklist
 Pallets received: count 1..40
 For each pallet:
-  Pallet label: text
+  Pallet label: scan Code 128
   Condition: ok / damaged, expect ok
 
 Documents: many of CMR / delivery note / invoice
