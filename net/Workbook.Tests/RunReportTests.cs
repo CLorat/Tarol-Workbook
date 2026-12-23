@@ -99,6 +99,33 @@ public sealed class RunReportTests
     }
 
     [Fact]
+    public void APhotoQuestionPrintsItsPhotos()
+    {
+        var run = Run() with
+        {
+            Definition = ChecklistParser.Parse("Photos of the damage: photo 1..3\nMore photos: photo, optional").Definition!.ToJson(),
+        };
+        var jpeg = File.ReadAllBytes(Path.Combine(Root(), "ui", "e2e", "fixtures", "damage-1.jpg"));
+        var photos = new Dictionary<string, IReadOnlyList<byte[]>> { ["photos-of-the-damage"] = [jpeg, jpeg] };
+
+        var items = RunReportContent.From(run, Berlin, photos).Sections.Single().Items;
+
+        Assert.Equal(("2 photos", true, 2), (items[0].Answer, items[0].Answered, items[0].Photos!.Count));
+        Assert.Equal(("0 photos", "no photo (optional)", 0), (items[1].Answer, items[1].Stamp, items[1].Photos!.Count));
+        var text = Encoding.Latin1.GetString(RunReport.Write(run, Berlin, photos));
+        Assert.Contains("/Subtype /Image", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("/Subtype /Image", Encoding.Latin1.GetString(RunReport.Write(run, Berlin)), StringComparison.Ordinal);
+    }
+
+    private static string Root()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AGENTS.md")))
+            directory = directory.Parent;
+        return directory?.FullName ?? throw new InvalidOperationException("The repository's root (AGENTS.md) was not found.");
+    }
+
+    [Fact]
     public void ACancelledRunSaysWhy()
     {
         var run = Run() with { State = RunState.Cancelled, CompletedAt = Option.None, CancelReason = Option.Some(Reason.Create("Truck sent away").GetValueOrThrow()) };

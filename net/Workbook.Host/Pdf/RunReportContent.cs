@@ -17,7 +17,9 @@ public sealed record ReportField(string Label, string Value);
 /// <param name="Note">The note that came with the answer.</param>
 /// <param name="Stamp">When it was answered, or why it has no answer.</param>
 /// <param name="Heading">Whether it is no question but the heading of a repeat's instance (<c>Pallet 3</c>), in <see cref="Label"/>.</param>
-public sealed record ReportItem(int Depth, string Label, string Answer, bool Answered, string? Deviation, string? Note, string Stamp, bool Heading = false);
+/// <param name="Photos">A photo question's photos (JPEG, PNG or WebP bytes), oldest first; <see langword="null"/> for another item.</param>
+public sealed record ReportItem(int Depth, string Label, string Answer, bool Answered, string? Deviation, string? Note, string Stamp,
+    bool Heading = false, IReadOnlyList<byte[]>? Photos = null);
 
 /// <summary>A section as the report prints it.</summary>
 /// <param name="Title">The heading; empty for a checklist without one.</param>
@@ -39,8 +41,9 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
     /// <summary>The report of a run.</summary>
     /// <param name="run">The run as its view shows it.</param>
     /// <param name="zone">The time zone of the report's times.</param>
+    /// <param name="photos">The photos of each answer key (<c>pallet.3.photo-of-the-damage</c>), oldest first; none when left out.</param>
     /// <returns>The content.</returns>
-    public static RunReportContent From(RunDetails run, TimeZoneInfo zone)
+    public static RunReportContent From(RunDetails run, TimeZoneInfo zone, IReadOnlyDictionary<string, IReadOnlyList<byte[]>>? photos = null)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(zone);
@@ -90,6 +93,14 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
                     depths[item.Key] = asked.Depth;
                 if (!item.Answered)
                     continue;
+                if (item.Kind == ItemKind.Photo)
+                {
+                    var taken = photos?.GetValueOrDefault(asked.Key) ?? [];
+                    items.Add(new ReportItem(asked.Depth, item.Label + (item.Optional ? " (optional)" : ""),
+                        taken.Count == 1 ? "1 photo" : $"{taken.Count} photos", taken.Count > 0, null, null,
+                        taken.Count > 0 ? "" : item.Optional ? "no photo (optional)" : "no photo", Photos: taken));
+                    continue;
+                }
                 answers.TryGetValue(asked.Key, out var answer);
                 items.Add(new ReportItem(
                     asked.Depth,
