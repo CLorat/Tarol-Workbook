@@ -1,0 +1,70 @@
+context Workbook
+
+/// One photo for a photo question of a run (`Photo of the damage: photo`). A run's list of answers can't hold a file, so each
+/// photo is its own record; the run keeps the list of its photos (Run.photos) through the reactions below.
+aggregate RunPhoto {
+  run: Run
+  item: ItemKey
+  photo: Photo?
+  takenBy: User
+  takenAt: DateTime
+  states en "Status" Kept initial en "Kept", Removed
+  frozen in Removed raises PhotoGone
+
+  event PhotoAdded en "Photo added" { run: Run  item: ItemKey  photo: Photo?  takenBy: User  takenAt: DateTime  -> Kept }
+  event PhotoRemoved en "Photo removed" { run: Run  -> Removed }
+
+  error PhotoGone conflict en "The photo was removed."
+  error NotAPhotoQuestion invalid en "The checklist asks no photo here, or it has all the photos it takes."
+  error OtherRun invalid en "The photo belongs to another run."
+}
+
+command AddPhoto creates RunPhoto {
+  run: Run
+  item: ItemKey
+  photo: Photo
+  label en "Add photo"
+  reads Run at input.run
+  guard open: Run.state == InProgress raises RunClosed
+  guard asked: takesPhoto(Run.definition, input.item, Run.photos) raises NotAPhotoQuestion at item
+  emits PhotoAdded { run <- input.run  item <- input.item  photo <- input.photo  takenBy <- currentUser  takenAt <- now }
+}
+
+command RemovePhoto on RunPhoto {
+  run: Run
+  label en "Remove photo"
+  transitions Kept -> Removed
+  reads Run at input.run
+  guard same: input.run == run raises OtherRun at run
+  guard open: Run.state == InProgress raises RunClosed
+  emits PhotoRemoved { run <- run }
+}
+
+/// The run notes the photo, so completing it can count the photos of each question.
+command NotePhoto on Run internal unfreezes {
+  photo: RunPhoto
+  item: ItemKey
+  reactsTo RunPhoto.PhotoAdded { run <- event.run  photo <- event.stream  item <- event.item }
+  // AddPhoto refuses a closed run; a photo that raced the completion stays out of the closed run
+  skip when state in (Completed, Cancelled)
+  emits PhotoNoted from input
+}
+
+command ForgetPhoto on Run internal unfreezes {
+  photo: RunPhoto
+  reactsTo RunPhoto.PhotoRemoved { run <- event.run  photo <- event.stream }
+  skip when state in (Completed, Cancelled) or not any(photos, p => p.photo == input.photo)
+  emits PhotoForgotten from input
+}
+
+/// Whether the item is a photo question that takes one more photo (ChecklistLanguage).
+rule takesPhoto(definition: Text, item: ItemKey, photos: List<PhotoOf>) -> Bool implemented in code
+
+view RunPhotoDetails of RunPhoto {
+  shows run, item, photo, takenBy, takenAt, state
+}
+
+list RunPhotos of RunPhoto version 1 {
+  columns run, item, takenBy, takenAt sort default, state
+  filter run, state
+}

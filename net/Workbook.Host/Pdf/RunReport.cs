@@ -14,6 +14,9 @@ public static class RunReport
 {
     private const float AnswerWidth = 170;
     // QuestPDF bundles Lato; with UseSystemFonts off it is the only family there is
+    // a photo's box in the report, in points (4:3)
+    private const float PhotoWidth = 150;
+
     private static readonly Color Muted = Colors.Grey.Darken1;
     private static readonly Color Rule = Colors.Grey.Lighten2;
 
@@ -43,11 +46,12 @@ public static class RunReport
     /// <summary>Writes the report of a run.</summary>
     /// <param name="run">The run as its view shows it.</param>
     /// <param name="zone">The time zone of the report's times.</param>
+    /// <param name="photos">The photos of each answer key, oldest first; none when left out.</param>
     /// <returns>The PDF's bytes.</returns>
-    public static byte[] Write(RunDetails run, TimeZoneInfo zone)
+    public static byte[] Write(RunDetails run, TimeZoneInfo zone, IReadOnlyDictionary<string, IReadOnlyList<byte[]>>? photos = null)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var content = RunReportContent.From(run, zone);
+        var content = RunReportContent.From(run, zone, photos);
         var stamp = run.CompletedAt.GetValueOrDefault(run.StartedAt);
         return Document
             .Create(document => document.Page(page => Page(page, content)))
@@ -155,6 +159,13 @@ public static class RunReport
                 column.Item().PaddingTop(2).Text(deviation).FontSize(8).Bold();
             if (item.Note is { } note)
                 column.Item().PaddingTop(1).Text("Note: " + note).Italic();
+            // photos three to a row, each fitted into its box
+            foreach (var three in (item.Photos ?? []).Chunk(3))
+                column.Item().PaddingTop(4).Row(row =>
+                {
+                    foreach (var photo in three)
+                        row.ConstantItem(PhotoWidth).PaddingRight(6).Height(PhotoWidth * 3 / 4).Image(photo).FitArea();
+                });
         });
     }
 }

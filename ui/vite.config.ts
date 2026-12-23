@@ -23,9 +23,9 @@ export function budget(limit = chunkBudget): Plugin {
 }
 
 // In development /api is proxied to Workbook.Host (WORKBOOK_API, default http://localhost:5080), so the app calls its own origin,
-// as it will when the host serves it. The chunk budget can be lowered (CHUNK_BUDGET) to prove it fails a build.
+// as it will when the host serves it; /tarol too, where the host serves a photo's signed link (/tarol/files/…). The chunk budget can be lowered (CHUNK_BUDGET) to prove it fails a build.
 const api = process.env['WORKBOOK_API'] ?? 'http://localhost:5080';
-const proxy = { '/api': api };
+const proxy = { '/api': api, '/tarol': api };
 const limit = Number(process.env['CHUNK_BUDGET'] ?? chunkBudget);
 
 export default defineConfig({

@@ -10,6 +10,7 @@
     <PackageReference Include="Tarol" />
     <!-- PostgreSQL when ConnectionStrings:Workbook is set (WorkbookStorage) -->
     <PackageReference Include="Tarol.Persistence.Npgsql" />
+    <PackageReference Include="Tarol.Files.Npgsql" />
     <PackageReference Include="Tarol.Queries.Npgsql" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <!-- the PDF of a filled-in checklist (Pdf/RunReport.cs) -->

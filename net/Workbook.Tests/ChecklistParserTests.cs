@@ -159,6 +159,41 @@ public sealed class ChecklistParserTests
     public void KeysComeFromLabels(string label, string key) => Assert.Equal(key, ChecklistParser.KeyOf(label));
 
     [Theory]
+    [InlineData("Damage: photo", null, null, false, "Damage: photo")]
+    [InlineData("Damage: photos 2..5", 2, 5, false, "Damage: photo 2..5")]
+    [InlineData("Damage: photo ..3, optional", null, 3, true, "Damage: photo ..3, optional")]
+    public void APhotoQuestionTakesHowManyPhotosItSays(string source, int? min, int? max, bool optional, string printed)
+    {
+        var definition = ChecklistParser.Parse(source).Definition!;
+        var item = definition.Find("damage")!;
+
+        Assert.Equal((ItemKind.Photo, (decimal?)min, (decimal?)max, optional), (item.Kind, item.Min, item.Max, item.Optional));
+        Assert.Contains(printed, ChecklistPrinter.Print(definition), StringComparison.Ordinal);
+        Assert.False(ChecklistAnswers.Fits(item, "1"));
+    }
+
+    [Fact]
+    public void APhotoQuestionCompletesWithItsPhotosAndTakesNoMoreThanItsMost()
+    {
+        var definition = ChecklistParser.Parse("""
+            Condition: ok / damaged, expect ok
+              If damaged:
+                Photo of the damage: photo 2..3
+            Extra photos: photo, optional
+            """).Definition!;
+        (string, string, bool)[] damaged = [("condition", "damaged", true)];
+        const string Damage = "photo-of-the-damage";
+
+        Assert.True(ChecklistAnswers.IsComplete(definition, [("condition", "ok", false)]));
+        Assert.False(ChecklistAnswers.IsComplete(definition, damaged, [Damage]));
+        Assert.True(ChecklistAnswers.IsComplete(definition, damaged, [Damage, Damage]));
+        Assert.True(ChecklistAnswers.TakesPhoto(definition, Damage, [Damage, Damage]));
+        Assert.False(ChecklistAnswers.TakesPhoto(definition, Damage, [Damage, Damage, Damage]));
+        Assert.False(ChecklistAnswers.TakesPhoto(definition, "condition", []));
+        Assert.True(ChecklistAnswers.TakesPhoto(definition, "extra-photos", []));
+    }
+
+    [Theory]
     [InlineData("SSCC: scan", new string[0], "scan")]
     [InlineData("SSCC: scan QR code / EAN-13", new[] { "qr_code", "ean_13" }, "scan QR code / EAN-13")]
     [InlineData("SSCC: Scan qr / QRCode / code_128, optional", new[] { "qr_code", "code_128" }, "scan QR code / Code 128")]
@@ -214,6 +249,11 @@ public sealed class ChecklistParserTests
     [InlineData("For each pallet:\n  Pallet: text", 2, "Two questions have the key \"pallet\"")]
     [InlineData("  # Arrival\nPlate: text", 1, "A heading starts at the beginning of the line")]
     [InlineData("For each ?:\n  A: text", 1, "Say what is repeated")]
+    [InlineData("Photo: photo 0..3", 1, "takes 1 to 20 photos")]
+    [InlineData("Photo: photo 2..30", 1, "takes 1 to 20 photos")]
+    [InlineData("Photo: photo 1.5..3", 1, "takes 1 to 20 photos")]
+    [InlineData("Photo: photo jpg", 1, "is not understood after photo")]
+    [InlineData("Photo: photo\n  If deviation:\n    Why: text", 2, "expects no answer")]
     [InlineData("SSCC: scan barcode", 1, "\"barcode\" is no barcode format")]
     [InlineData("SSCC: scan\n  If deviation:\n    Why: text", 2, "expects no answer")]
     [InlineData("SSCC: scan\nIf SSCC is x:\n  Why: text", 2, "can look at a yes / no, a choice, a number or a count")]

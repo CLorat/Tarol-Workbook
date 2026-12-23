@@ -43,7 +43,7 @@ public sealed class RunReportTests
             PersonName.Create("Deniz Aydin").GetValueOrThrow(), "dev", at, at.AddMinutes(20), Option.None, answers.Length,
             answers.Count(a => a.Deviation), RunState.Completed,
             answers.Select(a => new Answer(ItemKey.Create(a.Item).GetValueOrThrow(), AnswerValue.Create(a.Value).GetValueOrThrow(),
-                NoteOf(a.Note), a.Deviation, at, "dev")).ToList(), definition);
+                NoteOf(a.Note), a.Deviation, at, "dev")).ToList(), [], definition);
     }
 
     private static Option<Note> NoteOf(string? note) =>
@@ -96,6 +96,33 @@ public sealed class RunReportTests
              (0, "Damage rows added", false), (0, "Damage 1", true), (1, "What (optional)", false)],
             unloading.Select(i => (i.Depth, i.Label, i.Heading)));
         Assert.Equal(["2", "P-1", "P-2", "1", "—"], unloading.Where(i => !i.Heading).Select(i => i.Answer));
+    }
+
+    [Fact]
+    public void APhotoQuestionPrintsItsPhotos()
+    {
+        var run = Run() with
+        {
+            Definition = ChecklistParser.Parse("Photos of the damage: photo 1..3\nMore photos: photo, optional").Definition!.ToJson(),
+        };
+        var jpeg = File.ReadAllBytes(Path.Combine(Root(), "ui", "e2e", "fixtures", "damage-1.jpg"));
+        var photos = new Dictionary<string, IReadOnlyList<byte[]>> { ["photos-of-the-damage"] = [jpeg, jpeg] };
+
+        var items = RunReportContent.From(run, Berlin, photos).Sections.Single().Items;
+
+        Assert.Equal(("2 photos", true, 2), (items[0].Answer, items[0].Answered, items[0].Photos!.Count));
+        Assert.Equal(("0 photos", "no photo (optional)", 0), (items[1].Answer, items[1].Stamp, items[1].Photos!.Count));
+        var text = Encoding.Latin1.GetString(RunReport.Write(run, Berlin, photos));
+        Assert.Contains("/Subtype /Image", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("/Subtype /Image", Encoding.Latin1.GetString(RunReport.Write(run, Berlin)), StringComparison.Ordinal);
+    }
+
+    private static string Root()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AGENTS.md")))
+            directory = directory.Parent;
+        return directory?.FullName ?? throw new InvalidOperationException("The repository's root (AGENTS.md) was not found.");
     }
 
     [Fact]

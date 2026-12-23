@@ -1,4 +1,6 @@
 using Tarol.Changes.AspNetCore;
+using Tarol.Files;
+using Tarol.Persistence;
 using Tarol.StronglyTypedId;
 using Workbook.Hosting.Pdf;
 
@@ -40,13 +42,46 @@ public static class RunPdf
                 if (await tarol.Load(http, (Id<Run>)run) is not { } loaded)
                     return;                                          // the refusal, 404 or 304 is written
                 var details = RunDetails.From(loaded);
-                var bytes = RunReport.Write(details, zone);
+                var bytes = RunReport.Write(details, zone, await Photos(http, tarol, details));
                 http.Response.ContentType = "application/pdf";
                 http.Response.Headers.ContentDisposition = $"attachment; filename=\"{FileName(details)}\"";
                 await http.Response.Body.WriteAsync(bytes, http.RequestAborted);
             })
             // a download link, not in the OpenAPI document (tarol-codegen takes Tarol's own entries only)
             .ExcludeFromDescription();
+    }
+
+    // the run's photos, read and decrypted for the caller's tenant: reading the run was allowed, and its photos are part of it
+    private static async Task<IReadOnlyDictionary<string, IReadOnlyList<byte[]>>> Photos(HttpContext http, ChangeEndpoints tarol, RunDetails run)
+    {
+        var byKey = new Dictionary<string, IReadOnlyList<byte[]>>(StringComparer.Ordinal);
+        if (run.Photos.Count == 0)
+            return byKey;
+        var (context, _, refused) = tarol.Edge(http);
+        if (refused is not null)
+            return byKey;
+        var reader = http.RequestServices.GetRequiredService<IAggregateReader>();
+        var files = http.RequestServices.GetRequiredService<IFileStore>();
+        foreach (var group in run.Photos.GroupBy(p => p.Item.Value, StringComparer.Ordinal))
+        {
+            var photos = new List<byte[]>();
+            foreach (var of in group)
+            {
+                // a photo gone since is left out
+                if (!(await reader.Load(of.Photo, context, http.RequestAborted)).TryGetValue(out RunPhoto? photo) || photo.Photo is not { } file)
+                    continue;
+                if (!(await files.Open(context, file, http.RequestAborted)).TryGetValue(out Stream? content))
+                    continue;
+                await using (content)
+                {
+                    using var copy = new MemoryStream();
+                    await content.CopyToAsync(copy, http.RequestAborted);
+                    photos.Add(copy.ToArray());
+                }
+            }
+            byKey[group.Key] = photos;
+        }
+        return byKey;
     }
 
     /// <summary>The download's file name: the reference and the checklist, in letters, digits and hyphens.</summary>

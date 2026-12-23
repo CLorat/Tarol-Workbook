@@ -13,6 +13,7 @@ aggregate Run {
   startedBy: User
   startedAt: DateTime
   answers: List<Answer>
+  photos: List<PhotoOf>
   completedAt: DateTime?
   cancelReason: Reason?
   derived answerCount: Int = count(answers)
@@ -33,6 +34,14 @@ aggregate Run {
     item: ItemKey
     remove answers where a => a.item == event.item
   }
+  event PhotoNoted en "Photo added" {
+    photo: RunPhoto  item: ItemKey
+    add photos { photo <- event.photo  item <- event.item }
+  }
+  event PhotoForgotten en "Photo removed" {
+    photo: RunPhoto
+    remove photos where p => p.photo == event.photo
+  }
   event Completed en "Completed" { completedAt: DateTime?  -> Completed }
   event Cancelled en "Cancelled" { cancelReason: Reason?  -> Cancelled }
 
@@ -42,6 +51,12 @@ aggregate Run {
   error AnswerInvalid invalid en "This answer doesn't fit the item."
   error NoteRequired invalid en "The answer is a deviation: say what happened in a note."
   error Incomplete conflict en "Some required items are not answered yet, or a deviation has no note."
+}
+
+/// A photo of the run, for one photo question (RunPhoto).
+record PhotoOf {
+  photo: RunPhoto
+  item: ItemKey
 }
 
 /// What the worker entered for one item.
@@ -94,7 +109,7 @@ command ClearAnswer on Run {
 command CompleteRun on Run {
   label en "Complete"
   transitions InProgress -> Completed
-  guard complete: isComplete(definition, answers) raises Incomplete
+  guard complete: isComplete(definition, answers, photos) raises Incomplete
   emits Completed { completedAt <- now }
 }
 
@@ -112,10 +127,10 @@ rule fits(definition: Text, item: ItemKey, value: AnswerValue) -> Bool implement
 /// Whether the answer is outside what the item expects (ChecklistLanguage).
 rule deviates(definition: Text, item: ItemKey, value: AnswerValue) -> Bool implemented in code
 /// Whether every required item that shows is answered and every deviation has a note (ChecklistLanguage).
-rule isComplete(definition: Text, answers: List<Answer>) -> Bool implemented in code
+rule isComplete(definition: Text, answers: List<Answer>, photos: List<PhotoOf>) -> Bool implemented in code
 
 view RunDetails of Run {
-  shows title, customer, checklistVersion, reference, performedBy, startedBy, startedAt, completedAt, cancelReason, answerCount, deviations, state, answers, definition
+  shows title, customer, checklistVersion, reference, performedBy, startedBy, startedAt, completedAt, cancelReason, answerCount, deviations, state, answers, photos, definition
   title reference
 }
 

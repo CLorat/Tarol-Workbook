@@ -98,6 +98,46 @@
       "version": 1,
       "fields": []
     },
+    "Workbook/run_photo.photo_added": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "run",
+          "type": "Run",
+          "pii": false
+        },
+        {
+          "name": "item",
+          "type": "ItemKey",
+          "pii": false
+        },
+        {
+          "name": "photo",
+          "type": "Photo?",
+          "pii": false
+        },
+        {
+          "name": "takenBy",
+          "type": "User",
+          "pii": false
+        },
+        {
+          "name": "takenAt",
+          "type": "DateTime",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/run_photo.photo_removed": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "run",
+          "type": "Run",
+          "pii": false
+        }
+      ]
+    },
     "Workbook/run.answered": {
       "version": 1,
       "fields": [
@@ -159,6 +199,31 @@
         {
           "name": "completedAt",
           "type": "DateTime?",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/run.photo_forgotten": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "photo",
+          "type": "RunPhoto",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/run.photo_noted": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "photo",
+          "type": "RunPhoto",
+          "pii": false
+        },
+        {
+          "name": "item",
+          "type": "ItemKey",
           "pii": false
         }
       ]
@@ -246,6 +311,36 @@
         {
           "name": "state",
           "type": "ChecklistState",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/RunPhotos": {
+      "version": 1,
+      "columns": [
+        {
+          "name": "run",
+          "type": "Run",
+          "pii": false
+        },
+        {
+          "name": "item",
+          "type": "ItemKey",
+          "pii": false
+        },
+        {
+          "name": "takenBy",
+          "type": "User",
+          "pii": false
+        },
+        {
+          "name": "takenAt",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "state",
+          "type": "RunPhotoState",
           "pii": false
         }
       ]

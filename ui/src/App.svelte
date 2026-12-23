@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
     import { createClient } from '@clorat/tarol-client';
-    import { ScreenApp } from '@clorat/tarol-components';
+    import { ScreenApp, type ReadShape, type Shapes } from '@clorat/tarol-components';
     import { getMessages } from '@clorat/tarol-design';
     import { query, setTarol } from '@clorat/tarol-svelte';
     import { requests, rules, shapes, type Answer } from './lib/api';
@@ -20,6 +20,16 @@
     import { en as texts } from './lib/tarol/messages';
 
     // same origin: the generated paths start with /api; the host signs the requests in (Development, the test site)
+    // tarol-codegen writes a file view's shape without fields, which tarol-components' Shapes requires; screens read no
+    // file view, so they get the reads that have fields (upstream-suggestions WS-18)
+    const screenShapes: Shapes = {
+        ...shapes,
+        reads: Object.fromEntries(
+            Object.entries(shapes.reads).flatMap(([name, read]): [string, ReadShape][] =>
+                'fields' in read ? [[name, read]] : [],
+            ),
+        ),
+    };
     const client = createClient({ baseUrl: '' });
     setTarol(client);
     const t = getMessages();
@@ -95,7 +105,7 @@
 
 <ScreenApp
     {app}
-    api={{ requests, rules, shapes }}
+    api={{ requests, rules, shapes: screenShapes }}
     {roles}
     {texts}
     {locale}

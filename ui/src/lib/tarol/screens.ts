@@ -203,6 +203,39 @@ export const reads = {
       "startedBy"
     ]
   },
+  runPhotoDetails: {
+    kind: "view",
+    aggregate: "RunPhoto",
+    references: {
+      run: "Run"
+    },
+    users: [
+      "takenBy"
+    ],
+    photos: [
+      {
+        field: "photo",
+        request: "runPhotoDetailsPhoto"
+      }
+    ]
+  },
+  runPhotos: {
+    kind: "list",
+    aggregate: "RunPhoto",
+    columns: [
+      "run",
+      "item",
+      "takenBy",
+      "takenAt",
+      "state"
+    ],
+    references: {
+      run: "Run"
+    },
+    users: [
+      "takenBy"
+    ]
+  },
   runs: {
     kind: "list",
     aggregate: "Run",
@@ -235,6 +268,10 @@ export const pickers = {
   Run: {
     list: "runs",
     label: "reference"
+  },
+  RunPhoto: {
+    list: "runPhotos",
+    label: "item"
   }
 } as const;
 

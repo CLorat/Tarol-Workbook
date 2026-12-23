@@ -5,6 +5,7 @@ using Tarol.Changes;
 using Tarol.Changes.AspNetCore;
 using Tarol.Kernel;
 using Tarol.Queries;
+using Tarol.Sagas;
 using Tarol.Security;
 using Tarol.StronglyTypedId;
 
@@ -17,7 +18,11 @@ using Tarol.StronglyTypedId;
 var builder = WebApplication.CreateSlimBuilder(args);
 var database = builder.Configuration.GetConnectionString(WorkbookStorage.ConnectionName);
 var tarol = builder.Services.AddTarol(Workbook.GeneratedModule.Module.With(new SecurityModule(WorkbookSecurity.Map)))
+    // a photo is noted on its run by a reaction (RunPhoto.PhotoAdded -> NotePhoto): the store writes the outbox, the worker runs it
+    .WithReactions(Workbook.GeneratedReactions.Set)
     .UseWorkbookStore(database)
+    .UseWorkbookFiles(database, builder.Configuration)
+    .AddReactionWorker()
     .AddProjections(p => p.AddModules())
     .AddSecurity(roles => { })
     .AddEndpoints();

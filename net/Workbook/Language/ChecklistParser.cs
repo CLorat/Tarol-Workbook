@@ -385,7 +385,7 @@ public static partial class ChecklistParser
             }
             if (text.Equals("deviation", StringComparison.OrdinalIgnoreCase) || text.Equals("a deviation", StringComparison.OrdinalIgnoreCase))
             {
-                if (target.Kind is ItemKind.Check or ItemKind.Text or ItemKind.Scan or ItemKind.Date or ItemKind.ManyOf
+                if (target.Kind is ItemKind.Check or ItemKind.Text or ItemKind.Scan or ItemKind.Photo or ItemKind.Date or ItemKind.ManyOf
                     || (target.Kind is ItemKind.YesNo or ItemKind.OneOf && target.Expect.Count == 0)
                     || (target.Kind is ItemKind.Number or ItemKind.Count && target.Min is null && target.Max is null))
                 {
@@ -651,6 +651,9 @@ public static partial class ChecklistParser
                 case "date" when words.Length == 1:
                     item.Kind = ItemKind.Date;
                     return true;
+                case "photo" or "photos":
+                    item.Kind = ItemKind.Photo;
+                    return Measure(item, words.Skip(1).ToList(), line);
                 case "scan":
                     item.Kind = ItemKind.Scan;
                     return Formats(item, part[words[0].Length..].Trim(), line);
@@ -684,7 +687,7 @@ public static partial class ChecklistParser
             }
             if (list is null)
             {
-                Error(line, $"\"{part}\" is no kind of answer. Use check, yes / no, number, count, text, scan, date, a / b / c (one of them) or many of a / b / c.");
+                Error(line, $"\"{part}\" is no kind of answer. Use check, yes / no, number, count, text, scan, photo, date, a / b / c (one of them) or many of a / b / c.");
                 return false;
             }
             var options = Slash().Split(list).Select(o => o.Trim()).Where(o => o.Length > 0).ToArray();
@@ -768,6 +771,17 @@ public static partial class ChecklistParser
                     Error(line, "A count's range is whole numbers from 0: count 1..24.");
                     return false;
                 }
+                if (item.Kind == ItemKind.Photo && ((item.Min is { } fewest && (fewest < 1 || fewest % 1 != 0))
+                    || (item.Max is { } most && (most < 1 || most % 1 != 0 || most > ChecklistAnswers.MaxPhotos))))
+                {
+                    Error(line, $"A photo question takes 1 to {ChecklistAnswers.MaxPhotos} photos, in whole numbers: photo 2..5; none at all is optional.");
+                    return false;
+                }
+            }
+            if (item.Kind == ItemKind.Photo && unit.Count > 0)
+            {
+                Error(line, $"\"{string.Join(' ', unit)}\" is not understood after photo: write how many, photo 2..5, or nothing.");
+                return false;
             }
             if (item.Kind == ItemKind.Count && unit.Count > 0)
             {

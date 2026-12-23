@@ -8,14 +8,17 @@
 <script lang="ts">
     import { Button, getMessages, Spinner } from '@clorat/tarol-design';
     import { action, query } from '@clorat/tarol-svelte';
-    import { requests, type RunDetails, type RunId } from './api';
+    import { requests, type RunDetails, type RunId, type RunPhotoId } from './api';
     import ChecklistView from './ChecklistView.svelte';
     import ItemCard from './ItemCard.svelte';
+    import PhotoCard from './PhotoCard.svelte';
     import {
         answered,
+        enoughPhotos,
         maxInstances,
         open,
         parseDefinition,
+        photosByKey,
         rows,
         showing,
         showingIn,
@@ -31,6 +34,8 @@
     const answer = action(requests.answerItem);
     const clear = action(requests.clearAnswer);
     const complete = action(requests.completeRun);
+    const addPhoto = action(requests.addPhoto);
+    const removePhoto = action(requests.removePhoto);
 
     const definition = $derived(run.value ? parseDefinition(run.value.definition) : { sections: [] });
     const answers = $derived(
@@ -40,8 +45,17 @@
     const visible = $derived(
         showing(definition, answers).filter((a) => a.item.kind !== 'Group' && a.item.kind !== 'Repeat'),
     );
-    const answeredCount = $derived(visible.filter((a) => answers.has(a.key)).length);
-    const remaining = $derived(open(definition, answers));
+    // the photos of each answer key, oldest first
+    const photos = $derived(photosByKey(run.value?.photos ?? []));
+    const counts = $derived(new Map([...photos].map(([key, ids]) => [key, ids.length])));
+    const answeredCount = $derived(
+        visible.filter((a) =>
+            a.item.kind === 'Photo'
+                ? (counts.get(a.key) ?? 0) > 0 && enoughPhotos(a.item, counts.get(a.key) ?? 0)
+                : answers.has(a.key),
+        ).length,
+    );
+    const remaining = $derived(open(definition, answers, counts));
     const ready = $derived(remaining.missing.length === 0 && remaining.unexplained.length === 0);
     const closed = $derived(run.value !== undefined && run.value.state !== 'InProgress');
     const pdf = $derived(`/api/runs/${encodeURIComponent(id)}/pdf`);
@@ -56,6 +70,34 @@
         pending = null;
         const others = Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key));
         errors = result && !result.ok ? { ...others, [key]: t(answer.code ?? 'Unexpected') } : others;
+    }
+
+    // the run notes a photo through a reaction, a moment after the photo is stored: read the run again until it has
+    async function settled(key: string, count: number): Promise<boolean> {
+        for (let tries = 0; tries < 10; tries++) {
+            await run.refresh();
+            if ((photos.get(key)?.length ?? 0) === count) return true;
+            await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+        return false;
+    }
+
+    async function takePhoto(key: string, photo: Blob): Promise<void> {
+        pending = key;
+        const before = photos.get(key)?.length ?? 0;
+        const result = await addPhoto.run({ run: id as RunId, item: key, photo });
+        const others = Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key));
+        if (result && !result.ok) errors = { ...others, [key]: t(addPhoto.code ?? 'Unexpected') };
+        else errors = (await settled(key, before + 1)) ? others : { ...others, [key]: t('run.photoLate') };
+        pending = null;
+    }
+
+    async function dropPhoto(key: string, photo: RunPhotoId): Promise<void> {
+        pending = key;
+        const before = photos.get(key)?.length ?? 0;
+        const result = await removePhoto.run({ runPhoto: photo, run: id as RunId });
+        if (result?.ok) await settled(key, before - 1);
+        pending = null;
     }
 
     async function remove(key: string): Promise<void> {
@@ -127,7 +169,7 @@
         {/if}
 
         {#if closed}
-            <ChecklistView {definition} answers={r.answers} />
+            <ChecklistView {definition} answers={r.answers} photos={r.photos} />
         {:else}
             {#each definition.sections as section, index (index)}
                 {@const asked = showingIn(definition, section, answers)}
@@ -163,6 +205,20 @@
                                                 {t('run.removeRow', { noun: noun(row.asked.item) })}
                                             </button>
                                         {/if}
+                                    </li>
+                                {:else if row.asked.item.kind === 'Photo'}
+                                    {@const key = row.asked.key}
+                                    <li style:--depth={row.asked.depth} class:inner={row.asked.depth > 0}>
+                                        <PhotoCard
+                                            item={row.asked.item}
+                                            answerKey={key}
+                                            photos={photos.get(key) ?? []}
+                                            disabled={pending !== null}
+                                            pending={pending === key}
+                                            error={errors[key]}
+                                            onadd={(photo: Blob) => takePhoto(key, photo)}
+                                            onremove={(photo: RunPhotoId) => void dropPhoto(key, photo)}
+                                        />
                                     </li>
                                 {:else if answered(row.asked.item)}
                                     {@const key = row.asked.key}

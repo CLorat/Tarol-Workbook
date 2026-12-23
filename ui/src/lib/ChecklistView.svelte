@@ -7,12 +7,14 @@
 -->
 <script lang="ts">
     import { getMessages } from '@clorat/tarol-design';
-    import type { Answer } from './api';
+    import type { Answer, PhotoOf } from './api';
+    import PhotoThumbs from './PhotoThumbs.svelte';
     import {
         allItems,
         answered,
         expected,
         offered,
+        photosByKey,
         rows,
         showingIn,
         shown,
@@ -22,7 +24,17 @@
         type Item,
     } from './checklist';
 
-    const { definition, answers }: { definition: Definition; answers?: readonly Answer[] | undefined } = $props();
+    const {
+        definition,
+        answers,
+        photos = [],
+    }: {
+        definition: Definition;
+        answers?: readonly Answer[] | undefined;
+        /** A run's photos (Run.photos). */
+        photos?: readonly PhotoOf[];
+    } = $props();
+    const photosOf = $derived(photosByKey(photos));
     const t = getMessages();
     const given = $derived(
         new Map<string, Given>((answers ?? []).map((a) => [a.item, { value: a.value, note: a.note }])),
@@ -114,10 +126,19 @@
                                                   })
                                                 : item.label}
                                         </span>
-                                        {#if item.kind !== 'Repeat'}
+                                        {#if item.kind === 'Photo'}
+                                            <span class="answer">
+                                                {t('preview.photoCount', {
+                                                    count: photosOf.get(row.asked.key)?.length ?? 0,
+                                                })}
+                                            </span>
+                                        {:else if item.kind !== 'Repeat'}
                                             <span class="answer">{answer ? shown(item, answer.value) : '—'}</span>
                                         {/if}
                                     </div>
+                                    {#if item.kind === 'Photo'}
+                                        <PhotoThumbs photos={photosOf.get(row.asked.key) ?? []} label={item.label} />
+                                    {/if}
                                     {#if answer?.note}<span class="note">{answer.note}</span>{/if}
                                 </li>
                             {/if}

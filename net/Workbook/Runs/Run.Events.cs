@@ -24,6 +24,12 @@ public partial class Run
     public sealed record Cleared(ItemKey Item) : Event;
     private void On(Cleared e) => Answers = [.. Answers.Where(a => !(a.Item == e.Item))];
 
+    public sealed record PhotoNoted(Id<RunPhoto> Photo, ItemKey Item) : Event;
+    private void On(PhotoNoted e) => Photos = [.. Photos, new PhotoOf(e.Photo, e.Item)];
+
+    public sealed record PhotoForgotten(Id<RunPhoto> Photo) : Event;
+    private void On(PhotoForgotten e) => Photos = [.. Photos.Where(p => !(p.Photo == e.Photo))];
+
     public sealed record Completed(Option<DateTimeOffset> CompletedAt) : Event;
     private void On(Completed e)
     {
