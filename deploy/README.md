@@ -21,5 +21,9 @@ first VM, which is gone with its data.
 
 ```bash
 docker build --secret id=packages_token,env=NODE_AUTH_TOKEN -t tarol-workbook .   # NODE_AUTH_TOKEN: read:packages
-WORKBOOK_DB_PASSWORD=local docker compose -f deploy/workbook/compose.yml up -d     # http://localhost:8080
+export WORKBOOK_DB_PASSWORD=local WORKBOOK_LINK_KEY=$(head -c 24 /dev/urandom | base64)
+export WORKBOOK_MASTER_KEY=$(head -c 32 /dev/urandom | base64)                     # keep it: the photos need it
+docker compose -f deploy/workbook/compose.yml up -d                                # http://localhost:8080
 ```
+
+Workbook refuses to start with PostgreSQL without both keys (W-18). On the test site tarol-deploy generates them on the VM.

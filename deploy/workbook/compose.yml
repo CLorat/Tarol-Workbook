@@ -3,7 +3,10 @@
 # from the environment (.env next to this file, never committed). CI runs it to prove the data outlives a container.
 #
 #   docker build --secret id=packages_token,env=NODE_AUTH_TOKEN -t tarol-workbook .
-#   WORKBOOK_DB_PASSWORD=… docker compose -f deploy/workbook/compose.yml up -d
+#   WORKBOOK_DB_PASSWORD=… WORKBOOK_MASTER_KEY=… WORKBOOK_LINK_KEY=… docker compose -f deploy/workbook/compose.yml up -d
+#
+# WORKBOOK_MASTER_KEY (32 random bytes in base64: head -c 32 /dev/urandom | base64) encrypts the photos; without it they can't
+# be read, not even from a dump, so keep it with the backups. WORKBOOK_LINK_KEY (at least 32 characters) signs their links.
 services:
   workbook:
     image: ${WORKBOOK_IMAGE:-tarol-workbook}
@@ -17,6 +20,9 @@ services:
       ASPNETCORE_ENVIRONMENT: ${WORKBOOK_ENVIRONMENT:-Staging}
       # at most 50 of PostgreSQL's 150 connections, so psql, pg_dump and a second process still get in (Atlas's D-71)
       ConnectionStrings__Workbook: Host=postgres;Username=workbook;Password=${WORKBOOK_DB_PASSWORD:?set WORKBOOK_DB_PASSWORD};Database=workbook;Maximum Pool Size=50
+      # the photos, kept in this database: encrypted under the master key, shown through signed links
+      Tarol__DataProtection__MasterKey: ${WORKBOOK_MASTER_KEY:?set WORKBOOK_MASTER_KEY}
+      Tarol__Files__Links__Keys__0: ${WORKBOOK_LINK_KEY:?set WORKBOOK_LINK_KEY}
       # Staging signs every request in as this user: only behind a proxy that asks for a password
       Workbook__TestUser__User: ${WORKBOOK_TEST_USER:-test}
       Workbook__TestUser__Roles: admin,worker
