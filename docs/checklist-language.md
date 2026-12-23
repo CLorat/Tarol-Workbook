@@ -69,6 +69,7 @@ with `If` or `For each`.
 | `text` | a line of text | `Licence plate: text` |
 | `scan [formats]` | a code: typed, typed by a hand scanner, or read with the phone's camera | `SSCC: scan`, `Pallet label: scan Code 128 / QR code` |
 | `date` | a date | `Best before: date` |
+| `photo [range]` | photos taken with the phone: at least 1, or as many as the range says (at most 20) | `Photo of the damage: photo`, `Photos of the load: photo 2..5` |
 | `a / b / c` | one of the options (`one of a / b` works too) | `Condition: ok / damaged / rejected` |
 | `many of a / b / c` | one or more of the options | `Documents: many of CMR / delivery note` |
 
@@ -79,6 +80,9 @@ After the kind, separated by commas:
 * `expect x` (or `expect x / y`, `expect x or y`): the expected answers of a yes / no or a one-of question. Any other answer
   is a deviation.
 * `optional`: the question may stay unanswered. Every question is required otherwise.
+* **How many photos**: `photo` takes at least one, `photo 2..5` two to five, `photo ..3` up to three; with `optional`, none
+  are needed. The worker takes or picks them on the phone, one after another; the completed checklist and its PDF show them.
+  A photo question has no deviation and no `If` looks at it.
 * **Formats** for a scan narrow the camera to some barcodes, separated by `/`: QR code, Data Matrix, Code 128, Code 39,
   Code 93, Codabar, EAN-13, EAN-8, ITF, PDF417, UPC-A, UPC-E, Aztec. Without formats the camera reads any of them. A
   scanner that types (such as a Zebra device) always works, and the code can always be typed; a scanned code saves at once.
@@ -143,6 +147,8 @@ Pallets received: count 1..40
 For each pallet:
   Pallet label: scan Code 128
   Condition: ok / damaged, expect ok
+    If damaged:
+      Photos of the damage: photo 1..3
 
 Documents: many of CMR / delivery note / invoice
 For each document:

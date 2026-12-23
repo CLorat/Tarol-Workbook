@@ -22,7 +22,8 @@ silently. Every entry was met while building (an error, a refused check or a fai
 | WS-11 | Sorting a list by an optional column (e.g. *completed at*). | Runs sort by started at, reference, name or title only. | Sort optional columns with nulls last. |
 | WS-12 | A `loads` loader can't read the command's input. | none needed yet | Pass the input to loaders, e.g. to load the checklist a run is started on. |
 | WS-13 | `published` is a keyword and `version` a reserved field name, both natural names for a versioned document. | `publishedSource`, `currentVersion`, `checklistVersion`. | Allow keywords as field names where the grammar can tell them apart, or list the reserved words in the skill. |
-| WS-4 | Photos and barcodes (`Photo`, `scan`): pictures of a broken seal or damaged pallet are what receiving goods needs most. | Deferred (decisions W-10). | Already in the next release; take it up then. |
+| WS-19 | A model with `reactsTo` generates `[OnEvent]` reactions, but nothing tells the host to run them: without `WithReactions(GeneratedReactions.Set)` and `AddReactionWorker()` they never run, silently (Tarol-Language's rentals host doesn't register them either). | Program.cs registers both; the e2e test fails without them. | `tarol generate` lists the host registration a model with reactions needs (as it lists holes), or the skill says it. |
+| WS-4 | (Done with 0.1.0-preview.35: W-17, W-18.) Photos and barcodes (`Photo`, `scan`): pictures of a broken seal or damaged pallet are what receiving goods needs most. | — | — |
 
 ## Gaps in the client and components (Tarol-Svelte)
 
@@ -32,6 +33,8 @@ silently. Every entry was met while building (an error, a refused check or a fai
 | WS-14 | A POST that changes nothing (the editor's live preview) can only go through `client.change`, which revalidates every open query after each call. | Plain `fetch` with a 300 ms debounce. | A request kind for side-effect-free POSTs, or `change(…, { revalidate: false })`. |
 | WS-16 | `ScanInput` always shows its label, so in a card whose question is the heading it repeats the question. | A short label, "Code". | A `labelHidden` option (visually hidden label, still the input's name and the camera dialog's title). |
 | WS-17 | `ScanInput` turns a scanner's closing Enter into "focus the next field", and its own `onkeydown` replaces one passed in; `onscan` fires for the camera only. A form with one field has no way to act on a typed scan but to listen to the form. | The card's form saves on an Enter from its input. | Call `onscan` for a scanner's Enter too (or add `onenter`), so every way of scanning ends in one callback. |
+| WS-18 | tarol-codegen writes a file view's shape (`kind: "file"`) without `fields`, but `tarol-components`' `Shapes` requires `fields` on every read, so `ScreenApp` doesn't take the generated `shapes` once the model has a photo. | `App.svelte` passes the reads that have fields (a type guard, no cast). | Make `fields` optional for a file read, or write `fields: {}`. |
+| WS-20 | `PhotoInput` always shows its large preview box ("No photo yet.") before a photo is chosen; for a list of photos sent one by one it takes a phone's whole screen per question. | none (it shows) | A compact mode without the empty preview. |
 | WS-6 | `ScreenApp`'s menu stacks above the page on a phone, pushing the checklist below the fold. | Start it closed (`navClosed`) on narrow screens and close it after a choice. | A default for small screens (closed, or the bottom bar) for phone-first apps. |
 
 ## Gaps in the backend (Tarol-Net)
