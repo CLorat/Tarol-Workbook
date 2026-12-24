@@ -2,9 +2,9 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Workbook.Language;
+using Microsoft.Extensions.Configuration;
 
-namespace Workbook.Hosting;
+namespace Workbook.Language;
 
 /// <summary>
 /// Where the AI that writes checklists is: an OpenAI-compatible chat completions endpoint, such as a deployment in Azure AI
@@ -59,11 +59,6 @@ public sealed record AiSettings(Uri Endpoint, string Model, string Key)
     public override string ToString() => $"{Endpoint} ({Model})";
 }
 
-/// <summary>What the editor asks the AI: a description of the checklist, and the current text when it is to be changed.</summary>
-/// <param name="Request">What the checklist is for, in the admin's words, or what to change.</param>
-/// <param name="Source">The editor's text, to change; <see langword="null"/> or empty for a new checklist.</param>
-public sealed record DraftRequest(string Request, string? Source);
-
 /// <summary>What the AI wrote, as the parser read it.</summary>
 /// <param name="Source">The checklist's text, for the editor.</param>
 /// <param name="Diagnostics">The mistakes the parser still finds (none, mostly).</param>
@@ -83,20 +78,18 @@ public sealed class AiException(string message) : Exception(message);
 /// <param name="settings">Where the AI is.</param>
 public sealed class ChecklistAi(HttpClient http, AiSettings settings)
 {
-    /// <summary>The longest request taken.</summary>
-    public const int MaxRequestLength = 4000;
-
     /// <summary>Writes a checklist.</summary>
-    /// <param name="request">The request.</param>
+    /// <param name="request">What the checklist is for, in the admin's words, or what to change.</param>
+    /// <param name="source">The editor's text, to change; <see langword="null"/> or empty for a new checklist.</param>
     /// <param name="cancellationToken">Stops waiting.</param>
     /// <returns>The text and its mistakes.</returns>
     /// <exception cref="AiException">The AI service failed.</exception>
-    public async Task<DraftResult> Draft(DraftRequest request, CancellationToken cancellationToken)
+    public async Task<DraftResult> Draft(string request, string? source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var ask = request.Source is { Length: > 0 } source && source.Trim().Length > 0
-            ? $"Change this checklist as follows: {request.Request}\n\n```checklist\n{source.TrimEnd()}\n```"
-            : request.Request;
+        var ask = source is { Length: > 0 } && source.Trim().Length > 0
+            ? $"Change this checklist as follows: {request}\n\n```checklist\n{source.TrimEnd()}\n```"
+            : request;
         List<ChatMessage> messages = [new("system", ChecklistLanguage.Instructions), new("user", ask)];
 
         var (text, result) = await Ask(messages, cancellationToken);
@@ -155,62 +148,6 @@ public sealed class ChecklistAi(HttpClient http, AiSettings settings)
     }
 
     private static string Shorten(string text) => text.Length <= 300 ? text : text[..300] + "…";
-}
-
-/// <summary>The editor's AI endpoints: the language's description and prompt, and writing a checklist.</summary>
-public static class ChecklistAiEndpoints
-{
-    /// <summary>The description, the prompt and whether an AI is configured.</summary>
-    public const string LanguagePath = "/api/checklist-language";
-
-    /// <summary>Writing a checklist with the AI.</summary>
-    public const string DraftPath = "/api/checklist-draft";
-
-    /// <summary>Registers the AI client when <see cref="AiSettings"/> are complete.</summary>
-    /// <param name="services">The host's services.</param>
-    /// <param name="configuration">The host's configuration.</param>
-    /// <returns>The services.</returns>
-    public static IServiceCollection AddChecklistAi(this IServiceCollection services, IConfiguration configuration)
-    {
-        if (AiSettings.From(configuration) is { } settings)
-        {
-            services.AddSingleton(settings);
-            services.AddHttpClient<ChecklistAi>(c => c.Timeout = TimeSpan.FromMinutes(2));
-        }
-        return services;
-    }
-
-    /// <summary>Maps the endpoints, for admins only.</summary>
-    /// <param name="endpoints">The host's endpoints.</param>
-    /// <returns>The endpoints.</returns>
-    public static IEndpointRouteBuilder MapChecklistAi(this IEndpointRouteBuilder endpoints)
-    {
-        endpoints.MapGet(LanguagePath, (IServiceProvider services) =>
-                Results.Json(new LanguageInfo(ChecklistLanguage.Description, ChecklistLanguage.Prompt, services.GetService<AiSettings>() is not null),
-                    HostJson.Default.LanguageInfo))
-            .RequireAuthorization(p => p.RequireRole("admin"))
-            .ExcludeFromDescription();
-        endpoints.MapPost(DraftPath, async (DraftRequest request, IServiceProvider services, CancellationToken cancellationToken) =>
-            {
-                if (services.GetService<ChecklistAi>() is not { } ai)
-                    return Results.Problem("No AI is configured: the server needs Workbook:Ai:Endpoint, Model and Key.", statusCode: StatusCodes.Status503ServiceUnavailable);
-                if (request.Request.Trim().Length == 0 || request.Request.Length > ChecklistAi.MaxRequestLength)
-                    return Results.Problem($"Describe the checklist in 1 to {ChecklistAi.MaxRequestLength} characters.", statusCode: StatusCodes.Status400BadRequest);
-                if (request.Source?.Length > ChecklistPreview.MaxLength)
-                    return Results.Problem($"A checklist has at most {ChecklistPreview.MaxLength} characters.", statusCode: StatusCodes.Status400BadRequest);
-                try
-                {
-                    return Results.Json(await ai.Draft(request, cancellationToken), HostJson.Default.DraftResult);
-                }
-                catch (AiException error)
-                {
-                    return Results.Problem(error.Message, statusCode: StatusCodes.Status502BadGateway);
-                }
-            })
-            .RequireAuthorization(p => p.RequireRole("admin"))
-            .ExcludeFromDescription();
-        return endpoints;
-    }
 }
 
 /// <summary>The language's description for the editor.</summary>

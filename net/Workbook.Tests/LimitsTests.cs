@@ -15,7 +15,7 @@ public sealed class LimitsTests
     [InlineData('"')]        // escaped as \": 2 bytes
     public void TheLongestChecklistFitsTheBodyLimit(char character)
     {
-        var body = new System.Text.Json.Nodes.JsonObject { ["draft"] = new string(character, ChecklistPreview.MaxLength) }.ToJsonString(Relaxed);
+        var body = new System.Text.Json.Nodes.JsonObject { ["draft"] = new string(character, WorkbookLimits.MaxChecklistLength) }.ToJsonString(Relaxed);
 
         Assert.True(Encoding.UTF8.GetByteCount(body) < WorkbookLimits.MaxBody, $"{Encoding.UTF8.GetByteCount(body)} bytes");
     }

@@ -12,7 +12,7 @@ using Tarol.StronglyTypedId;
 // Workbook's host (hand-written). With ConnectionStrings:Workbook the data is kept in PostgreSQL, else in memory
 // (WorkbookStorage); the seed (seed/checklists.json, through the generated WorkbookSeed) is loaded when Workbook:Seed names a
 // file and the store is still empty. Development signs every request in as Workbook:Dev and Staging as the fixed test user
-// Workbook:TestUser (WorkbookSignIn); other environments refuse every call. With Workbook:Ai (ChecklistAi), the editor can
+// Workbook:TestUser (WorkbookSignIn); other environments refuse every call. With Workbook:Ai (ChecklistAi, WorkbookAi), the editor can
 // have an AI write a checklist. The built app, when it is in wwwroot (the
 // container image), is served from the same origin.
 var builder = WebApplication.CreateSlimBuilder(args);
@@ -31,11 +31,9 @@ var tarol = builder.Services.AddTarol(Workbook.GeneratedModule.Module.With(new S
 builder.Services.AddWorkbookSignIn(builder.Environment, builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddChecklistAi(builder.Configuration);
-builder.Services.ConfigureHttpJsonOptions(o =>
-{
-    o.SerializerOptions.TypeInfoResolverChain.Add(HostJson.Default);
-    o.SerializerOptions.TypeInfoResolverChain.Add(ChecklistJson.Default);
-});
+// the operations' PDF: QuestPDF stays in the host (W-30)
+builder.Services.AddSingleton<IRunReport, RunPdf>();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Add(ChecklistJson.Default));
 builder.Services.AddOpenApi(o => tarol.Modules.ConfigureOpenApi(o));
 
 var app = builder.Build();
@@ -50,9 +48,7 @@ app.UseAuthorization();
 app.MapOpenApi();
 app.MapModules();
 app.MapTarolMe("/api/me");
-app.MapChecklistPreview();
-app.MapChecklistAi();
-app.MapRunPdf();
+// the preview, the language, the AI draft and the PDF are operations, mapped by MapModules (model/operations.tarol)
 app.MapRunsElsewhere();
 
 if (args is ["openapi", var file])

@@ -2,6 +2,8 @@
 /// in on their phones, and a completed checklist is kept as it was filled in, with the version of the checklist it followed.
 context Workbook {
   routePrefix "/api"
+  // the checklist language's types the operations answer (ParseResult, LanguageInfo, DraftResult)
+  uses "Workbook.Language"
   // the seed loader WorkbookSeed: seed/checklists.json, loaded into an empty store
   seed
   term Checklist "A list of items to check, written by an admin in the checklist language; published in numbered versions"
