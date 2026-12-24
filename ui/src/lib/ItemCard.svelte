@@ -148,7 +148,11 @@
         {/if}
     </header>
     {#if item.hint}<p class="hint">{item.hint}</p>{/if}
-    {#if fills.length > 0}<p class="hint">{t('run.fills', { questions: fills.join(', ') })}</p>{/if}
+    {#if fills.length > 0}
+        <p class="hint">
+            {t(item.optional ? 'run.fillsHelper' : 'run.fills', { questions: fills.join(', ') })}
+        </p>
+    {/if}
     {#if answered && !disabled}<p class="locked">{t('run.locked')}</p>{/if}
     {#if range && !deviation}<p class="expected">{t('run.expected', { range })}</p>{/if}
 

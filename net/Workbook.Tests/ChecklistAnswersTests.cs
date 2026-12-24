@@ -173,6 +173,15 @@ public sealed class ChecklistAnswersTests
     }
 
     [Fact]
+    public void ARunCompletesWithoutTheScanThatFillsOtherQuestions()
+    {
+        var definition = ChecklistParser.Parse("Label: scan, split GS1 into SSCC (00) / Batch (10)\nSSCC: text\nBatch: text").Definition!;
+
+        Assert.True(ChecklistAnswers.IsComplete(definition, [("sscc", "340123450000000017", false), ("batch", "CH-4711", false)]));
+        Assert.False(ChecklistAnswers.IsComplete(definition, [("label", "(00)340123450000000017(10)CH-4711", false), ("sscc", "340123450000000017", false)]));
+    }
+
+    [Fact]
     public void ADuplicateNeedsANoteToComplete()
     {
         (string, string, bool)[] Run(bool noted) =>

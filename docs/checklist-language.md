@@ -79,7 +79,8 @@ After the kind, separated by commas:
   comma. An answer outside the range is a deviation. A count has no unit: say what is counted in the question.
 * `expect x` (or `expect x / y`, `expect x or y`): the expected answers of a yes / no or a one-of question. Any other answer
   is a deviation.
-* `optional`: the question may stay unanswered. Every question is required otherwise.
+* `optional`: the question may stay unanswered. Every question is required otherwise, except a scan that fills other
+  questions (`split`), which is a helper unless it says `required`.
 * `unique`: in a `For each`, every instance's answer differs (`SSCC: scan, unique`: no two pallets with one SSCC). An answer
   an earlier instance gave already is a deviation: the phone says which (“Pallet 2 has this answer already”), and the worker
   scans again or keeps it with a note; the PDF says “the same as in pallet 2”. Text compares without case and surrounding
@@ -176,6 +177,9 @@ For each pallet, as many as needed:
 
 * **The questions** are named by their text (or key), above or below the scan, and must be asked in the same `For each` as the
   scan. A split fills text, scan, number, count, date, yes / no and a choice of one.
+* **A helper**: a scan that fills other questions is optional itself. When a label can't be read, the worker answers the
+  questions by hand and can still complete; they stay required as written. Write `required` after the split when the code
+  itself must be saved too.
 * **Where the value is** comes in parentheses after the question, for every format but a split by a separator.
 * **Skip what you don't need**: in a split by a separator, `-` leaves one part out and a closing `/ ...` leaves out every part
   after the last one named (the code may then have more parts). In the other formats, a value you don't name is skipped.

@@ -45,6 +45,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'run.cancelled': 'This checklist was cancelled.',
     'run.pdf': 'Download PDF',
     'run.fills': 'The code fills: {questions}.',
+    'run.fillsHelper': 'Scan to fill {questions}, or answer them yourself.',
     'run.scanParts': 'The code has {got} parts; this scan takes {expected}, separated by “{separator}”.',
     'run.scanPartsAtLeast':
         'The code has {got} parts; this scan takes at least {expected}, separated by “{separator}”.',
