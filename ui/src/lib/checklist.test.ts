@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import repeatsJson from './fixtures/repeats.json';
+import splitJson from './fixtures/split.json';
 import {
     allItems,
     deviates,
@@ -13,11 +14,13 @@ import {
     enoughPhotos,
     photoCounts,
     offered,
+    normalizeDate,
     open,
     overwrites,
     parseDefinition,
     shown,
     showing,
+    splitCode,
     type Definition,
     type Given,
     type Item,
@@ -243,5 +246,66 @@ describe('rows', () => {
             'pallet.2.label',
             'pallet.2.condition',
         ]);
+    });
+});
+
+describe('split', () => {
+    // split.json: written by the server (ChecklistAnswersTests.SplitSource)
+    const definition = parseDefinition(JSON.stringify(splitJson));
+    const label = allItems(definition).find((i) => i.key === 'pallet-label');
+    if (!label?.split) throw new Error('no split');
+    const split = label.split;
+
+    it('fills the questions in the scan’s own instance, leaving out what - leaves out', () => {
+        const result = splitCode(
+            definition,
+            'pallet.2.pallet-label',
+            split,
+            '340123450000000017;LOT-9;270331;12;Damaged',
+        );
+        expect(result.ok && result.filled.map((f) => [f.key, f.value])).toEqual([
+            ['pallet.2.sscc', '340123450000000017'],
+            ['pallet.2.best-before', '2027-03-31'],
+            ['pallet.2.quantity', '12'],
+            ['pallet.2.condition', 'damaged'],
+        ]);
+    });
+
+    it('leaves a question unanswered for an empty part', () => {
+        const result = splitCode(definition, 'pallet.1.pallet-label', split, '3401;;;;ok');
+        expect(result.ok && result.filled.map((f) => f.key)).toEqual(['pallet.1.sscc', 'pallet.1.condition']);
+    });
+
+    it('refuses a code with another number of parts, or a part its question doesn’t take', () => {
+        expect(splitCode(definition, 'pallet.1.pallet-label', split, '3401;x')).toEqual({
+            ok: false,
+            error: { kind: 'parts', expected: 5, got: 2 },
+        });
+        expect(splitCode(definition, 'pallet.1.pallet-label', split, '3401;x;2027-02-30;1;ok')).toEqual({
+            ok: false,
+            error: { kind: 'part', label: 'Best before', part: '2027-02-30' },
+        });
+    });
+
+    it('leaves a part outside what its question expects for the worker, who adds the note a deviation needs', () => {
+        const result = splitCode(definition, 'pallet.1.pallet-label', split, '3401;x;270301;100;ok');
+        expect(result.ok && result.filled.map((f) => f.key)).toEqual([
+            'pallet.1.sscc',
+            'pallet.1.best-before',
+            'pallet.1.condition',
+        ]);
+        expect(result.ok && result.left.map((f) => [f.item.label, f.value])).toEqual([['Quantity', '100']]);
+    });
+
+    it.each([
+        ['2027-03-01', '2027-03-01'],
+        ['20270301', '2027-03-01'],
+        ['270301', '2027-03-01'],
+        ['270200', '2027-02-28'],
+        ['1.3.2027', '2027-03-01'],
+        ['31.02.2027', null],
+        ['next week', null],
+    ])('reads the date %s', (text, date) => {
+        expect(normalizeDate(text)).toBe(date);
     });
 });

@@ -101,7 +101,7 @@ public static class ChecklistPrinter
         }
 
         // what a question asks: "" for a tick whose text has no colon
-        private static string Spec(Item item)
+        private string Spec(Item item)
         {
             var parts = new List<string>();
             switch (item.Kind)
@@ -142,6 +142,11 @@ public static class ChecklistPrinter
             }
             if (item.Expect.Count > 0)
                 parts.Add("expect " + string.Join(" / ", item.Expect));
+            if (item.Split is { } split)
+            {
+                var separator = split.Separator switch { "," => "comma", "\t" => "tab", _ => split.Separator.Contains('"', StringComparison.Ordinal) ? $"'{split.Separator}'" : $"\"{split.Separator}\"" };
+                parts.Add($"split by {separator} into " + string.Join(" / ", split.Into.Select(k => k is null ? "-" : Name(k))));
+            }
             if (item.Optional)
                 parts.Add("optional");
             if (item.Key != ChecklistParser.KeyOf(item.Label))

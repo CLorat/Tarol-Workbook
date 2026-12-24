@@ -109,6 +109,9 @@ public static partial class ChecklistParser
     [GeneratedRegex(@"^#[a-z0-9]+(?:-[a-z0-9]+)*$")]
     private static partial Regex KeyPart();
 
+    [GeneratedRegex(@"^split by\s+(?:""(?<quoted>[^""]+)""|'(?<single>[^']+)'|(?<word>semicolon|comma|tab|pipe))\s+into\s+(?<into>.+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex SplitBy();
+
     [GeneratedRegex(@"\s*/\s*")]
     private static partial Regex Slash();
 
@@ -202,6 +205,7 @@ public static partial class ChecklistParser
 
             if (count == 0 && diagnostics.Count == 0)
                 Error(1, "A checklist needs at least one question: Delivery note number: text.");
+            Splits();
             foreach (var empty in sections.Where(s => s.Items.Count == 0 && s.Text is null && s.Title.Length > 0))
                 Error(empty.Line, $"The section \"{empty.Title}\" has no question.");
             foreach (var block in blocks.Where(b => !b.Filled))
@@ -581,6 +585,12 @@ public static partial class ChecklistParser
                     item.Key = part[1..];
                     continue;
                 }
+                if (lower.StartsWith("split ", StringComparison.Ordinal))
+                {
+                    if (!SplitSpec(item, part, line))
+                        return false;
+                    continue;
+                }
                 if (lower.StartsWith("expect ", StringComparison.Ordinal))
                 {
                     expect = part[7..].Trim();
@@ -602,6 +612,11 @@ public static partial class ChecklistParser
             }
             if (!typed && parts.Length > 0)
                 item.Kind = ItemKind.Check;
+            if (item.SplitInto is not null && item.Kind != ItemKind.Scan)
+            {
+                Error(line, "Only a scan splits its code into other questions: scan QR code, split by \";\" into SSCC / Batch.");
+                return false;
+            }
             if (expect is not null)
             {
                 switch (item.Kind)
@@ -634,6 +649,73 @@ public static partial class ChecklistParser
                 }
             }
             return true;
+        }
+
+        // split by ";" into SSCC / - / Best before: the questions are found once the whole checklist is read (Splits)
+        private bool SplitSpec(ItemBuilder item, string part, int line)
+        {
+            var match = SplitBy().Match(part);
+            if (!match.Success)
+            {
+                Error(line, "Say what separates the parts and which questions they fill: split by \";\" into SSCC / Batch / Best before (- leaves a part out; a comma is written split by comma).");
+                return false;
+            }
+            var separator = match.Groups["word"].Success
+                ? match.Groups["word"].Value.ToLowerInvariant() switch { "comma" => ",", "tab" => "\t", "pipe" => "|", _ => ";" }
+                : match.Groups["quoted"].Success ? match.Groups["quoted"].Value : match.Groups["single"].Value;
+            var into = Slash().Split(match.Groups["into"].Value).Select(n => n.Trim()).ToList();
+            if (into.Count < 2 || into.Any(n => n.Length == 0) || into.All(n => n == "-"))
+            {
+                Error(line, "A split fills at least two parts, named with / between them: into SSCC / Batch (- leaves a part out).");
+                return false;
+            }
+            item.SplitSeparator = separator;
+            item.SplitInto = into;
+            return true;
+        }
+
+        // the questions each split fills: named by text or key, anywhere in the checklist, in the scan's own repeats
+        private void Splits()
+        {
+            foreach (var scan in questions.Where(q => q.SplitInto is not null))
+            {
+                var keys = new List<string?>();
+                foreach (var name in scan.SplitInto!)
+                {
+                    if (name == "-")
+                    {
+                        keys.Add(null);
+                        continue;
+                    }
+                    var byLabel = questions.Where(q => q.Label.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+                    var matches = byLabel.Count > 0 ? byLabel : questions.Where(q => q.Key == name).ToList();
+                    if (matches.Count != 1)
+                    {
+                        Error(scan.Line, matches.Count == 0
+                            ? $"No question reads \"{name}\": write its text as it is written (or its key)."
+                            : $"Several questions read \"{name}\": name one by its key ({string.Join(", ", matches.Select(m => m.Key))}).");
+                        return;
+                    }
+                    var target = matches[0];
+                    if (ReferenceEquals(target, scan) || keys.Contains(target.Key))
+                    {
+                        Error(scan.Line, $"\"{target.Label}\" is filled twice by this split, or by itself.");
+                        return;
+                    }
+                    if (target.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date or ItemKind.YesNo or ItemKind.OneOf))
+                    {
+                        Error(scan.Line, $"\"{target.Label}\" can't be filled from a code: a split fills text, scan, number, count, date, yes / no and a choice of one.");
+                        return;
+                    }
+                    if (target.Scope.Count != scan.Scope.Count || target.Scope.Where((r, i) => !ReferenceEquals(r, scan.Scope[i])).Any())
+                    {
+                        Error(scan.Line, $"\"{target.Label}\" is not asked in the same For each as this scan, so its part has no place there.");
+                        return;
+                    }
+                    keys.Add(target.Key);
+                }
+                scan.Split = new Split(scan.SplitSeparator!, keys);
+            }
         }
 
         private bool Kind(ItemBuilder item, string part, int line)
@@ -838,8 +920,11 @@ public static partial class ChecklistParser
         public List<ItemBuilder> Children { get; } = [];
         public IReadOnlyList<ItemBuilder> Scope { get; set; } = [];
         public int Line { get; } = line;
+        public string? SplitSeparator { get; set; }
+        public List<string>? SplitInto { get; set; }
+        public Split? Split { get; set; }
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line, Repeat);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat, Split);
     }
 }

@@ -210,6 +210,36 @@ public sealed class ChecklistParserTests
         Assert.False(ChecklistAnswers.Deviates(item, "anything"));
     }
 
+    [Fact]
+    public void AScanSplitsItsCodeIntoOtherQuestionsInItsOwnInstance()
+    {
+        var definition = ChecklistParser.Parse("""
+            For each pallet, as many as needed:
+              Pallet label: scan QR code, split by ";" into SSCC / - / Best before
+              SSCC: text
+              Best before: date
+            Delivery: scan, split by comma into Note number / Pallets
+            Note number: text
+            Pallets: count
+            """).Definition!;
+
+        Assert.Equal(new Split(";", ["sscc", null, "best-before"]), definition.Find("pallet-label")!.Split, SplitEquality.Instance);
+        Assert.Equal(new Split(",", ["note-number", "pallets"]), definition.Find("delivery")!.Split, SplitEquality.Instance);
+        var printed = ChecklistPrinter.Print(definition);
+        Assert.Contains("Pallet label: scan QR code, split by \";\" into SSCC / - / Best before", printed, StringComparison.Ordinal);
+        Assert.Contains("Delivery: scan, split by comma into Note number / Pallets", printed, StringComparison.Ordinal);
+        Assert.Equal(ChecklistParserV1Tests.WithoutLines(definition), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(printed).Definition!));
+        Assert.Null(ChecklistParser.Parse("Label: scan").Definition!.Find("label")!.Split);
+    }
+
+    // a record's list compares by reference: compare the parts
+    private sealed class SplitEquality : IEqualityComparer<Split?>
+    {
+        public static readonly SplitEquality Instance = new();
+        public bool Equals(Split? x, Split? y) => x?.Separator == y?.Separator && (x?.Into ?? []).SequenceEqual(y?.Into ?? []);
+        public int GetHashCode(Split? obj) => obj?.Separator.GetHashCode(StringComparison.Ordinal) ?? 0;
+    }
+
     [Theory]
     [InlineData("Plate: text\nPlate: text", 2, "Two questions have the key \"plate\"")]
     [InlineData("# Arrival\nTemperature: number 8..2", 2, "The range starts above its end")]
@@ -257,6 +287,15 @@ public sealed class ChecklistParserTests
     [InlineData("SSCC: scan barcode", 1, "\"barcode\" is no barcode format")]
     [InlineData("SSCC: scan\n  If deviation:\n    Why: text", 2, "expects no answer")]
     [InlineData("SSCC: scan\nIf SSCC is x:\n  Why: text", 2, "can look at a yes / no, a choice, a number or a count")]
+    [InlineData("Label: text, split by \";\" into A / B\nA: text\nB: text", 1, "Only a scan splits")]
+    [InlineData("Label: scan, split into A / B\nA: text\nB: text", 1, "Say what separates the parts")]
+    [InlineData("Label: scan, split by \";\" into A\nA: text", 1, "at least two parts")]
+    [InlineData("Label: scan, split by \";\" into - / -", 1, "at least two parts")]
+    [InlineData("Label: scan, split by \";\" into A / Batch\nA: text", 1, "No question reads \"Batch\"")]
+    [InlineData("Label: scan, split by \";\" into A / A\nA: text", 1, "filled twice")]
+    [InlineData("Label: scan, split by \";\" into A / Label\nA: text", 1, "filled twice by this split, or by itself")]
+    [InlineData("Label: scan, split by \";\" into A / B\nA: text\nB: photo", 1, "can't be filled from a code")]
+    [InlineData("Label: scan, split by \";\" into A / B\nA: text\nFor each pallet:\n  B: text", 1, "not asked in the same For each")]
     public void NamesMistakesAtTheirLines(string source, int line, string message)
     {
         var result = ChecklistParser.Parse(source);

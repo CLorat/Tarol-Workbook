@@ -67,7 +67,7 @@ with `If` or `For each`.
 | `number [unit] [range]` | a number with a decimal point | `Temperature: number °C 2..7`, `Weight: number kg ..1200` |
 | `count [range]` | a whole number from 0 | `Pallets: count 1..40` |
 | `text` | a line of text | `Licence plate: text` |
-| `scan [formats]` | a code: typed, typed by a hand scanner, or read with the phone's camera | `SSCC: scan`, `Pallet label: scan Code 128 / QR code` |
+| `scan [formats]` | a code: typed, typed by a hand scanner, or read with the phone's camera; it can fill other questions (`split by`, below) | `SSCC: scan`, `Pallet label: scan Code 128 / QR code` |
 | `date` | a date | `Best before: date` |
 | `photo [range]` | photos taken with the phone: at least 1, or as many as the range says (at most 20) | `Photo of the damage: photo`, `Photos of the load: photo 2..5` |
 | `a / b / c` | one of the options (`one of a / b` works too) | `Condition: ok / damaged / rejected` |
@@ -87,6 +87,14 @@ After the kind, separated by commas:
   Code 93, Codabar, EAN-13, EAN-8, ITF, PDF417, UPC-A, UPC-E, Aztec. Without formats the camera reads any of them. A
   scanner that types (such as a Zebra device) always works, and the code can always be typed; a scanned code saves at once.
   A scan expects nothing, so it has no deviation and no `If` looks at it.
+* **One code, several answers**: `split by ";" into SSCC / Batch / Best before` after a scan cuts the code at each `;` and
+  answers those questions in order (a QR code holding `340123450000000017;CH-4711;270331`). Name them by their text (or
+  key), above or below; `-` leaves a part out. The separator is written in quotes, or as `comma`, `tab`, `semicolon` or
+  `pipe`. The questions must be asked in the same `For each` as the scan, and be text, scan, number, count, date, yes / no or
+  a choice of one. A date part may be `2027-03-31`, `20270331`, GS1's `270331` or `31.03.2027`. An empty part leaves its
+  question open; a part outside what its question expects is left for the worker, who adds the note a deviation needs; a
+  code with another number of parts, or a part its question can't take, saves nothing. A filled answer is changed like
+  any other, with a reason.
 * `#key`: the question's own key. The key normally comes from the text (`Seal intact` → `seal-intact`, umlauts written out:
   `Prüfung` → `pruefung`). Answers are stored under it, so two questions can't have the same key: give one its own key, or
   keep the key when rewording a question so that answers stay comparable.
@@ -145,7 +153,9 @@ If Delivery type is frozen:
 ```checklist
 Pallets received: count 1..40
 For each pallet:
-  Pallet label: scan Code 128
+  Pallet label: scan Code 128 / QR code, split by ";" into SSCC / Batch
+  SSCC: text
+  Batch: text
   Condition: ok / damaged, expect ok
     If damaged:
       Photos of the damage: photo 1..3

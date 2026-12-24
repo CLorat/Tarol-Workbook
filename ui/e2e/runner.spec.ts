@@ -115,6 +115,24 @@ test('a changed answer needs a reason, replaces the earlier one and survives a r
     await expect(item(page, 'load-space-temperature')).toHaveClass(/deviation/);
 });
 
+test('one scan of a pallet label fills SSCC, batch and best before', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: /MÜ-88213/ }).click();
+    const label = item(page, 'pallet-label-of-the-sample');
+    await expect(label.getByText('The code fills: SSCC, Batch, Best before of the sample.')).toBeVisible();
+    // a hand scanner types the code and Enter
+    const code = label.getByRole('textbox').first();
+    await code.fill('340123450000000017;CH-4711');
+    await code.press('Enter');
+    await expect(label.getByText('The code has 2 parts; this scan takes 3, separated by “;”.')).toBeVisible();
+    await code.fill('340123450000000017;CH-4711;270331');
+    await code.press('Enter');
+    await expect(item(page, 'sscc').getByText('✓ 340123450000000017')).toBeVisible();
+    await expect(item(page, 'batch').getByText('✓ CH-4711')).toBeVisible();
+    await expect(item(page, 'best-before-of-the-sample').getByText('✓ 2027-03-31')).toBeVisible();
+    await page.screenshot({ path: 'test-results/phone-split-scan.png', fullPage: true });
+});
+
 test('a repeat asks per carton, and an answer shows a whole section with rows the worker adds', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Find a checklist').fill('Returns');

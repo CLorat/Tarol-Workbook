@@ -42,6 +42,10 @@ export const appEn: Readonly<Record<string, string>> = {
     'run.completed': 'Completed. The checklist is saved.',
     'run.cancelled': 'This checklist was cancelled.',
     'run.pdf': 'Download PDF',
+    'run.fills': 'The code fills: {questions}.',
+    'run.scanParts': 'The code has {got} parts; this scan takes {expected}, separated by “{separator}”.',
+    'run.scanPart': '“{part}” is no answer to “{label}”.',
+    'run.scanLeft': 'Outside what is expected, so answer it yourself with a note: {questions}.',
     'run.pdfChanges': 'PDF with changes and audit trail',
     'run.locked': 'Saved. A change asks for a reason.',
     'run.reasonTitle': 'Why does it change?',
@@ -95,7 +99,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'editor.helpMore':
         'One question per line: the text, a colon, the kind of answer. Ranges and expect mark deviations, which need a note. The full description is below.',
     'editor.cheatSheet':
-        '# Arrival\n> Text right below a heading introduces the section.\nTruck licence plate: text\nSeal intact: yes / no, expect yes\n  > A note the worker reads with the question\n  If no:\n    Seal number: text, optional\n    Shift lead informed\nTemperature: number °C 2..7\n  If deviation:\n    Temperature log attached\nCarrier: DHL / DB Schenker / other\n\n# Unloading\nPallets received: count 1..40\nFor each pallet:\n  Pallet label: scan Code 128 / QR code\n  Condition: ok / damaged / rejected, expect ok\n    If damaged or rejected:\n      What is damaged: many of wrapping / goods / pallet\n      Photos of the damage: photo 1..3\nFor each photo, as many as needed:\n  What it shows: text\nBest before: date\nRemarks: text, optional\n\nIf Seal intact is no:\n  # Incident\n  Incident number: text\n\n// a comment line is ignored',
+        '# Arrival\n> Text right below a heading introduces the section.\nTruck licence plate: text\nSeal intact: yes / no, expect yes\n  > A note the worker reads with the question\n  If no:\n    Seal number: text, optional\n    Shift lead informed\nTemperature: number °C 2..7\n  If deviation:\n    Temperature log attached\nCarrier: DHL / DB Schenker / other\n\n# Unloading\nPallets received: count 1..40\nFor each pallet:\n  Pallet label: scan QR code, split by ";" into SSCC / Batch / Best before\n  SSCC: text\n  Batch: text\n  Best before: date\n  Condition: ok / damaged / rejected, expect ok\n    If damaged or rejected:\n      What is damaged: many of wrapping / goods / pallet\n      Photos of the damage: photo 1..3\nFor each photo, as many as needed:\n  What it shows: text\nRemarks: text, optional\n\nIf Seal intact is no:\n  # Incident\n  Incident number: text\n\n// a comment line is ignored',
     'editor.language': 'The whole language',
     'editor.copyPrompt': 'Copy for a chat AI',
     'editor.copyPromptHint': 'Paste it into a chat AI, describe the checklist below it, and paste the answer here.',

@@ -132,6 +132,14 @@ public enum RepeatSource
 /// <param name="Noun">What one instance is, as written (<c>pallet</c>): "Pallet 1", "Add pallet".</param>
 public sealed record Repeat(RepeatSource Source, string? Of, string Noun);
 
+/// <summary>
+/// How a scan fills other questions (<c>split by ";" into SSCC / Batch / Best before</c>): the code is cut at each
+/// <paramref name="Separator"/>, and the parts answer the questions in order, in the scan's own instance of a repeat.
+/// </summary>
+/// <param name="Separator">What the parts are separated by (<c>;</c>).</param>
+/// <param name="Into">The key of the question each part answers, in order; <see langword="null"/> for a part left out (<c>-</c>).</param>
+public sealed record Split(string Separator, IReadOnlyList<string?> Into);
+
 /// <summary>One line of a checklist a worker answers.</summary>
 /// <param name="Key">The item's key: unique in the checklist, kept across versions while the label stays (or set with <c>#key</c>).</param>
 /// <param name="Label">What the worker reads.</param>
@@ -150,6 +158,7 @@ public sealed record Repeat(RepeatSource Source, string? Of, string Noun);
 /// <param name="Children">The items its conditions show, or a group's or repeat's items.</param>
 /// <param name="Line">The line of the checklist's text it is written on.</param>
 /// <param name="Repeat">For a <see cref="ItemKind.Repeat"/>: what its instances follow.</param>
+/// <param name="Split">For a <see cref="ItemKind.Scan"/>: how one code fills other questions, or <see langword="null"/>.</param>
 public sealed record Item(
     string Key,
     string Label,
@@ -164,7 +173,8 @@ public sealed record Item(
     Condition? When,
     IReadOnlyList<Item> Children,
     int Line,
-    Repeat? Repeat = null)
+    Repeat? Repeat = null,
+    Split? Split = null)
 {
     /// <summary>Whether a worker answers it: every kind but a group (a repeat answers with its number of rows).</summary>
     [JsonIgnore]

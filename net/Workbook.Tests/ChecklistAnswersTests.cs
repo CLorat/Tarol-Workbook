@@ -134,11 +134,23 @@ public sealed class ChecklistAnswersTests
     public void ReplacingASavedAnswerNeedsAReason(string key, string? saved, string? savedNote, string value, string? note, bool overwrites) =>
         Assert.Equal(overwrites, ChecklistAnswers.Overwrites(Repeats, saved is null ? null : (saved, savedNote), key, value, note));
 
-    [Fact]
-    public void ThePhonesTestsReadTheSameChecklist()
+    // a scan split into other questions, for checklist.test.ts' "split"
+    internal const string SplitSource = """
+        For each pallet, as many as needed:
+          Pallet label: scan QR code, split by ";" into SSCC / - / Best before / Quantity / Condition
+          SSCC: text
+          Best before: date
+          Quantity: count 1..99
+          Condition: ok / damaged
+        """;
+
+    [Theory]
+    [InlineData("repeats.json", RepeatsSource)]
+    [InlineData("split.json", SplitSource)]
+    public void ThePhonesTestsReadTheSameChecklist(string file, string source)
     {
-        var path = Path.Combine(Root(), "ui", "src", "lib", "fixtures", "repeats.json");
-        var json = Repeats.ToJson() + "\n";
+        var path = Path.Combine(Root(), "ui", "src", "lib", "fixtures", file);
+        var json = ChecklistParser.Parse(source).Definition!.ToJson() + "\n";
 
         if (!File.Exists(path) || File.ReadAllText(path) != json)
         {
