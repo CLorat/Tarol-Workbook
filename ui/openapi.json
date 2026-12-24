@@ -4252,6 +4252,7 @@
           "Run.AnswerInvalid",
           "Run.NotFound",
           "Run.NoteRequired",
+          "Run.ReasonRequired",
           "Run.RunClosed",
           "Run.UnknownItem",
           "Stream.VersionConflict"
@@ -4676,6 +4677,7 @@
           "Idempotency.DuplicateKey",
           "Idempotency.KeyReused",
           "Run.NotFound",
+          "Run.ReasonRequired",
           "Run.RunClosed",
           "Stream.VersionConflict"
         ]
@@ -5048,7 +5050,8 @@
         "required": [
           "item",
           "value",
-          "note"
+          "note",
+          "reason"
         ],
         "type": "object",
         "properties": {
@@ -5065,6 +5068,16 @@
               },
               {
                 "$ref": "#/components/schemas/Note"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Reason"
               }
             ]
           }
@@ -5243,12 +5256,23 @@
       },
       "ClearAnswer": {
         "required": [
-          "item"
+          "item",
+          "reason"
         ],
         "type": "object",
         "properties": {
           "item": {
             "$ref": "#/components/schemas/ItemKey"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Reason"
+              }
+            ]
           }
         }
       },
@@ -5472,12 +5496,16 @@
       },
       "RemovePhoto": {
         "required": [
-          "run"
+          "run",
+          "reason"
         ],
         "type": "object",
         "properties": {
           "run": {
             "$ref": "#/components/schemas/IdOfRun"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
           }
         }
       },
@@ -5506,12 +5534,16 @@
           "startedBy",
           "startedAt",
           "completedAt",
+          "completedBy",
           "cancelReason",
+          "cancelledBy",
+          "cancelledAt",
           "answerCount",
           "deviations",
           "state",
           "answers",
           "photos",
+          "trail",
           "definition"
         ],
         "type": "object",
@@ -5557,6 +5589,12 @@
             ],
             "format": "date-time"
           },
+          "completedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "cancelReason": {
             "oneOf": [
               {
@@ -5566,6 +5604,19 @@
                 "$ref": "#/components/schemas/Reason"
               }
             ]
+          },
+          "cancelledBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cancelledAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "answerCount": {
             "type": "integer",
@@ -5588,6 +5639,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PhotoOf"
+            }
+          },
+          "trail": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrailEntry"
             }
           },
           "definition": {
@@ -5874,6 +5931,99 @@
           }
         },
         "description": "RFC 9457 problem details: code for an error, errors for invalid input"
+      },
+      "TrailAction": {
+        "enum": [
+          "Started",
+          "Answered",
+          "Withdrawn",
+          "PhotoAdded",
+          "PhotoRemoved",
+          "Completed",
+          "Cancelled"
+        ],
+        "type": "string"
+      },
+      "TrailEntry": {
+        "required": [
+          "action",
+          "at",
+          "by",
+          "item",
+          "value",
+          "note",
+          "photo",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/TrailAction"
+          },
+          "at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "by": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "item": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ItemKey"
+              }
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerValue"
+              }
+            ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Note"
+              }
+            ]
+          },
+          "photo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IdOfRunPhoto"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Reason"
+              }
+            ]
+          }
+        }
       }
     }
   },

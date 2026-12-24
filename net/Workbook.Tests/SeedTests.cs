@@ -49,7 +49,9 @@ public sealed class SeedTests
         {
             var checklist = Steps.First(s => s!["as"]?.GetValue<string>() == run)!["StartRun"]!["checklist"]!.GetValue<string>();
             var answers = Steps.Select(s => s!["AnswerItem"]).OfType<JsonNode>().Where(a => a["run"]!.GetValue<string>() == run)
-                .Select(a => (a["item"]!.GetValue<string>(), a["value"]!.GetValue<string>(), a["note"] is not null));
+                .Select(a => (Item: a["item"]!.GetValue<string>(), Value: a["value"]!.GetValue<string>(), Noted: a["note"] is not null))
+                // a changed answer (with its reason) replaces the earlier one, as on the server
+                .GroupBy(a => a.Item).Select(g => g.Last());
             Assert.True(ChecklistAnswers.IsComplete(ChecklistParser.Parse(Draft(checklist)).Definition!, answers), $"{run} is not complete.");
         }
     }

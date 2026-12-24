@@ -2,7 +2,7 @@
 namespace Workbook;
 
 [Endpoint("GET /api/runs/{run}")]
-public sealed record RunDetails(Guid Id, ChecklistTitle Title, Option<CustomerName> Customer, int ChecklistVersion, Reference Reference, PersonName PerformedBy, string StartedBy, DateTimeOffset StartedAt, Option<DateTimeOffset> CompletedAt, Option<Reason> CancelReason, int AnswerCount, int Deviations, RunState State, IReadOnlyList<Answer> Answers, IReadOnlyList<PhotoOf> Photos, string Definition) : IView<Run, RunDetails>
+public sealed record RunDetails(Guid Id, ChecklistTitle Title, Option<CustomerName> Customer, int ChecklistVersion, Reference Reference, PersonName PerformedBy, string StartedBy, DateTimeOffset StartedAt, Option<DateTimeOffset> CompletedAt, Option<string> CompletedBy, Option<Reason> CancelReason, Option<string> CancelledBy, Option<DateTimeOffset> CancelledAt, int AnswerCount, int Deviations, RunState State, IReadOnlyList<Answer> Answers, IReadOnlyList<PhotoOf> Photos, IReadOnlyList<TrailEntry> Trail, string Definition) : IView<Run, RunDetails>
 {
-    public static RunDetails From(Run run) => new(run.Id.Value, run.Title, run.Customer, run.ChecklistVersion, run.Reference, run.PerformedBy, run.StartedBy, run.StartedAt, run.CompletedAt, run.CancelReason, run.AnswerCount, run.Deviations, run.State, run.Answers, run.Photos, run.Definition);
+    public static RunDetails From(Run run) => new(run.Id.Value, run.Title, run.Customer, run.ChecklistVersion, run.Reference, run.PerformedBy, run.StartedBy, run.StartedAt, run.CompletedAt, run.CompletedBy, run.CancelReason, run.CancelledBy, run.CancelledAt, run.AnswerCount, run.Deviations, run.State, run.Answers, run.Photos, run.Trail, run.Definition);
 }

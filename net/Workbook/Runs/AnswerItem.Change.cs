@@ -2,7 +2,7 @@
 namespace Workbook;
 
 [Endpoint("POST /api/runs/{run}/answer-item")]
-public sealed partial record AnswerItem(Id<Run> Run, ItemKey Item, AnswerValue Value, Option<Note> Note) : IChange<Run>, IValidatable
+public sealed partial record AnswerItem(Id<Run> Run, ItemKey Item, AnswerValue Value, Option<Note> Note, Option<Reason> Reason) : IChange<Run>, IValidatable
 {
-    public Result Execute(Run run, ChangeContext context) => run.AnswerItem(Item, Value, Note, context.Operation.Actor.Id, context.Now);
+    public Result Execute(Run run, ChangeContext context) => run.AnswerItem(Item, Value, Note, Reason, context.Operation.Actor.Id, context.Now);
 }

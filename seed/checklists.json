@@ -148,6 +148,14 @@
     {
       "AnswerItem": {
         "run": "run1",
+        "item": "delivery-note-number",
+        "value": "LS-2026-04712",
+        "reason": "Typo: the delivery note says 04712"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run1",
         "item": "seal-intact",
         "value": "yes"
       }

@@ -122,6 +122,18 @@ public sealed class ChecklistAnswersTests
 
     private static readonly ChecklistDefinition Repeats = ChecklistParser.Parse(RepeatsSource).Definition!;
 
+    // the same cases as checklist.test.ts' "overwrites"
+    [Theory]
+    [InlineData("pallets", null, null, "2", null, false)]         // nothing saved yet
+    [InlineData("pallets", "2", null, "2", null, false)]          // the same again
+    [InlineData("pallets", "2", null, "3", null, true)]           // a count question is an answer like any other
+    [InlineData("seal", "1", null, "2", null, false)]             // a row added replaces nothing
+    [InlineData("seal", "2", null, "1", null, true)]              // a row taken away hides its answers
+    [InlineData("pallet.1.label", "A-1", null, "A-2", null, true)]
+    [InlineData("pallet.1.condition", "damaged", "torn", "damaged", "torn wrap", true)]   // the note changed
+    public void ReplacingASavedAnswerNeedsAReason(string key, string? saved, string? savedNote, string value, string? note, bool overwrites) =>
+        Assert.Equal(overwrites, ChecklistAnswers.Overwrites(Repeats, saved is null ? null : (saved, savedNote), key, value, note));
+
     [Fact]
     public void ThePhonesTestsReadTheSameChecklist()
     {

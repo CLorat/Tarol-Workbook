@@ -4,5 +4,5 @@ namespace Workbook;
 [Endpoint("POST /api/runs/{run}/cancel-run")]
 public sealed partial record CancelRun(Id<Run> Run, Reason Reason) : IChange<Run>, IValidatable
 {
-    public Result Execute(Run run, ChangeContext context) => run.CancelRun(Reason);
+    public Result Execute(Run run, ChangeContext context) => run.CancelRun(Reason, context.Operation.Actor.Id, context.Now);
 }

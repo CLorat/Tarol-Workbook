@@ -38,6 +38,7 @@ export interface AnswerItem {
   item: ItemKey;
   value: AnswerValue;
   note: Note | null;
+  reason: Reason | null;
 }
 
 export type AnswerValue = string;
@@ -77,6 +78,7 @@ export interface ChecklistsRow {
 
 export interface ClearAnswer {
   item: ItemKey;
+  reason: Reason | null;
 }
 
 export type CompleteRun = object;
@@ -129,6 +131,7 @@ export type Reference = string;
 
 export interface RemovePhoto {
   run: IdOfRun;
+  reason: Reason;
 }
 
 export interface RenameChecklist {
@@ -147,12 +150,16 @@ export interface RunDetails {
   startedBy: string;
   startedAt: string;
   completedAt: string | null;
+  completedBy: string | null;
   cancelReason: Reason | null;
+  cancelledBy: string | null;
+  cancelledAt: string | null;
   answerCount: number;
   deviations: number;
   state: RunState;
   answers: Answer[];
   photos: PhotoOf[];
+  trail: TrailEntry[];
   definition: string;
 }
 
@@ -204,6 +211,19 @@ export interface StartRun {
   performedBy: PersonName;
 }
 
+export type TrailAction = "Started" | "Answered" | "Withdrawn" | "PhotoAdded" | "PhotoRemoved" | "Completed" | "Cancelled";
+
+export interface TrailEntry {
+  action: TrailAction;
+  at: string | null;
+  by: string | null;
+  item: ItemKey | null;
+  value: AnswerValue | null;
+  note: Note | null;
+  photo: IdOfRunPhoto | null;
+  reason: Reason | null;
+}
+
 /** The codes AddPhoto answers with, as the backend declares them (x-tarol-errors). */
 export type AddPhotoCode = "Auth.Forbidden" | "File.Empty" | "File.TenantErased" | "File.TooLarge" | "File.TypeMismatch" | "File.TypeNotAllowed" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.NotFound" | "Run.RunClosed" | "RunPhoto.NotAPhotoQuestion" | "Stream.VersionConflict";
 
@@ -211,7 +231,7 @@ export type AddPhotoCode = "Auth.Forbidden" | "File.Empty" | "File.TenantErased"
 export type AddPhotoInput = AddPhoto & { readonly photo: Blob };
 
 /** The codes AnswerItem answers with, as the backend declares them (x-tarol-errors). */
-export type AnswerItemCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.AnswerInvalid" | "Run.NotFound" | "Run.NoteRequired" | "Run.RunClosed" | "Run.UnknownItem" | "Stream.VersionConflict";
+export type AnswerItemCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.AnswerInvalid" | "Run.NotFound" | "Run.NoteRequired" | "Run.ReasonRequired" | "Run.RunClosed" | "Run.UnknownItem" | "Stream.VersionConflict";
 
 /** The input of AnswerItem. */
 export type AnswerItemInput = { readonly run: RunId } & AnswerItem;
@@ -258,7 +278,7 @@ export type ChecklistsFacets = {
 };
 
 /** The codes ClearAnswer answers with, as the backend declares them (x-tarol-errors). */
-export type ClearAnswerCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.NotFound" | "Run.RunClosed" | "Stream.VersionConflict";
+export type ClearAnswerCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.NotFound" | "Run.ReasonRequired" | "Run.RunClosed" | "Stream.VersionConflict";
 
 /** The input of ClearAnswer. */
 export type ClearAnswerInput = { readonly run: RunId } & ClearAnswer;
@@ -431,6 +451,7 @@ export const shapes = {
     ChecklistState: ["Draft", "Published", "Retired"],
     RunPhotoState: ["Kept", "Removed"],
     RunState: ["InProgress", "Completed", "Cancelled"],
+    TrailAction: ["Started", "Answered", "Withdrawn", "PhotoAdded", "PhotoRemoved", "Completed", "Cancelled"],
   },
   changes: {
     addPhoto: {
@@ -471,6 +492,10 @@ export const shapes = {
           type: "text",
           nullable: true,
         },
+        reason: {
+          type: "text",
+          nullable: true,
+        },
       },
     },
     cancelRun: {
@@ -498,6 +523,10 @@ export const shapes = {
       fields: {
         item: {
           type: "text",
+        },
+        reason: {
+          type: "text",
+          nullable: true,
         },
       },
     },
@@ -596,6 +625,9 @@ export const shapes = {
         run: {
           type: "id",
           id: "Run",
+        },
+        reason: {
+          type: "text",
         },
       },
     },
@@ -781,8 +813,20 @@ export const shapes = {
           type: "datetime",
           nullable: true,
         },
+        completedBy: {
+          type: "text",
+          nullable: true,
+        },
         cancelReason: {
           type: "text",
+          nullable: true,
+        },
+        cancelledBy: {
+          type: "text",
+          nullable: true,
+        },
+        cancelledAt: {
+          type: "datetime",
           nullable: true,
         },
         answerCount: {
@@ -835,6 +879,48 @@ export const shapes = {
               },
               item: {
                 type: "text",
+              },
+            },
+          },
+        },
+        trail: {
+          type: "list",
+          of: {
+            type: "record",
+            record: "TrailEntry",
+            fields: {
+              action: {
+                type: "enum",
+                enum: "TrailAction",
+              },
+              at: {
+                type: "datetime",
+                nullable: true,
+              },
+              by: {
+                type: "text",
+                nullable: true,
+              },
+              item: {
+                type: "text",
+                nullable: true,
+              },
+              value: {
+                type: "text",
+                nullable: true,
+              },
+              note: {
+                type: "text",
+                nullable: true,
+              },
+              photo: {
+                type: "id",
+                id: "RunPhoto",
+                nullable: true,
+              },
+              reason: {
+                type: "text",
+                nullable: true,
               },
             },
           },
@@ -1076,12 +1162,14 @@ export const rules = {
     "item": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":500}],
     "value": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":2000}],
     "note": [{"rule":"Length","code":"Length","min":1,"max":2000}],
+    "reason": [{"rule":"Length","code":"Length","min":1,"max":1000}],
   },
   cancelRun: {
     "reason": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":1000}],
   },
   clearAnswer: {
     "item": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":500}],
+    "reason": [{"rule":"Length","code":"Length","min":1,"max":1000}],
   },
   copyChecklist: {
     "source": [{"rule":"Required","code":"Required"}],
@@ -1099,6 +1187,7 @@ export const rules = {
   },
   removePhoto: {
     "run": [{"rule":"Required","code":"Required"}],
+    "reason": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":1000}],
   },
   renameChecklist: {
     "title": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":200}],
@@ -1123,11 +1212,11 @@ export const limits = {
 /** The codes each operation answers with (x-tarol-errors), e.g. to check that a message catalogue has them all. */
 export const errors = {
   addPhoto: ["Auth.Forbidden", "File.Empty", "File.TenantErased", "File.TooLarge", "File.TypeMismatch", "File.TypeNotAllowed", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.RunClosed", "RunPhoto.NotAPhotoQuestion", "Stream.VersionConflict"],
-  answerItem: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AnswerInvalid", "Run.NotFound", "Run.NoteRequired", "Run.RunClosed", "Run.UnknownItem", "Stream.VersionConflict"],
+  answerItem: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AnswerInvalid", "Run.NotFound", "Run.NoteRequired", "Run.ReasonRequired", "Run.RunClosed", "Run.UnknownItem", "Stream.VersionConflict"],
   cancelRun: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.RunClosed", "RunState.NotAllowed", "Stream.VersionConflict"],
   checklistDetails: ["Auth.Forbidden", "Checklist.NotFound"],
   checklists: ["Auth.Forbidden", "Projection.Building"],
-  clearAnswer: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.RunClosed", "Stream.VersionConflict"],
+  clearAnswer: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.ReasonRequired", "Run.RunClosed", "Stream.VersionConflict"],
   completeRun: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.Incomplete", "Run.NotFound", "Run.RunClosed", "RunState.NotAllowed", "Stream.VersionConflict"],
   copyChecklist: ["Auth.Forbidden", "Checklist.AlreadyExists", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   createChecklist: ["Auth.Forbidden", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],

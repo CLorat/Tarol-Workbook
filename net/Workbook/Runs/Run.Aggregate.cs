@@ -3,7 +3,8 @@ namespace Workbook;
 
 /// <summary>
 /// One checklist filled in for one delivery. It copies the checklist's published version when it starts, so it reads the
-/// same however the checklist changes later; a completed run is never changed again.
+/// same however the checklist changes later; a completed run is never changed again. Its trail is the audit trail: every
+/// step with who and when, a changed or cleared answer with its reason (decision W-19).
 /// </summary>
 public partial class Run : AggregateRoot<Run>
 {
@@ -19,20 +20,24 @@ public partial class Run : AggregateRoot<Run>
     public IReadOnlyList<Answer> Answers { get; private set; } = [];
     public IReadOnlyList<PhotoOf> Photos { get; private set; } = [];
     public Option<DateTimeOffset> CompletedAt { get; private set; }
+    public Option<string> CompletedBy { get; private set; }
     public Option<Reason> CancelReason { get; private set; }
+    public Option<string> CancelledBy { get; private set; }
+    public Option<DateTimeOffset> CancelledAt { get; private set; }
+    public IReadOnlyList<TrailEntry> Trail { get; private set; } = [];
     public RunState State { get; private set; }
 
     /// <summary>The run notes the photo, so completing it can count the photos of each question.</summary>
-    public Result NotePhoto(Id<RunPhoto> photo, ItemKey item)
+    public Result NotePhoto(Id<RunPhoto> photo, ItemKey item, DateTimeOffset at, string by)
     {
         if (State is RunState.Completed or RunState.Cancelled) return Result.Success();
-        return Raise(new PhotoNoted(photo, item));
+        return Raise(new PhotoNoted(photo, item, at, by));
     }
 
-    public Result ForgetPhoto(Id<RunPhoto> photo)
+    public Result ForgetPhoto(Id<RunPhoto> photo, Option<Reason> reason, string? by, DateTimeOffset? at)
     {
         if (State is RunState.Completed or RunState.Cancelled || !Photos.Any(p => p.Photo == photo)) return Result.Success();
-        return Raise(new PhotoForgotten(photo));
+        return Raise(new PhotoForgotten(photo, WorkbookRules.ItemOf(Photos, photo), reason, at.ToOption(), by.ToOption()));
     }
 
     public static Result<Run> StartRun(Id<Checklist> checklist, Reference reference, PersonName performedBy, Checklist checklistAggregate, string actor, DateTimeOffset now)
@@ -43,36 +48,41 @@ public partial class Run : AggregateRoot<Run>
         return run;
     }
 
-    public Result AnswerItem(ItemKey item, AnswerValue value, Option<Note> note, string actor, DateTimeOffset now)
+    public Result AnswerItem(ItemKey item, AnswerValue value, Option<Note> note, Option<Reason> reason, string actor, DateTimeOffset now)
     {
         if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
+        if (WorkbookRules.Repeats(Answers, item, value, note)) return Result.Success();
         if (!WorkbookRules.HasItem(Definition, item)) return Invalid.Field("item", RunErrors.UnknownItem);
         if (!WorkbookRules.Fits(Definition, item, value)) return Invalid.Field("value", RunErrors.AnswerInvalid);
         if (!(!WorkbookRules.Deviates(Definition, item, value) || note.IsSome)) return Invalid.Field("note", RunErrors.NoteRequired);
+        if (!(!WorkbookRules.Overwrites(Definition, Answers, item, value, note) || reason.IsSome)) return Invalid.Field("reason", RunErrors.ReasonRequired);
+        if (WorkbookRules.Overwrites(Definition, Answers, item, value, note) && reason.IsSome) Raise(new AnswerWithdrawn(item, reason.GetValueOrThrow(), now, actor));
         if (Answers.Any(a => a.Item == item)) Raise(new Cleared(item));
         return Raise(new Answered(item, value, note, WorkbookRules.Deviates(Definition, item, value), now, actor));
     }
 
-    public Result ClearAnswer(ItemKey item)
+    public Result ClearAnswer(ItemKey item, Option<Reason> reason, string actor, DateTimeOffset now)
     {
         if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
         if (!Answers.Any(a => a.Item == item)) return Result.Success();
+        if (reason.IsNone) return Invalid.Field("reason", RunErrors.ReasonRequired);
+        if (reason.IsSome) Raise(new AnswerWithdrawn(item, reason.GetValueOrThrow(), now, actor));
         return Raise(new Cleared(item));
     }
 
-    public Result CompleteRun(DateTimeOffset now)
+    public Result CompleteRun(string actor, DateTimeOffset now)
     {
         if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
         if (State.RequireTransitionTo(RunState.Completed).TryGetValue(out Violation? notAllowed)) return notAllowed;
         if (!WorkbookRules.IsComplete(Definition, Answers, Photos)) return Error.Conflict(RunErrors.Incomplete);
-        return Raise(new Completed(now));
+        return Raise(new Completed(now, actor));
     }
 
-    public Result CancelRun(Reason reason)
+    public Result CancelRun(Reason reason, string actor, DateTimeOffset now)
     {
         if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
         if (State.RequireTransitionTo(RunState.Cancelled).TryGetValue(out Violation? notAllowed)) return notAllowed;
-        return Raise(new Cancelled(reason));
+        return Raise(new Cancelled(reason, actor, now));
     }
 
     public int AnswerCount => Answers.Count;

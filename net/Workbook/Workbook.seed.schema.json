@@ -337,12 +337,18 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "The name of a Run an earlier step created."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
                   }
                 },
                 "additionalProperties": false,
                 "required": [
                   "runPhoto",
-                  "run"
+                  "run",
+                  "reason"
                 ]
               },
               "as": {
@@ -380,13 +386,22 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "by": {
+                    "type": "string"
                   }
                 },
                 "additionalProperties": false,
                 "required": [
                   "run",
                   "photo",
-                  "item"
+                  "item",
+                  "at",
+                  "by"
                 ]
               },
               "as": {
@@ -418,6 +433,27 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "The name of a RunPhoto an earlier step created."
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
                   }
                 },
                 "additionalProperties": false,
@@ -511,6 +547,14 @@
                     ],
                     "minLength": 1,
                     "maxLength": 2000
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 1000
                   }
                 },
                 "additionalProperties": false,
@@ -549,6 +593,14 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 1000
                   }
                 },
                 "additionalProperties": false,

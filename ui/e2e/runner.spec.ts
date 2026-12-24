@@ -22,6 +22,15 @@ async function typeAnswer(page: Page, key: string, value: string): Promise<void>
     await expect(item(page, key).getByText(`✓ ${value}`)).toBeVisible();
 }
 
+// a saved answer changes only with a reason: the dialog asks for it
+async function giveReason(page: Page, reason: string): Promise<void> {
+    const dialog = page.getByRole('dialog', { name: 'Why does it change?' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('textbox', { name: 'Reason for the change' }).fill(reason);
+    await dialog.getByRole('button', { name: 'Save the change' }).click();
+    await expect(dialog).toBeHidden();
+}
+
 async function choose(page: Page, key: string, choice: string): Promise<void> {
     const button = item(page, key).getByRole('button', { name: choice, exact: true });
     await button.click();
@@ -81,16 +90,26 @@ test('a worker fills in a checklist on a phone and downloads the PDF', async ({ 
     expect(pdf.suggestedFilename()).toMatch(/^ls-e2e-1.*\.pdf$/);
 });
 
-test('a changed answer replaces the earlier one and survives a reload', async ({ page }) => {
+test('a changed answer needs a reason, replaces the earlier one and survives a reload', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: /MÜ-88213/ }).click();
     await expect(page.getByRole('heading', { name: /Müller GmbH/, level: 1 })).toBeVisible();
+    const temperature = item(page, 'load-space-temperature');
+    await expect(temperature.getByText('Saved. A change asks for a reason.')).toBeVisible();
+    const saved = (await temperature.locator('.saved').textContent()) ?? '';
     // out of range: a deviation, which needs a note
-    await item(page, 'load-space-temperature').getByRole('textbox').first().fill('9');
-    await expect(item(page, 'load-space-temperature').getByText(/Deviation: expected 2 to 7 °C/)).toBeVisible();
-    await item(page, 'load-space-temperature').getByLabel('Note').fill('Cooling unit failed, goods refused.');
-    await item(page, 'load-space-temperature').getByRole('button', { name: 'Save' }).click();
-    await expect(item(page, 'load-space-temperature').getByText('✓ 9 °C')).toBeVisible();
+    await temperature.getByRole('textbox').first().fill('9');
+    await expect(temperature.getByText(/Deviation: expected 2 to 7 °C/)).toBeVisible();
+    await temperature.getByLabel('Note').fill('Cooling unit failed, goods refused.');
+    await temperature.getByRole('button', { name: 'Save' }).click();
+    // without a reason nothing changes: the saved answer shows again
+    await page.getByRole('button', { name: 'Keep the saved answer' }).click();
+    await expect(temperature.locator('.saved')).toHaveText(saved);
+    await temperature.getByRole('textbox').first().fill('9');
+    await temperature.getByLabel('Note').fill('Cooling unit failed, goods refused.');
+    await temperature.getByRole('button', { name: 'Save' }).click();
+    await giveReason(page, 'Read off the wrong display');
+    await expect(temperature.getByText('✓ 9 °C')).toBeVisible();
     await page.reload();
     await expect(item(page, 'load-space-temperature').getByText('✓ 9 °C')).toBeVisible();
     await expect(item(page, 'load-space-temperature')).toHaveClass(/deviation/);
@@ -150,6 +169,7 @@ test('a repeat asks per carton, and an answer shows a whole section with rows th
     await expect.poll(() => secondPhoto.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(640);
     // a photo removed is gone from the run
     await photos.getByRole('button', { name: 'Remove' }).first().click();
+    await giveReason(page, 'Blurred');
     await expect(photos.getByText('1 taken, 1 to 10 needed')).toBeVisible();
     await typeAnswer(page, 'what-the-photos-show', 'Crushed carton C-2');
     await tick(page, 'returns-booked-in-the-wms');
@@ -157,10 +177,19 @@ test('a repeat asks per carton, and an answer shows a whole section with rows th
 
     await page.getByRole('button', { name: 'Complete the checklist' }).click();
     await expect(page.getByText('Completed. The checklist is saved.').first()).toBeVisible();
-    await expect(page.getByText('Carton 2')).toBeVisible();
-    await expect(page.getByText('Crushed carton C-2')).toBeVisible();
+    await expect(page.getByText('Carton 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Crushed carton C-2').first()).toBeVisible();
+    // the audit trail: every step, the photo removed with its reason
+    const trail = page.getByRole('region', { name: 'Audit trail' });
+    await expect(trail.getByText('Photo removed: Photos of the damage')).toBeVisible();
+    await expect(trail.getByText('Reason: Blurred')).toBeVisible();
+    await expect(trail.getByText(/^Completed/)).toBeVisible();
     await page.screenshot({ path: 'test-results/phone-repeat-completed.png', fullPage: true });
     const download = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download PDF' }).click();
     await (await download).saveAs('test-results/returns.pdf');
+    const withChanges = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'PDF with changes and audit trail' }).click();
+    expect((await withChanges).suggestedFilename()).toMatch(/-with-changes\.pdf$/);
+    await (await withChanges).saveAs('test-results/returns-with-changes.pdf');
 });

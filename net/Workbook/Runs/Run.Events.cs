@@ -15,32 +15,58 @@ public partial class Run
         PerformedBy = e.PerformedBy;
         StartedBy = e.StartedBy;
         StartedAt = e.StartedAt;
+        Trail = [.. Trail, new TrailEntry(TrailAction.Started, e.StartedAt, e.StartedBy, Option.None, Option.None, Option.None, Option.None, Option.None)];
         State = RunState.InProgress;
     }
 
     public sealed record Answered(ItemKey Item, AnswerValue Value, Option<Note> Note, bool Deviation, DateTimeOffset At, string By) : Event;
-    private void On(Answered e) => Answers = [.. Answers, new Answer(e.Item, e.Value, e.Note, e.Deviation, e.At, e.By)];
+    private void On(Answered e)
+    {
+        Answers = [.. Answers, new Answer(e.Item, e.Value, e.Note, e.Deviation, e.At, e.By)];
+        Trail = [.. Trail, new TrailEntry(TrailAction.Answered, e.At, e.By, e.Item, e.Value, e.Note, Option.None, Option.None)];
+    }
+
+    /// <summary>A saved answer is withdrawn, with a reason: before it is changed (Cleared, Answered follow) or cleared (Cleared follows).</summary>
+    public sealed record AnswerWithdrawn(ItemKey Item, Reason Reason, DateTimeOffset At, string By) : Event;
+    private void On(AnswerWithdrawn e) => Trail = [.. Trail, new TrailEntry(TrailAction.Withdrawn, e.At, e.By, e.Item, Option.None, Option.None, Option.None, e.Reason)];
 
     public sealed record Cleared(ItemKey Item) : Event;
     private void On(Cleared e) => Answers = [.. Answers.Where(a => !(a.Item == e.Item))];
 
-    public sealed record PhotoNoted(Id<RunPhoto> Photo, ItemKey Item) : Event;
-    private void On(PhotoNoted e) => Photos = [.. Photos, new PhotoOf(e.Photo, e.Item)];
+    [EventType("run.photo_noted", 2)]
+    public sealed record PhotoNoted(Id<RunPhoto> Photo, ItemKey Item, Option<DateTimeOffset> At, Option<string> By) : Event;
+    private void On(PhotoNoted e)
+    {
+        Photos = [.. Photos, new PhotoOf(e.Photo, e.Item)];
+        Trail = [.. Trail, new TrailEntry(TrailAction.PhotoAdded, e.At, e.By, e.Item, Option.None, Option.None, e.Photo, Option.None)];
+    }
 
-    public sealed record PhotoForgotten(Id<RunPhoto> Photo) : Event;
-    private void On(PhotoForgotten e) => Photos = [.. Photos.Where(p => !(p.Photo == e.Photo))];
+    [EventType("run.photo_forgotten", 2)]
+    public sealed record PhotoForgotten(Id<RunPhoto> Photo, Option<ItemKey> Item, Option<Reason> Reason, Option<DateTimeOffset> At, Option<string> By) : Event;
+    private void On(PhotoForgotten e)
+    {
+        Photos = [.. Photos.Where(p => !(p.Photo == e.Photo))];
+        Trail = [.. Trail, new TrailEntry(TrailAction.PhotoRemoved, e.At, e.By, e.Item, Option.None, Option.None, e.Photo, e.Reason)];
+    }
 
-    public sealed record Completed(Option<DateTimeOffset> CompletedAt) : Event;
+    [EventType("run.completed", 2)]
+    public sealed record Completed(Option<DateTimeOffset> CompletedAt, Option<string> CompletedBy) : Event;
     private void On(Completed e)
     {
         CompletedAt = e.CompletedAt;
+        CompletedBy = e.CompletedBy;
+        Trail = [.. Trail, new TrailEntry(TrailAction.Completed, e.CompletedAt, e.CompletedBy, Option.None, Option.None, Option.None, Option.None, Option.None)];
         State = RunState.Completed;
     }
 
-    public sealed record Cancelled(Option<Reason> CancelReason) : Event;
+    [EventType("run.cancelled", 2)]
+    public sealed record Cancelled(Option<Reason> CancelReason, Option<string> CancelledBy, Option<DateTimeOffset> CancelledAt) : Event;
     private void On(Cancelled e)
     {
         CancelReason = e.CancelReason;
+        CancelledBy = e.CancelledBy;
+        CancelledAt = e.CancelledAt;
+        Trail = [.. Trail, new TrailEntry(TrailAction.Cancelled, e.CancelledAt, e.CancelledBy, Option.None, Option.None, Option.None, Option.None, e.CancelReason)];
         State = RunState.Cancelled;
     }
 }

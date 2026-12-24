@@ -30,17 +30,17 @@ public static class WorkbookSeed
         new SeedCommand<ReactivateChecklist>("ReactivateChecklist", "Checklist", Json.GetTypeInfo<ReactivateChecklist>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["checklist"], Required = ["checklist"], References = [new("checklist", "Checklist")] },
         new SeedCommand<RemovePhoto>("RemovePhoto", "RunPhoto", Json.GetTypeInfo<RemovePhoto>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
-            { Members = ["runPhoto", "run"], Required = ["runPhoto", "run"], References = [new("runPhoto", "RunPhoto"), new("run", "Run")] },
+            { Members = ["runPhoto", "run", "reason"], Required = ["runPhoto", "run", "reason"], References = [new("runPhoto", "RunPhoto"), new("run", "Run")] },
         new SeedCommand<NotePhoto>("NotePhoto", "Run", Json.GetTypeInfo<NotePhoto>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
-            { Members = ["run", "photo", "item"], Required = ["run", "photo", "item"], References = [new("run", "Run"), new("photo", "RunPhoto")] },
+            { Members = ["run", "photo", "item", "at", "by"], Required = ["run", "photo", "item", "at", "by"], References = [new("run", "Run"), new("photo", "RunPhoto")] },
         new SeedCommand<ForgetPhoto>("ForgetPhoto", "Run", Json.GetTypeInfo<ForgetPhoto>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
-            { Members = ["run", "photo"], Required = ["run", "photo"], References = [new("run", "Run"), new("photo", "RunPhoto")] },
+            { Members = ["run", "photo", "reason", "by", "at"], Required = ["run", "photo"], References = [new("run", "Run"), new("photo", "RunPhoto")] },
         new SeedCommand<StartRun>("StartRun", "Run", Json.GetTypeInfo<StartRun>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["checklist", "reference", "performedBy"], Required = ["checklist", "reference", "performedBy"], References = [new("checklist", "Checklist")], Title = "reference" },
         new SeedCommand<AnswerItem>("AnswerItem", "Run", Json.GetTypeInfo<AnswerItem>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
-            { Members = ["run", "item", "value", "note"], Required = ["run", "item", "value"], References = [new("run", "Run")] },
+            { Members = ["run", "item", "value", "note", "reason"], Required = ["run", "item", "value"], References = [new("run", "Run")] },
         new SeedCommand<ClearAnswer>("ClearAnswer", "Run", Json.GetTypeInfo<ClearAnswer>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
-            { Members = ["run", "item"], Required = ["run", "item"], References = [new("run", "Run")] },
+            { Members = ["run", "item", "reason"], Required = ["run", "item"], References = [new("run", "Run")] },
         new SeedCommand<CompleteRun>("CompleteRun", "Run", Json.GetTypeInfo<CompleteRun>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["run"], Required = ["run"], References = [new("run", "Run")] },
         new SeedCommand<CancelRun>("CancelRun", "Run", Json.GetTypeInfo<CancelRun>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
