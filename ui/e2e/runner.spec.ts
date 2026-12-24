@@ -64,7 +64,17 @@ test('a worker fills in a checklist on a phone and downloads the PDF', async ({ 
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ') ?? ''}`)).toEqual([]);
 
     await typeAnswer(page, 'truck-licence-plate', 'HH-AB 123');
-    await typeAnswer(page, 'delivery-note-number', 'LS-E2E-1');
+    // the delivery note has a pattern: another answer is refused with what it means, until it fits
+    await expect(
+        item(page, 'delivery-note-number').getByText('Answer with: LS-, the year and five digits'),
+    ).toBeVisible();
+    await item(page, 'delivery-note-number').getByRole('textbox').fill('LS-E2E-1');
+    await item(page, 'delivery-note-number').getByRole('button', { name: 'Save' }).click();
+    await expect(item(page, 'delivery-note-number').getByRole('alert')).toHaveText(
+        'This doesn’t fit: LS-, the year and five digits, e.g. LS-2026-04711.',
+    );
+    await item(page, 'delivery-note-number').screenshot({ path: 'test-results/phone-pattern-refused.png' });
+    await typeAnswer(page, 'delivery-note-number', 'LS-2026-00001');
     // a seal that is not intact shows the items below it and asks for a note
     await item(page, 'seal-intact').getByRole('button', { name: 'No', exact: true }).click();
     await expect(item(page, 'seal-intact').getByText(/Deviation: expected yes/)).toBeVisible();
@@ -162,6 +172,12 @@ test('a GS1 label fills SSCC, batch and best before of its own pallet', async ({
     await expect(page.locator('[id="item-pallet.1.sscc"]').getByText('✓')).toHaveCount(0);
     // the SSCC is unique: pallet 1 with pallet 2's SSCC is a deviation that needs a note
     const first = page.locator('[id="item-pallet.1.sscc"]');
+    // check GS1: the rule shows, and a mistyped digit is refused (by the phone; the server would refuse it too)
+    await expect(first.getByText('Answer with: a valid GS1 check digit')).toBeVisible();
+    await first.getByRole('textbox').first().fill('340123450000000025');
+    await first.getByRole('button', { name: 'Save' }).click();
+    await expect(first.getByRole('alert')).toHaveText('The check digit is wrong. Scan or type it again.');
+    await first.screenshot({ path: 'test-results/phone-check-digit.png' });
     // the warning shows while it is typed, and only a note saves it
     await first.getByRole('textbox').first().fill('340123450000000024');
     await expect(first.getByText('Pallet 2 has this answer already.', { exact: false })).toBeVisible();

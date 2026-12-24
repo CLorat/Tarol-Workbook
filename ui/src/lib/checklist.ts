@@ -56,6 +56,21 @@ export interface Item {
     split?: Split;
     /** Whether its answer differs in every instance of its repeats (written only when true). */
     unique?: boolean;
+    /** For a text or a scan: the format its answer has, or is expected to have (W-23). */
+    format?: Format;
+    /** For a text or a scan: the check digit its answer carries. */
+    check?: 'gs1' | 'iso6346' | 'iban';
+    digits?: boolean;
+    capitals?: boolean;
+}
+
+/** A text's format: masks (`like "AA-9999"`) or a pattern, whole and case ignored. */
+export interface Format {
+    kind: 'Like' | 'Pattern';
+    written: string[];
+    pattern: string;
+    description?: string;
+    expected: boolean;
 }
 
 export interface Section {
@@ -332,7 +347,7 @@ export function fits(item: Item, value: string): boolean {
             return false;
         case 'Text':
         case 'Scan':
-            return value.trim() !== '';
+            return value.trim() !== '' && problems(item, value).length === 0;
         case 'Date':
             return day.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
         case 'OneOf':
@@ -376,8 +391,74 @@ export function deviates(item: Item, value: string): boolean {
         case 'YesNo':
         case 'OneOf':
             return item.expect.length > 0 && !item.expect.includes(value);
+        case 'Text':
+        case 'Scan':
+            return item.format?.expected === true && !matches(item.format, value);
         default:
             return false;
+    }
+}
+
+const compiled = new Map<string, RegExp>();
+
+/** Whether a text is in a format: the whole text without its surrounding spaces, case ignored (TextChecks.Matches). */
+export function matches(format: Format, value: string): boolean {
+    let regex = compiled.get(format.pattern);
+    if (regex === undefined) {
+        regex = new RegExp(`^(?:${format.pattern})$`, 'iu');
+        compiled.set(format.pattern, regex);
+    }
+    return regex.test(value.trim());
+}
+
+/** A text's check that refuses it (TextChecks.Problems): length, digits, capitals, check, format. */
+export type Problem = 'length' | 'digits' | 'capitals' | 'check' | 'format';
+
+/** What a text or a scan doesn't meet of the checks that refuse an answer; none when it fits. */
+export function problems(item: Item, value: string): Problem[] {
+    const found: Problem[] = [];
+    const text = value.trim();
+    const length = [...new Intl.Segmenter().segment(text)].length;
+    if ((item.min !== undefined && length < item.min) || (item.max !== undefined && length > item.max))
+        found.push('length');
+    if (item.digits && !/^[0-9]*$/.test(text)) found.push('digits');
+    if (item.capitals && /\p{Ll}/u.test(text)) found.push('capitals');
+    if (item.check !== undefined && !checkDigitHolds(item.check, text)) found.push('check');
+    if (item.format !== undefined && !item.format.expected && !matches(item.format, text)) found.push('format');
+    return found;
+}
+
+/** Whether a text's check digit is right, spaces left out (TextChecks.CheckDigitHolds). */
+export function checkDigitHolds(check: 'gs1' | 'iso6346' | 'iban', value: string): boolean {
+    const text = value.replaceAll(' ', '').toUpperCase();
+    switch (check) {
+        case 'gs1': {
+            if (![8, 12, 13, 14, 17, 18].includes(text.length) || !/^[0-9]+$/.test(text)) return false;
+            let sum = 0;
+            for (let i = text.length - 2; i >= 0; i--)
+                sum += Number(text[i]) * ((text.length - 2 - i) % 2 === 0 ? 3 : 1);
+            return (10 - (sum % 10)) % 10 === Number(text[text.length - 1]);
+        }
+        case 'iso6346': {
+            if (!/^[A-Z]{3}[UJZ][0-9]{7}$/.test(text)) return false;
+            let sum = 0;
+            for (let i = 0; i < 10; i++) {
+                const c = text.charCodeAt(i);
+                let v = c <= 57 ? c - 48 : 10 + (c - 65);
+                if (c > 57 && v > 10) v += Math.floor((v - 1) / 10);
+                sum += v * 2 ** i;
+            }
+            return (sum % 11) % 10 === Number(text[10]);
+        }
+        case 'iban': {
+            if (text.length < 15 || text.length > 34 || !/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(text)) return false;
+            let rest = 0;
+            for (const c of text.slice(4) + text.slice(0, 4)) {
+                const digits = /[0-9]/.test(c) ? c : String(c.charCodeAt(0) - 55);
+                for (const d of digits) rest = (rest * 10 + Number(d)) % 97;
+            }
+            return rest === 1;
+        }
     }
 }
 
@@ -517,7 +598,31 @@ export function expected(item: Item): string | null {
         return null;
     }
     if ((item.kind === 'YesNo' || item.kind === 'OneOf') && item.expect.length > 0) return item.expect.join(' or ');
+    if (item.format?.expected) return formatText(item.format);
     return null;
+}
+
+/** A format as a worker reads it: `like AA-9999 or AAA-999`, or what the pattern means. */
+export function formatText(format: Format): string {
+    return format.kind === 'Like' ? `like ${format.written.join(' or ')}` : (format.description ?? format.pattern);
+}
+
+const checkNames = { gs1: 'GS1', iso6346: 'ISO 6346', iban: 'IBAN' } as const;
+
+/** What a text or a scan must be to be saved, as a worker reads it; empty when anything goes. Capitals are written for them. */
+export function textRules(item: Item): string[] {
+    if (item.kind !== 'Text' && item.kind !== 'Scan') return [];
+    const rules: string[] = [];
+    if (item.format && !item.format.expected) rules.push(formatText(item.format));
+    if (item.kind === 'Text') {
+        if (item.min !== undefined && item.min === item.max) rules.push(`exactly ${item.min} characters`);
+        else if (item.min !== undefined && item.max !== undefined) rules.push(`${item.min} to ${item.max} characters`);
+        else if (item.min !== undefined) rules.push(`at least ${item.min} characters`);
+        else if (item.max !== undefined) rules.push(`at most ${item.max} characters`);
+    }
+    if (item.digits) rules.push('digits only');
+    if (item.check) rules.push(`a valid ${checkNames[item.check]} check digit`);
+    return rules;
 }
 
 /** An answer as a person reads it. */

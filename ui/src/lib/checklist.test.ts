@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import repeatsJson from './fixtures/repeats.json';
 import splitJson from './fixtures/split.json';
+import textChecksJson from './fixtures/text-checks.json';
 import {
     allItems,
     deviates,
@@ -434,4 +435,22 @@ describe('duplicateOf', () => {
         answers.set('pallet.2.label', { value: 'C-1', note: 'Relabelled' });
         expect(open(definition, answers).unexplained).toEqual([]);
     });
+});
+
+describe('text checks', () => {
+    // the server writes these cases with its own verdicts (TextChecksTests.ThePhonesTestsDecideTheSameCases)
+    const cases = textChecksJson as unknown as {
+        spec: string;
+        item: Item;
+        value: string;
+        fits: boolean;
+        deviates: boolean;
+    }[];
+
+    it.each(cases.map((c) => [c.spec, c.value, c] as const))(
+        '%s: %s decides as the server does',
+        (_spec, _value, c) => {
+            expect([fits(c.item, c.value), deviates(c.item, c.value)]).toEqual([c.fits, c.deviates]);
+        },
+    );
 });

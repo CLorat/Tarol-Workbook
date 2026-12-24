@@ -105,6 +105,12 @@ public static partial class ChecklistParser
     [GeneratedRegex(@"^(?<from>[1-9]\d*)(?:-(?<to>[1-9]\d*)?)?$")]
     private static partial Regex Positions();
 
+    [GeneratedRegex(@"^(?<expect>expect\s+)?(?<how>like|pattern)\s+(?<rest>.*)$", RegexOptions.IgnoreCase)]
+    private static partial Regex FormatPart();
+
+    [GeneratedRegex(@"^""(?<pattern>[^""]*)""\s*(?:\((?<description>[^()]*)\))?$")]
+    private static partial Regex PatternText();
+
     [GeneratedRegex(@"^\d{0,3}[A-Z]$")]
     private static partial Regex Identifier();
 
@@ -585,7 +591,7 @@ public static partial class ChecklistParser
         // text / number °C 2..8, optional / ok / damaged, expect ok / many of a / b, #key: returns false after an error
         private bool Spec(ItemBuilder item, string spec, int line)
         {
-            var parts = spec.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var parts = Parts(spec);
             var typed = false;
             var required = false;
             string? expect = null;
@@ -605,6 +611,37 @@ public static partial class ChecklistParser
                 if (lower == "unique")
                 {
                     item.Unique = true;
+                    continue;
+                }
+                if (lower is "digits" or "capitals")
+                {
+                    if (lower == "digits")
+                        item.Digits = true;
+                    else
+                        item.Capitals = true;
+                    continue;
+                }
+                if (lower.StartsWith("check ", StringComparison.Ordinal))
+                {
+                    var name = lower[6..].Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+                    item.Check = TextChecks.CheckDigits.Select(c => c.Check).FirstOrDefault(c => c == name);
+                    if (item.Check is null)
+                    {
+                        Error(line, $"\"{part[6..].Trim()}\" is no check digit: check GS1, check ISO 6346 (containers) or check IBAN.");
+                        return false;
+                    }
+                    continue;
+                }
+                if (FormatPart().Match(part) is { Success: true } formatPart)
+                {
+                    if (item.Format is not null)
+                    {
+                        Error(line, "A question has one format: like \"AA-9999\" / \"AAA-999\", or one pattern.");
+                        return false;
+                    }
+                    item.Format = FormatOf(formatPart, line);
+                    if (item.Format is null)
+                        return false;
                     continue;
                 }
                 if (part.StartsWith('#'))
@@ -642,7 +679,7 @@ public static partial class ChecklistParser
                 if (!Kind(item, part, line))
                     return false;
             }
-            if (!typed && parts.Length > 0)
+            if (!typed && parts.Count > 0)
                 item.Kind = ItemKind.Check;
             if (required && item.Optional)
             {
@@ -655,6 +692,11 @@ public static partial class ChecklistParser
             if (item.Unique && item.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
             {
                 Error(line, "Only a text, a scan, a number, a count or a date is unique: SSCC: scan, unique.");
+                return false;
+            }
+            if ((item.Format is not null || item.Check is not null || item.Digits || item.Capitals) && item.Kind is not (ItemKind.Text or ItemKind.Scan))
+            {
+                Error(line, "Only a text or a scan takes a format, a check digit, digits or capitals: Trailer: text, like \"AA-9999\".");
                 return false;
             }
             if (item.Split is not null && item.Kind != ItemKind.Scan)
@@ -694,6 +736,68 @@ public static partial class ChecklistParser
                 }
             }
             return true;
+        }
+
+        // the parts of a spec: separated by commas outside double quotes and brackets (a pattern, a separator or what a
+        // pattern means may hold a comma)
+        private static List<string> Parts(string spec)
+        {
+            var parts = new List<string>();
+            var start = 0;
+            var quoted = false;
+            var depth = 0;
+            for (var i = 0; i <= spec.Length; i++)
+            {
+                if (i < spec.Length && spec[i] == '"')
+                    quoted = !quoted;
+                else if (i < spec.Length && !quoted && spec[i] == '(')
+                    depth++;
+                else if (i < spec.Length && !quoted && spec[i] == ')' && depth > 0)
+                    depth--;
+                if (i == spec.Length || (spec[i] == ',' && !quoted && depth == 0))
+                {
+                    var part = spec[start..i].Trim();
+                    if (part.Length > 0)
+                        parts.Add(part);
+                    start = i + 1;
+                }
+            }
+            return parts;
+        }
+
+        // like "AA-9999" / "AAA-999", expect like …, pattern "LS-\d{5}" (LS- and five digits), expect pattern …
+        private Format? FormatOf(Match part, int line)
+        {
+            var expected = part.Groups["expect"].Success;
+            var rest = part.Groups["rest"].Value.Trim();
+            if (part.Groups["how"].Value.Equals("like", StringComparison.OrdinalIgnoreCase))
+            {
+                var masks = new List<string>();
+                foreach (var written in Slash().Split(rest).Select(m => m.Trim()))
+                {
+                    if (written.Length < 3 || written[0] != '"' || written[^1] != '"' || written[1..^1].Contains('"', StringComparison.Ordinal))
+                    {
+                        Error(line, "Masks are in double quotes, separated by /: like \"AA-9999\" / \"AAA-999\" (A a letter, 9 a digit, # either, * anything).");
+                        return null;
+                    }
+                    masks.Add(written[1..^1]);
+                }
+                return new Format(FormatKind.Like, masks, TextChecks.MaskPattern(masks), null, expected);
+            }
+            var pattern = PatternText().Match(rest);
+            if (!pattern.Success)
+            {
+                Error(line, "A pattern is in double quotes, what it means in brackets after it: pattern \"LS-\\d{5}\" (LS- and five digits).");
+                return null;
+            }
+            var text = pattern.Groups["pattern"].Value;
+            if (TextChecks.PatternMistake(text) is { } mistake)
+            {
+                Error(line, mistake);
+                return null;
+            }
+            var description = pattern.Groups["description"].Success ? pattern.Groups["description"].Value.Trim().Trim('"').Trim() : null;
+            return new Format(FormatKind.Pattern, [text], text, string.IsNullOrEmpty(description) ? null : description, expected);
         }
 
         // split by ";" into SSCC / - / Best before / ..., split GS1 into SSCC (00) / Batch (10): the questions are found once
@@ -896,6 +1000,9 @@ public static partial class ChecklistParser
                 case "text" when words.Length == 1:
                     item.Kind = ItemKind.Text;
                     return true;
+                case "text" when words.Length == 2:
+                    item.Kind = ItemKind.Text;
+                    return Length(item, words[1], line);
                 case "date" when words.Length == 1:
                     item.Kind = ItemKind.Date;
                     return true;
@@ -909,7 +1016,10 @@ public static partial class ChecklistParser
                 case "count":
                     item.Kind = words[0].Equals("count", StringComparison.OrdinalIgnoreCase) ? ItemKind.Count : ItemKind.Number;
                     return Measure(item, words.Skip(1).ToList(), line);
-                case "check" or "tick" or "text" or "date":
+                case "text":
+                    Error(line, "A text takes its length, in characters: text 6..10, text 18.");
+                    return false;
+                case "check" or "tick" or "date":
                     Error(line, $"{words[0]} takes nothing more; a unit and a range belong to a number: number °C 2..8.");
                     return false;
             }
@@ -957,6 +1067,32 @@ public static partial class ChecklistParser
                 return false;
             }
             item.Options.AddRange(options);
+            return true;
+        }
+
+        // text 6..10, text 18: how many characters, in whole numbers
+        private bool Length(ItemBuilder item, string word, int line)
+        {
+            if (int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var exactly) && exactly > 0)
+            {
+                (item.Min, item.Max) = (exactly, exactly);
+                return true;
+            }
+            var range = Range().Match(word);
+            if (!range.Success || word == ".."
+                || (range.Groups[1].Success && !int.TryParse(range.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                || (range.Groups[2].Success && !int.TryParse(range.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
+            {
+                Error(line, $"\"{word}\" is no length: a text takes whole numbers of characters, text 6..10, text 18 or text ..35.");
+                return false;
+            }
+            item.Min = range.Groups[1].Success ? Number(range.Groups[1].Value) : null;
+            item.Max = range.Groups[2].Success ? Number(range.Groups[2].Value) : null;
+            if (item.Min > item.Max)
+            {
+                Error(line, $"The range starts above its end: {word}.");
+                return false;
+            }
             return true;
         }
 
@@ -1088,10 +1224,14 @@ public static partial class ChecklistParser
         public int Line { get; } = line;
         public PendingSplit? Split { get; set; }
         public bool Unique { get; set; }
+        public Format? Format { get; set; }
+        public string? Check { get; set; }
+        public bool Digits { get; set; }
+        public bool Capitals { get; set; }
         public Split? Built { get; set; }
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals);
     }
 }
 

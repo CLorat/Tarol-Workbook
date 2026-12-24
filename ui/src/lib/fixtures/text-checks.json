@@ -1,0 +1,773 @@
+[
+  {
+    "spec": "text, like \"AA-9999\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "AA-9999"
+        ],
+        "pattern": "\\p{L}\\p{L}-[0-9][0-9][0-9][0-9]",
+        "expected": false
+      }
+    },
+    "value": "GR-4711",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"AA-9999\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "AA-9999"
+        ],
+        "pattern": "\\p{L}\\p{L}-[0-9][0-9][0-9][0-9]",
+        "expected": false
+      }
+    },
+    "value": "gr-4711",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"AA-9999\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "AA-9999"
+        ],
+        "pattern": "\\p{L}\\p{L}-[0-9][0-9][0-9][0-9]",
+        "expected": false
+      }
+    },
+    "value": " GR-4711 ",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"AA-9999\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "AA-9999"
+        ],
+        "pattern": "\\p{L}\\p{L}-[0-9][0-9][0-9][0-9]",
+        "expected": false
+      }
+    },
+    "value": "GR4711",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"AA-9999\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "AA-9999"
+        ],
+        "pattern": "\\p{L}\\p{L}-[0-9][0-9][0-9][0-9]",
+        "expected": false
+      }
+    },
+    "value": "GR-471",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"AA-9999\" / \"AAA-999\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "AA-9999",
+          "AAA-999"
+        ],
+        "pattern": "\\p{L}\\p{L}-[0-9][0-9][0-9][0-9]|\\p{L}\\p{L}\\p{L}-[0-9][0-9][0-9]",
+        "expected": false
+      }
+    },
+    "value": "MÜL-123",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"LS-*\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "LS-*"
+        ],
+        "pattern": "LS-.*",
+        "expected": false
+      }
+    },
+    "value": "LS-anything at all",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"9999 AA\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "9999 AA"
+        ],
+        "pattern": "[0-9][0-9][0-9][0-9] +\\p{L}\\p{L}",
+        "expected": false
+      }
+    },
+    "value": "1234   AB",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"##-9\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "##-9"
+        ],
+        "pattern": "[\\p{L}0-9][\\p{L}0-9]-[0-9]",
+        "expected": false
+      }
+    },
+    "value": "A1-2",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"A.9\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "A.9"
+        ],
+        "pattern": "\\p{L}\\.[0-9]",
+        "expected": false
+      }
+    },
+    "value": "AX9",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"\\A9\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "\\A9"
+        ],
+        "pattern": "A[0-9]",
+        "expected": false
+      }
+    },
+    "value": "A9",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, like \"\\A9\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "\\A9"
+        ],
+        "pattern": "A[0-9]",
+        "expected": false
+      }
+    },
+    "value": "B9",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, pattern \"LS-\\d{5}(-\\d)?\" (LS- and five digits)",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Pattern",
+        "written": [
+          "LS-\\d{5}(-\\d)?"
+        ],
+        "pattern": "LS-\\d{5}(-\\d)?",
+        "description": "LS- and five digits",
+        "expected": false
+      }
+    },
+    "value": "LS-12345-1",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, pattern \"LS-\\d{5}(-\\d)?\" (LS- and five digits)",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Pattern",
+        "written": [
+          "LS-\\d{5}(-\\d)?"
+        ],
+        "pattern": "LS-\\d{5}(-\\d)?",
+        "description": "LS- and five digits",
+        "expected": false
+      }
+    },
+    "value": "LS-12345-",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, pattern \"[0-9]{2,4}\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Pattern",
+        "written": [
+          "[0-9]{2,4}"
+        ],
+        "pattern": "[0-9]{2,4}",
+        "expected": false
+      }
+    },
+    "value": "123",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, pattern \"a|b\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Pattern",
+        "written": [
+          "a|b"
+        ],
+        "pattern": "a|b",
+        "expected": false
+      }
+    },
+    "value": "ab",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text 6..10",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "min": 6,
+      "max": 10,
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1
+    },
+    "value": "12345",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text 6..10",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "min": 6,
+      "max": 10,
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1
+    },
+    "value": "123456",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text 6..10",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "min": 6,
+      "max": 10,
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1
+    },
+    "value": "12345678901",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text 18",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "min": 18,
+      "max": 18,
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1
+    },
+    "value": "Ä23456789012345678",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text ..3",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "max": 3,
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1
+    },
+    "value": "abcd",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, digits",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "digits": true
+    },
+    "value": "0815",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, digits",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "digits": true
+    },
+    "value": "08 15",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, capitals",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "capitals": true
+    },
+    "value": "AB-12",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, capitals",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "capitals": true
+    },
+    "value": "Ab-12",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "scan, check GS1",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Scan",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "check": "gs1"
+    },
+    "value": "340123450000000017",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "scan, check GS1",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Scan",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "check": "gs1"
+    },
+    "value": "340123450000000018",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "scan, check GS1",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Scan",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "check": "gs1"
+    },
+    "value": "4006381333931",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "scan, check GS1",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Scan",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "check": "gs1"
+    },
+    "value": "4006381333932",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, check ISO 6346",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "check": "iso6346"
+    },
+    "value": "CSQU3054383",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, check ISO 6346",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "check": "iso6346"
+    },
+    "value": "CSQU3054384",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, check ISO 6346",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "check": "iso6346"
+    },
+    "value": "MSCU 1234565",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, check IBAN",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "check": "iban"
+    },
+    "value": "DE89 3704 0044 0532 0130 00",
+    "fits": true,
+    "deviates": false
+  },
+  {
+    "spec": "text, check IBAN",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "check": "iban"
+    },
+    "value": "DE89 3704 0044 0532 0130 01",
+    "fits": false,
+    "deviates": false
+  },
+  {
+    "spec": "text, expect like \"AA-9999\"",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Like",
+        "written": [
+          "AA-9999"
+        ],
+        "pattern": "\\p{L}\\p{L}-[0-9][0-9][0-9][0-9]",
+        "expected": true
+      }
+    },
+    "value": "foreign 12",
+    "fits": true,
+    "deviates": true
+  },
+  {
+    "spec": "text, expect pattern \"LS-[0-9]{5}\" (LS- and five digits)",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Pattern",
+        "written": [
+          "LS-[0-9]{5}"
+        ],
+        "pattern": "LS-[0-9]{5}",
+        "description": "LS- and five digits",
+        "expected": true
+      }
+    },
+    "value": "LS-123",
+    "fits": true,
+    "deviates": true
+  },
+  {
+    "spec": "text, expect pattern \"LS-[0-9]{5}\" (LS- and five digits)",
+    "item": {
+      "key": "answer",
+      "label": "Answer",
+      "kind": "Text",
+      "options": [],
+      "expect": [],
+      "optional": false,
+      "children": [],
+      "line": 1,
+      "format": {
+        "kind": "Pattern",
+        "written": [
+          "LS-[0-9]{5}"
+        ],
+        "pattern": "LS-[0-9]{5}",
+        "description": "LS- and five digits",
+        "expected": true
+      }
+    },
+    "value": "ls-12345",
+    "fits": true,
+    "deviates": false
+  }
+]

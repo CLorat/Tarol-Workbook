@@ -28,6 +28,7 @@
 | `unique` in a For each: a duplicate is a deviation with a note; the reference is scanned on the start form | done; parser tests, the duplicate rule on both sides with the same cases, model tests, a report test, e2e (pallet 1 with pallet 2's SSCC needs a note; a scanner's Enter moves from the reference to the name) [verified] (W-21) |
 | The first format (`- Question {kind}`) removed: no v1 parser, no Convert banner, no AI conversion | done; a dash line is a mistake (parser and AI tests; disabling the rule fails both), e2e [verified] (W-22) |
 | A split scan is a helper: optional unless `required` | done; parser tests (default, `optional`, `required`, both a mistake), completing without the scan, e2e hint; dropping the default fails 13 [verified] (W-20a) |
+| What a text looks like: `like`, `pattern`, `expect like/pattern`, `text 6..10`, `check GS1/ISO 6346/IBAN`, `digits`, `capitals` | done; 40 shared cases decided alike by server and phone; breaking GS1, format or length fails tests on each side; seed examples; e2e [verified] (W-23) |
 
 ## Not yet
 

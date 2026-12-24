@@ -183,6 +183,25 @@ public sealed record Split(SplitFormat Format, IReadOnlyList<SplitPart> Into, st
     public bool Tagged => Format != SplitFormat.Separated;
 }
 
+/// <summary>How a format is written.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<FormatKind>))]
+public enum FormatKind
+{
+    /// <summary>Masks: <c>like "AA-9999" / "AAA-999"</c>.</summary>
+    Like,
+
+    /// <summary>A regular expression: <c>pattern "LS-\d{5}" ("LS- and five digits")</c>.</summary>
+    Pattern,
+}
+
+/// <summary>The format a text's or a scan's answer has (refused otherwise) or is expected to have (a deviation otherwise).</summary>
+/// <param name="Kind">How it is written.</param>
+/// <param name="Written">The masks, or the one pattern, as written.</param>
+/// <param name="Pattern">The regular expression both sides match, whole and case ignored (the masks' or the one written).</param>
+/// <param name="Description">What the worker reads for a pattern (<c>LS- and five digits</c>); <see langword="null"/>: the masks or the pattern.</param>
+/// <param name="Expected">Whether it is only expected: another answer is a deviation, not refused.</param>
+public sealed record Format(FormatKind Kind, IReadOnlyList<string> Written, string Pattern, string? Description, bool Expected);
+
 /// <summary>One line of a checklist a worker answers.</summary>
 /// <param name="Key">The item's key: unique in the checklist, kept across versions while the label stays (or set with <c>#key</c>).</param>
 /// <param name="Label">What the worker reads.</param>
@@ -202,6 +221,10 @@ public sealed record Split(SplitFormat Format, IReadOnlyList<SplitPart> Into, st
 /// <param name="Line">The line of the checklist's text it is written on.</param>
 /// <param name="Repeat">For a <see cref="ItemKind.Repeat"/>: what its instances follow.</param>
 /// <param name="Split">For a <see cref="ItemKind.Scan"/>: how one code fills other questions, or <see langword="null"/>.</param>
+/// <param name="Format">For a text or a scan: the format its answer has (<c>like "AA-9999"</c>) or is expected to have.</param>
+/// <param name="Check">For a text or a scan: the check digit its answer carries (<c>gs1</c>, <c>iso6346</c>, <c>iban</c>).</param>
+/// <param name="Digits">For a text or a scan: whether its answer is digits only.</param>
+/// <param name="Capitals">For a text or a scan: whether its answer is in capitals (the phone writes it so).</param>
 /// <param name="Unique">
 /// Whether its answer differs in every instance of its repeats (<c>SSCC: text, unique</c>): an answer an earlier instance gave
 /// already is a deviation, which needs a note.
@@ -222,7 +245,11 @@ public sealed record Item(
     int Line,
     Repeat? Repeat = null,
     Split? Split = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Unique = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Unique = false,
+    Format? Format = null,
+    string? Check = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Digits = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Capitals = false)
 {
     /// <summary>Whether a worker answers it: every kind but a group (a repeat answers with its number of rows).</summary>
     [JsonIgnore]
