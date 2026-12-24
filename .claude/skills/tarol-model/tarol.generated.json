@@ -3,21 +3,21 @@
   "files": {
     "SKILL.md": "7e3a1aa1b68fabf54ec6d7d962539540e59a9a1ee33b6aa5680701472419e5a0",
     "reference/access.md": "9776d5bad398f80ccac1d5b60309ade3523f2ff4871d6d51adbc19c3611287cb",
-    "reference/aggregates.md": "48c1a81b5aad184bb12570703ed205a99158ea35cf1f1965569cdc4fd4b87d7f",
+    "reference/aggregates.md": "3123efa497ca79def91575c0bbc51900261f6477efbcca5a3e63120b61557d69",
     "reference/calendars.md": "21b700145d65903a820187bd0e73148eb035409cb5e37b283c731cd34af92a76",
-    "reference/cannot-say.md": "c3eeed39b154653eaed27c1e16da36f2005c9c542f2e6b24514529f856e0d75b",
+    "reference/cannot-say.md": "78d93b46d49e955a68d10d55502bf5f0841ca85b579f56a74f3d4013033daa0d",
     "reference/choosing.md": "e97f3ddb76c4369e5e65b1f5a6985576dfcd1758c25f3967758040ac4575c388",
     "reference/commands.md": "f1f0f716c50510e7c783b7ad4abfca3fc14e96f7f2c4f570a0ab29cb879dd0d9",
-    "reference/expressions.md": "5a189e9a327a1eff39b561917bb63309cb73fbf9095b211a09d567ae7b1d17c0",
+    "reference/expressions.md": "bbbb235f4a720f1930e2066c87facf694271dc1b4149185ab957f1baad70abe2",
     "reference/files-and-types.md": "8b6d66e7fb7aa2283576e1eb84b992c47379a5a38c595b32cf923cc3ed33bcbe",
     "reference/findings.md": "7d5a3b26d9789a05d3a1cf688491fe979162536293490d07f9128a123f605095",
     "reference/lists.md": "76ff192a1ce7d40f641d1ea3f3a9ee76ddb5497e45f43a9f2f08a7940cb05697",
-    "reference/mistakes.md": "d518c9c4c70ed0f352a9f9a0929176a26f45734fc5514e024d8556318103fc5f",
+    "reference/mistakes.md": "77c19ac455343b525d255284cfb1b9f48d6eb69e98d804f4763144d7ef96d7ca",
     "reference/operations.md": "0304a0a016a5d8c2cacf75815a9234d37cd5eddef8d00fb2eb199da102678220",
     "reference/photos.md": "04959d534385181ef22aadda81081fc0f5170da386dce3642b404af559e09e99",
     "reference/screens.md": "672b7fc11964008a5176b19be93dc63c0af891b6ef6ccd9713fe20fa0a961a0e",
-    "reference/search.md": "2649fc4b35d612448255e1a04e11927817dd752fa4531bb215ba2544a6ac0d52",
+    "reference/search.md": "46525879a1e955b50c807e81c9bcb681c23fbf36826c9486a09c4392f43e71fa",
     "reference/tasks.md": "64ade115f95e381e3b5c758d31d1b8295eb70472690ef67e25a22262a1a0cf54",
-    "reference/tests.md": "797c861e11fde71e42db4b38196fd4ba2205ef26c6548966900da2712737f6f6"
+    "reference/tests.md": "9d6a3e424061130eacd28129695ba343fa770960facd7b0ffbf474e4c4e25225"
   }
 }
