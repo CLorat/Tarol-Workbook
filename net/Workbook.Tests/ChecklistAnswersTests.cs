@@ -101,7 +101,7 @@ public sealed class ChecklistAnswersTests
         # Unloading
         Pallets: count 1..40
         For each pallet:
-          Label: scan Code 128 / QR code
+          Label: scan Code 128 / QR code, unique
           Condition: ok / damaged, expect ok
             If damaged:
               Photo of the damage: text
@@ -153,6 +153,35 @@ public sealed class ChecklistAnswersTests
           Quantity: count 1..99
           Condition: ok / damaged
         """;
+
+    // the same cases as checklist.test.ts' "duplicateOf": answers in the order given ("key=value;…"), the new answer, the earlier key
+    [Theory]
+    [InlineData("pallet.1.label=C-1", "pallet.2.label", "C-1", "pallet.1.label")]
+    [InlineData("pallet.1.label=C-1", "pallet.2.label", " c-1 ", "pallet.1.label")]
+    [InlineData("pallet.1.label=C-1", "pallet.2.label", "C-2", null)]
+    [InlineData("pallet.1.label=C-1", "pallet.1.label", "C-1", null)]
+    [InlineData("pallet.2.label=C-1;pallet.1.label=C-1", "pallet.2.label", "C-1", null)]
+    [InlineData("pallet.2.label=C-1;pallet.1.label=C-1", "pallet.1.label", "C-1", "pallet.2.label")]
+    [InlineData("document.cmr.number=7;document.delivery-note.number=7", "document.delivery-note.number", "7", null)]
+    [InlineData("seal.1.seal-number=S-1", "seal.2.seal-number", "S-1", null)]
+    public void AUniqueAnswerAnEarlierInstanceGaveIsADuplicate(string given, string key, string value, string? earlier)
+    {
+        var answers = given.Split(';').Select(p => p.Split('=')).Select(p => KeyValuePair.Create(p[0], p[1])).ToList();
+
+        Assert.Equal(earlier, ChecklistAnswers.DuplicateOf(Repeats, answers, key, value));
+        Assert.Equal(earlier is not null, ChecklistAnswers.Deviates(Repeats, answers, key, value));
+    }
+
+    [Fact]
+    public void ADuplicateNeedsANoteToComplete()
+    {
+        (string, string, bool)[] Run(bool noted) =>
+            [("pallets", "2", false), ("pallet.1.label", "C-1", false), ("pallet.1.condition", "ok", false),
+             ("pallet.2.label", "C-1", noted), ("pallet.2.condition", "ok", false), ("documents", "", false)];
+
+        Assert.False(ChecklistAnswers.IsComplete(Repeats, Run(noted: false)));
+        Assert.True(ChecklistAnswers.IsComplete(Repeats, Run(noted: true)));
+    }
 
     [Theory]
     [InlineData("repeats.json", RepeatsSource)]

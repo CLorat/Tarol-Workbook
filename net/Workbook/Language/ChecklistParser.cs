@@ -219,6 +219,8 @@ public static partial class ChecklistParser
             if (count == 0 && diagnostics.Count == 0)
                 Error(1, "A checklist needs at least one question: Delivery note number: text.");
             Splits();
+            foreach (var single in questions.Where(q => q.Unique && q.Scope.Count == 0))
+                Error(single.Line, $"\"{single.Label}\" is asked once, so it is unique anyway: unique belongs to a question in a For each (each pallet's SSCC).");
             foreach (var empty in sections.Where(s => s.Items.Count == 0 && s.Text is null && s.Title.Length > 0))
                 Error(empty.Line, $"The section \"{empty.Title}\" has no question.");
             foreach (var block in blocks.Where(b => !b.Filled))
@@ -604,6 +606,11 @@ public static partial class ChecklistParser
                 }
                 if (lower == "required")
                     continue;
+                if (lower == "unique")
+                {
+                    item.Unique = true;
+                    continue;
+                }
                 if (part.StartsWith('#'))
                 {
                     if (!KeyPart().IsMatch(part) || part.Length - 1 > MaxKeyLength)
@@ -641,6 +648,11 @@ public static partial class ChecklistParser
             }
             if (!typed && parts.Length > 0)
                 item.Kind = ItemKind.Check;
+            if (item.Unique && item.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
+            {
+                Error(line, "Only a text, a scan, a number, a count or a date is unique: SSCC: scan, unique.");
+                return false;
+            }
             if (item.Split is not null && item.Kind != ItemKind.Scan)
             {
                 Error(line, "Only a scan splits its code into other questions: scan QR code, split by \";\" into SSCC / Batch.");
@@ -1071,10 +1083,11 @@ public static partial class ChecklistParser
         public IReadOnlyList<ItemBuilder> Scope { get; set; } = [];
         public int Line { get; } = line;
         public PendingSplit? Split { get; set; }
+        public bool Unique { get; set; }
         public Split? Built { get; set; }
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique);
     }
 }
 

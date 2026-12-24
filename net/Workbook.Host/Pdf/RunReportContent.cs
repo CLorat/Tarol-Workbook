@@ -81,6 +81,7 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
         var withdrawn = changes ? Withdrawn(definition, run.Trail, Stamp) : new Dictionary<string, List<ReportChange>>(StringComparer.Ordinal);
         var answers = run.Answers.ToDictionary(a => a.Item.Value, StringComparer.Ordinal);
         var values = answers.ToDictionary(a => a.Key, a => a.Value.Value.Value, StringComparer.Ordinal);
+        var given = run.Answers.Select(a => KeyValuePair.Create(a.Item.Value, a.Value.Value)).ToList();
 
         var fields = new List<ReportField>
         {
@@ -137,7 +138,11 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
                     (item.Kind == ItemKind.Repeat ? $"{char.ToUpperInvariant(item.Repeat!.Noun[0])}{item.Repeat.Noun[1..]} rows added" : item.Label) + (item.Optional ? " (optional)" : ""),
                     answer is null ? "—" : Shown(item, answer.Value.Value),
                     answer is not null,
-                    answer is { Deviation: true } ? "DEVIATION" + Expected(item) : null,
+                    answer is { Deviation: true }
+                        ? ChecklistAnswers.DuplicateOf(definition, given, asked.Key, answer.Value.Value) is { } first
+                            ? $"DEVIATION (the same as in {Where(definition, first)})"
+                            : "DEVIATION" + Expected(item)
+                        : null,
                     NoteOf(answer),
                     answer is null ? (item.Optional || item.Kind == ItemKind.Repeat ? "not answered (optional)" : "not answered") : $"{Time(answer.At)} · {answer.By}",
                     Changes: withdrawn.GetValueOrDefault(asked.Key)));
@@ -232,9 +237,15 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
     {
         var parts = answerKey.Split('.');
         var label = definition.Find(parts[^1])?.Label ?? answerKey;
-        var instances = Enumerable.Range(0, parts.Length / 2)
-            .Select(i => $"{definition.Find(parts[2 * i])?.Repeat?.Noun ?? parts[2 * i]} {parts[(2 * i) + 1]}");
-        return string.Join(" · ", [label, .. instances]);
+        return parts.Length == 1 ? label : $"{label} · {Where(definition, answerKey)}";
+    }
+
+    // the instances an answer key is in: "pallet 3", "pallet 1 · carton 2"
+    private static string Where(ChecklistDefinition definition, string answerKey)
+    {
+        var parts = answerKey.Split('.');
+        return string.Join(" · ", Enumerable.Range(0, parts.Length / 2)
+            .Select(i => $"{definition.Find(parts[2 * i])?.Repeat?.Noun ?? parts[2 * i]} {parts[(2 * i) + 1]}"));
     }
 
     private static string? NoteOf(Answer? answer) =>

@@ -211,6 +211,19 @@ public sealed class ChecklistParserTests
     }
 
     [Fact]
+    public void AUniqueQuestionInAForEachIsReadAndPrintedBack()
+    {
+        var definition = ChecklistParser.Parse("For each pallet:\n  SSCC: scan, unique, optional\n  Weight: number kg").Definition!;
+
+        Assert.True(definition.Find("sscc")!.Unique);
+        Assert.False(definition.Find("weight")!.Unique);
+        Assert.Contains("  SSCC: scan, unique, optional\n", ChecklistPrinter.Print(definition), StringComparison.Ordinal);
+        // written only where it is set: the JSON of every other checklist stays as it was
+        Assert.Contains("\"unique\":true", definition.ToJson(), StringComparison.Ordinal);
+        Assert.DoesNotContain("\"unique\":false", definition.ToJson(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AScanSplitsItsCodeIntoOtherQuestionsInItsOwnInstance()
     {
         var definition = ChecklistParser.Parse("""
@@ -318,6 +331,8 @@ public sealed class ChecklistParserTests
     [InlineData("SSCC: scan\n  If deviation:\n    Why: text", 2, "expects no answer")]
     [InlineData("SSCC: scan\nIf SSCC is x:\n  Why: text", 2, "can look at a yes / no, a choice, a number or a count")]
     [InlineData("Label: text, split by \";\" into A / B\nA: text\nB: text", 1, "Only a scan splits")]
+    [InlineData("SSCC: scan, unique", 1, "is asked once, so it is unique anyway")]
+    [InlineData("For each pallet:\n  Intact: yes / no, unique", 2, "Only a text, a scan, a number, a count or a date is unique")]
     [InlineData("Label: scan, split into A / B\nA: text\nB: text", 1, "Say how the code holds its values")]
     [InlineData("Label: scan, split by \";\" into A\nA: text", 1, "Name the questions it fills")]
     [InlineData("Label: scan, split by \";\" into - / -", 1, "Name the questions it fills")]

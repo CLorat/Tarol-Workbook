@@ -81,6 +81,28 @@ test ADeviationWithANoteIsCounted {
   then list Runs row run { answerCount <- 1  deviations <- 1 }
 }
 
+test ASecondPalletWithTheSameSsccNeedsANote {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given SaveDraft { draft <- "Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n" } on inbound by ada
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "pallets"  value <- "2" } on run by kim
+  given AnswerItem { item <- "pallet.1.sscc"  value <- "340123450000000017" } on run by kim
+  when AnswerItem { item <- "pallet.2.sscc"  value <- "340123450000000017" } on run by kim
+  then error NoteRequired
+}
+
+test ASecondPalletWithTheSameSsccAndANoteIsCounted {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given SaveDraft { draft <- "Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n" } on inbound by ada
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "pallets"  value <- "2" } on run by kim
+  given AnswerItem { item <- "pallet.1.sscc"  value <- "340123450000000017" } on run by kim
+  when AnswerItem { item <- "pallet.2.sscc"  value <- "340123450000000017"  note <- "Two labels with one SSCC; supplier told" } on run by kim
+  then list Runs row run { answerCount <- 3  deviations <- 1 }
+}
+
 test AChangedAnswerReplacesTheEarlierOne {
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada

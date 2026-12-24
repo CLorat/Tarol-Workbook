@@ -12,6 +12,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'start.open': 'Continue',
     'start.openIntro': 'Checklists in progress',
     'start.reference': 'Delivery note or reference',
+    'start.referenceHint': 'Type it, or scan the barcode on the delivery note.',
     'start.performedBy': 'Your name',
     'start.performedByHint': 'Printed on the PDF as who checked it; this phone remembers it.',
     'start.go': 'Start',
@@ -28,6 +29,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'run.no': 'No',
     'run.expected': 'Expected: {range}',
     'run.deviation': 'Deviation: expected {range}. Say what happened.',
+    'run.duplicate': '{where} has this answer already. Scan or type it again, or keep it and say why.',
     'run.note': 'Note',
     'run.noteHint': 'What happened, and what was done',
     'run.optional': 'optional',
@@ -56,7 +58,8 @@ export const appEn: Readonly<Record<string, string>> = {
     'split.Url': 'link',
     'split.Positions': 'code',
     'run.scanPart': '“{part}” is no answer to “{label}”.',
-    'run.scanLeft': 'Outside what is expected, so answer it yourself with a note: {questions}.',
+    'run.scanLeft':
+        'Answer these yourself, with a note (outside what is expected, or the same as another): {questions}.',
     'run.pdfChanges': 'PDF with changes and audit trail',
     'run.locked': 'Saved. A change asks for a reason.',
     'run.reasonTitle': 'Why does it change?',
@@ -110,7 +113,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'editor.helpMore':
         'One question per line: the text, a colon, the kind of answer. Ranges and expect mark deviations, which need a note. The full description is below.',
     'editor.cheatSheet':
-        '# Arrival\n> Text right below a heading introduces the section.\nTruck licence plate: text\nSeal intact: yes / no, expect yes\n  > A note the worker reads with the question\n  If no:\n    Seal number: text, optional\n    Shift lead informed\nTemperature: number °C 2..7\n  If deviation:\n    Temperature log attached\nCarrier: DHL / DB Schenker / other\n\n# Unloading\nPallets received: count 1..40\nFor each pallet:\n  Pallet label: scan QR code, split by ";" into SSCC / Batch / Best before\n  GS1 label: scan, split GS1 into SSCC (00) / Batch (10) / Best before (15)\n  SSCC: text\n  Batch: text\n  Best before: date\n  Condition: ok / damaged / rejected, expect ok\n    If damaged or rejected:\n      What is damaged: many of wrapping / goods / pallet\n      Photos of the damage: photo 1..3\nFor each photo, as many as needed:\n  What it shows: text\nRemarks: text, optional\n\nIf Seal intact is no:\n  # Incident\n  Incident number: text\n\n// a comment line is ignored',
+        '# Arrival\n> Text right below a heading introduces the section.\nTruck licence plate: text\nSeal intact: yes / no, expect yes\n  > A note the worker reads with the question\n  If no:\n    Seal number: text, optional\n    Shift lead informed\nTemperature: number °C 2..7\n  If deviation:\n    Temperature log attached\nCarrier: DHL / DB Schenker / other\n\n# Unloading\nPallets received: count 1..40\nFor each pallet:\n  Pallet label: scan QR code, split by ";" into SSCC / Batch / Best before\n  GS1 label: scan, split GS1 into SSCC (00) / Batch (10) / Best before (15)\n  SSCC: text, unique\n  Batch: text\n  Best before: date\n  Condition: ok / damaged / rejected, expect ok\n    If damaged or rejected:\n      What is damaged: many of wrapping / goods / pallet\n      Photos of the damage: photo 1..3\nFor each photo, as many as needed:\n  What it shows: text\nRemarks: text, optional\n\nIf Seal intact is no:\n  # Incident\n  Incident number: text\n\n// a comment line is ignored',
     'editor.language': 'The whole language',
     'editor.copyPrompt': 'Copy for a chat AI',
     'editor.copyPromptHint': 'Paste it into a chat AI, describe the checklist below it, and paste the answer here.',

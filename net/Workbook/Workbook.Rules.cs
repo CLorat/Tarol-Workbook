@@ -16,8 +16,8 @@ public static partial class WorkbookRules
     /// <summary>Whether the value is an answer the item takes: a number for a number, one of the options for a choice (ChecklistLanguage).</summary>
     public static partial bool Fits(string definition, ItemKey item, AnswerValue value);
 
-    /// <summary>Whether the answer is outside what the item expects (ChecklistLanguage).</summary>
-    public static partial bool Deviates(string definition, ItemKey item, AnswerValue value);
+    /// <summary>Whether the answer is outside what the item expects, or a unique question's answer an earlier instance gave (ChecklistAnswers).</summary>
+    public static partial bool Deviates(string definition, IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value);
 
     /// <summary>Whether the answer is the one saved already, note and all (ChecklistAnswers).</summary>
     public static partial bool Repeats(IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value, Option<Note> note);

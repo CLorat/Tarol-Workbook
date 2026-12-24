@@ -80,6 +80,10 @@ After the kind, separated by commas:
 * `expect x` (or `expect x / y`, `expect x or y`): the expected answers of a yes / no or a one-of question. Any other answer
   is a deviation.
 * `optional`: the question may stay unanswered. Every question is required otherwise.
+* `unique`: in a `For each`, every instance's answer differs (`SSCC: scan, unique`: no two pallets with one SSCC). An answer
+  an earlier instance gave already is a deviation: the phone says which (“Pallet 2 has this answer already”), and the worker
+  scans again or keeps it with a note; the PDF says “the same as in pallet 2”. Text compares without case and surrounding
+  spaces, a number by its value. For a text, a scan, a number, a count or a date.
 * **How many photos**: `photo` takes at least one, `photo 2..5` two to five, `photo ..3` up to three; with `optional`, none
   are needed. The worker takes or picks them on the phone, one after another; the completed checklist and its PDF show them.
   A photo question has no deviation and no `If` looks at it.
@@ -199,7 +203,7 @@ For each pallet, as many as needed:
 Pallets received: count 1..40
 For each pallet:
   Pallet label: scan Code 128 / QR code, split by ";" into SSCC / Batch
-  SSCC: text
+  SSCC: text, unique
   Batch: text
   Condition: ok / damaged, expect ok
     If damaged:

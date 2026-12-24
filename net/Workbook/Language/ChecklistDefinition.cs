@@ -202,6 +202,10 @@ public sealed record Split(SplitFormat Format, IReadOnlyList<SplitPart> Into, st
 /// <param name="Line">The line of the checklist's text it is written on.</param>
 /// <param name="Repeat">For a <see cref="ItemKind.Repeat"/>: what its instances follow.</param>
 /// <param name="Split">For a <see cref="ItemKind.Scan"/>: how one code fills other questions, or <see langword="null"/>.</param>
+/// <param name="Unique">
+/// Whether its answer differs in every instance of its repeats (<c>SSCC: text, unique</c>): an answer an earlier instance gave
+/// already is a deviation, which needs a note.
+/// </param>
 public sealed record Item(
     string Key,
     string Label,
@@ -217,7 +221,8 @@ public sealed record Item(
     IReadOnlyList<Item> Children,
     int Line,
     Repeat? Repeat = null,
-    Split? Split = null)
+    Split? Split = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Unique = false)
 {
     /// <summary>Whether a worker answers it: every kind but a group (a repeat answers with its number of rows).</summary>
     [JsonIgnore]

@@ -5,7 +5,7 @@
   phone remembers the name) and starts it.
 -->
 <script lang="ts">
-    import { Button, getMessages, Spinner, TextField } from '@clorat/tarol-design';
+    import { Button, getMessages, ScanInput, Spinner, TextField } from '@clorat/tarol-design';
     import { action, list } from '@clorat/tarol-svelte';
     import { requests, type ChecklistId, type ChecklistsRow, type RunsRow } from './api';
 
@@ -73,7 +73,17 @@
                 })}
                 · {t('start.items', { count: chosen.itemCount })}
             </p>
-            <TextField label={t('start.reference')} bind:value={reference} required autocomplete="off" />
+            <!-- typed, typed by a hand scanner (its closing Enter moves on to the name) or read from the delivery note's
+                 barcode with the camera -->
+            <ScanInput
+                id="start-reference"
+                label={t('start.reference')}
+                hint={t('start.referenceHint')}
+                bind:value={reference}
+                required
+                autocomplete="off"
+                onscan={(code) => (reference = code.trim())}
+            />
             <TextField
                 label={t('start.performedBy')}
                 hint={t('start.performedByHint')}

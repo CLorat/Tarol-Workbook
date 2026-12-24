@@ -4,6 +4,7 @@ import splitJson from './fixtures/split.json';
 import {
     allItems,
     deviates,
+    duplicateOf,
     keyOf,
     rows,
     showingIn,
@@ -398,5 +399,39 @@ describe('split', () => {
         ['next week', null],
     ])('reads the date %s', (text, date) => {
         expect(normalizeDate(text)).toBe(date);
+    });
+});
+
+describe('duplicateOf', () => {
+    // the same cases as ChecklistAnswersTests.AUniqueAnswerAnEarlierInstanceGaveIsADuplicate, on repeats.json
+    const definition = parseDefinition(JSON.stringify(repeatsJson));
+    it.each([
+        ['pallet.1.label=C-1', 'pallet.2.label', 'C-1', 'pallet.1.label'],
+        ['pallet.1.label=C-1', 'pallet.2.label', ' c-1 ', 'pallet.1.label'],
+        ['pallet.1.label=C-1', 'pallet.2.label', 'C-2', undefined],
+        ['pallet.1.label=C-1', 'pallet.1.label', 'C-1', undefined],
+        ['pallet.2.label=C-1;pallet.1.label=C-1', 'pallet.2.label', 'C-1', undefined],
+        ['pallet.2.label=C-1;pallet.1.label=C-1', 'pallet.1.label', 'C-1', 'pallet.2.label'],
+        ['document.cmr.number=7;document.delivery-note.number=7', 'document.delivery-note.number', '7', undefined],
+        ['seal.1.seal-number=S-1', 'seal.2.seal-number', 'S-1', undefined],
+    ])('%s, then %s = %s: the same as %s', (given, key, value, earlier) => {
+        const answers = new Map(
+            given.split(';').map((p) => {
+                const [k = '', v = ''] = p.split('=');
+                return [k, { value: v, note: null }] as const;
+            }),
+        );
+        expect(duplicateOf(definition, answers, key, value)).toBe(earlier);
+    });
+
+    it('keeps a run open while a duplicate has no note', () => {
+        const answers = new Map([
+            ['pallets', { value: '2', note: null }],
+            ['pallet.1.label', { value: 'C-1', note: null }],
+            ['pallet.2.label', { value: 'C-1', note: null as string | null }],
+        ]);
+        expect(open(definition, answers).unexplained.map((a) => a.key)).toEqual(['pallet.2.label']);
+        answers.set('pallet.2.label', { value: 'C-1', note: 'Relabelled' });
+        expect(open(definition, answers).unexplained).toEqual([]);
     });
 });

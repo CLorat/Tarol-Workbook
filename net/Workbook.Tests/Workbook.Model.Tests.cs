@@ -206,6 +206,59 @@ public sealed class WorkbookModelTests
     }
 
     [Fact]
+    public async Task ASecondPalletWithTheSameSsccNeedsANote()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
+        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("pallets"), new AnswerValue("2"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AnswerItem: {outcome5.Result}");
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("pallet.1.sscc"), new AnswerValue("340123450000000017"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome6.Result.IsSuccess, $"given AnswerItem: {outcome6.Result}");
+        var outcome7 = await test.When(new AnswerItem(run, new ItemKey("pallet.2.sscc"), new AnswerValue("340123450000000017"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome7.Result.TryGetValue(out Violation? violation7), "expected the error NoteRequired");
+        Assert.Contains(Assert.IsType<Invalid>(violation7).Errors, error => error.Code == RunErrors.NoteRequired);
+    }
+
+    [Fact]
+    public async Task ASecondPalletWithTheSameSsccAndANoteIsCounted()
+    {
+        var tenant = Id<ITenant>.New();
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
+        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("pallets"), new AnswerValue("2"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AnswerItem: {outcome5.Result}");
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("pallet.1.sscc"), new AnswerValue("340123450000000017"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome6.Result.IsSuccess, $"given AnswerItem: {outcome6.Result}");
+        var outcome7 = await test.When(new AnswerItem(run, new ItemKey("pallet.2.sscc"), new AnswerValue("340123450000000017"), new Note("Two labels with one SSCC; supplier told"), Option.None), Actor.User("kim"));
+        var runsRows = ProjectionTest<RunsRow>.Over(test.Store);
+        await runsRows.CatchUp();
+        var row1 = runsRows.Row(run.Value, tenant);
+        Assert.NotNull(row1);
+        Assert.Equal(3, row1.AnswerCount);
+        Assert.Equal(1, row1.Deviations);
+    }
+
+    [Fact]
     public async Task AChangedAnswerReplacesTheEarlierOne()
     {
         var tenant = Id<ITenant>.New();

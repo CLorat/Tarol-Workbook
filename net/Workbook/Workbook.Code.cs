@@ -13,8 +13,9 @@ public static partial class WorkbookRules
     public static partial bool Fits(string definition, ItemKey item, AnswerValue value) =>
         ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is { } found && ChecklistAnswers.Fits(found, value.Value);
 
-    public static partial bool Deviates(string definition, ItemKey item, AnswerValue value) =>
-        ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is { } found && ChecklistAnswers.Deviates(found, value.Value);
+    public static partial bool Deviates(string definition, IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value) =>
+        ChecklistAnswers.Deviates(ChecklistDefinition.FromJson(definition), answers.Select(a => KeyValuePair.Create(a.Item.Value, a.Value.Value)),
+            item.Value, value.Value);
 
     public static partial bool IsComplete(string definition, IReadOnlyList<Answer> answers, IReadOnlyList<PhotoOf> photos) =>
         ChecklistAnswers.IsComplete(ChecklistDefinition.FromJson(definition),
