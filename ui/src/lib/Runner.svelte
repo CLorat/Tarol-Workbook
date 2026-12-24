@@ -14,6 +14,7 @@
     import ChecklistView from './ChecklistView.svelte';
     import ItemCard from './ItemCard.svelte';
     import PhotoCard from './PhotoCard.svelte';
+    import RunPdfLink from './RunPdfLink.svelte';
     import TrailView from './TrailView.svelte';
     import {
         allItems,
@@ -73,7 +74,6 @@
     const remaining = $derived(open(definition, answers, counts, day));
     const ready = $derived(remaining.missing.length === 0 && remaining.unexplained.length === 0);
     const closed = $derived(run.value !== undefined && run.value.state !== 'InProgress');
-    const pdf = $derived(`/api/runs/${encodeURIComponent(id)}/pdf`);
 
     // the reason for a change: asked in a dialog, which answers the waiting promise with the text, or null when cancelled
     let asking = $state<{ what: string; answer: (reason: string | null) => void } | null>(null);
@@ -366,8 +366,8 @@
             <div class="banner done" role="status">
                 <p>{t('run.completed')}</p>
                 <div class="actions">
-                    <a class="button primary" href={pdf} download>{t('run.pdf')}</a>
-                    <a class="button" href={`${pdf}?trail=true`} download>{t('run.pdfChanges')}</a>
+                    <RunPdfLink class="button primary" run={id as RunId} label={t('run.pdf')} />
+                    <RunPdfLink class="button" run={id as RunId} trail label={t('run.pdfChanges')} />
                     <a class="button" href="#/start">{t('run.another')}</a>
                 </div>
             </div>
@@ -599,7 +599,8 @@
         flex-wrap: wrap;
         gap: 0.5rem;
     }
-    .button {
+    /* :global: the PDF links are RunPdfLink's anchors */
+    .actions :global(.button) {
         display: inline-flex;
         align-items: center;
         min-height: 44px;
@@ -610,7 +611,7 @@
         text-decoration: none;
         font-weight: 600;
     }
-    .button.primary {
+    .actions :global(.button.primary) {
         background: var(--t-color-accent, #b4500a);
         color: #fff;
     }

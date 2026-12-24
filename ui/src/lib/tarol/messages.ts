@@ -77,9 +77,12 @@ export const en: Readonly<Record<string, string>> = {
   "field.CreateValueLists.source": "Lists",
   "field.DescribeChecklist.customer": "Customer",
   "field.DescribeChecklist.description": "Description",
+  "field.DraftChecklist.request": "What to write",
+  "field.DraftChecklist.source": "Checklist",
   "field.ForgetPhoto.reason": "Reason",
   "field.NotePhoto.item": "Item",
   "field.PhotoOf.item": "Item",
+  "field.PreviewChecklist.source": "Checklist",
   "field.RemovePhoto.reason": "Reason",
   "field.RenameChecklist.title": "Title",
   "field.Run.cancelReason": "Reason",
@@ -130,7 +133,9 @@ export const en: Readonly<Record<string, string>> = {
   "tab.ChecklistsScreen.published": "Published",
   "tab.RunsScreen.completed": "Completed",
   "tab.RunsScreen.open": "In progress",
-  "ValueLists.ListsInvalid": "The lists have mistakes: a value before the first list, a list twice, or an empty list."
+  "ValueLists.ListsInvalid": "The lists have mistakes: a value before the first list, a list twice, or an empty list.",
+  "Workbook.AiUnavailable": "The AI service does not answer.",
+  "Workbook.RequestEmpty": "Describe the checklist: what it is for, or what to change."
 };
 
 /** The enum type of each field the change history shows, by `<Owner>.<field>` (tarol-components' ChangeHistory `enums`). */

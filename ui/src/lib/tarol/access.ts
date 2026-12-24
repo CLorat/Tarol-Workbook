@@ -36,6 +36,19 @@ export const access = {
   describeChecklist: {
     admin: "always"
   },
+  describeChecklistLanguage: {
+    admin: "always"
+  },
+  draftChecklist: {
+    admin: "always"
+  },
+  previewChecklist: {
+    admin: "always"
+  },
+  printRun: {
+    admin: "always",
+    worker: "always"
+  },
   publishChecklist: {
     admin: "always"
   },

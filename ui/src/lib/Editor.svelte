@@ -1,22 +1,23 @@
 <!--
   @component
   The admin's editor for a checklist's text (a laptop page): the text on the left with line numbers, on the right what a
-  worker will see and the mistakes by line, both from the server's parser as the admin types (POST /api/checklist-preview,
-  the same parser Publish uses). Save draft keeps the text; Publish makes it the version workers fill in. Below the text:
+  worker will see and the mistakes by line, both from the server's parser as the admin types (the operation
+  PreviewChecklist, the same parser Publish uses). Save draft keeps the text; Publish makes it the version workers fill in. Below the text:
   a cheat sheet, the language's full description with Copy for a chat AI, and, when the server has an AI configured,
-  Write with AI (POST /api/checklist-draft), whose text lands in the editor unsaved.
+  Write with AI (the operation DraftChecklist), whose text lands in the editor unsaved.
 -->
 <script lang="ts">
     import { Button, getMessages, getToasts, Spinner } from '@clorat/tarol-design';
-    import { action, query } from '@clorat/tarol-svelte';
-    import { requests, type ChecklistDetails, type ChecklistId } from './api';
+    import { action, getTarol, query } from '@clorat/tarol-svelte';
+    import { requests, tarol, type ChecklistDetails, type ChecklistId, type LanguageInfo } from './api';
     import ChecklistView from './ChecklistView.svelte';
-    import type { ParseResult } from './checklist';
+    import { toDefinition, type ParseResult } from './checklist';
 
     const { id }: { id: string } = $props();
     const t = getMessages();
     const toasts = getToasts();
     const checklist = $derived(id as ChecklistId);
+    const api = tarol(getTarol().client);
 
     const details = query<ChecklistDetails>(() => requests.checklistDetails({ checklist }));
     const save = action(requests.saveDraft);
@@ -26,18 +27,16 @@
     let preview = $state<ParseResult | null>(null);
     let previewFailed = $state(false);
     let area = $state<HTMLTextAreaElement | undefined>();
-    let language = $state<{ description: string; prompt: string; ai: boolean } | null>(null);
+    let language = $state<LanguageInfo | null>(null);
     let wish = $state('');
     let writing = $state(false);
     let aiError = $state<string | null>(null);
 
     // the language's description, the chat prompt and whether Write with AI is there
     $effect(() => {
-        void fetch('/api/checklist-language', { headers: { Accept: 'application/json' } })
-            .then(async (response) => {
-                if (response.ok) language = (await response.json()) as typeof language;
-            })
-            .catch(() => undefined);
+        void api.queries.describeChecklistLanguage().then((r) => {
+            if (r.ok) language = r.value;
+        });
     });
 
     async function copyPrompt(): Promise<void> {
@@ -54,23 +53,21 @@
         writing = true;
         aiError = null;
         try {
-            const response = await fetch('/api/checklist-draft', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({ request: wish, source: text }),
-            });
-            if (!response.ok) {
-                const problem = (await response.json().catch(() => null)) as { detail?: string } | null;
-                aiError = problem?.detail ?? t('editor.aiFailed');
+            const r = await api.operations.draftChecklist({ request: wish, source: text === '' ? null : text });
+            if (!r.ok) {
+                // the code's message: an empty or too long request, or the AI not answering (its reason is in the server's log)
+                const { violation } = r;
+                const code = violation.kind === 'error' ? violation.code : Object.values(violation.errors)[0]?.[0];
+                aiError =
+                    code === undefined || code === 'Length' || code === 'Required'
+                        ? t('Workbook.RequestEmpty')
+                        : t(code);
                 return;
             }
-            const result = (await response.json()) as { source: string; diagnostics: unknown[] };
-            source = result.source;
-            toasts.show(t(result.diagnostics.length === 0 ? 'editor.aiWrote' : 'editor.aiWroteMistakes'), {
+            source = r.value.source;
+            toasts.show(t(r.value.diagnostics.length === 0 ? 'editor.aiWrote' : 'editor.aiWroteMistakes'), {
                 kind: 'success',
             });
-        } catch {
-            aiError = t('editor.aiFailed');
         } finally {
             writing = false;
         }
@@ -94,20 +91,12 @@
         if (source === null) return;
         const controller = new AbortController();
         const timer = setTimeout(() => {
-            void fetch('/api/checklist-preview', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({ source: current }),
-                signal: controller.signal,
-            })
-                .then(async (response) => {
-                    if (!response.ok) throw new Error(String(response.status));
-                    preview = (await response.json()) as ParseResult;
-                    previewFailed = false;
-                })
-                .catch((error: unknown) => {
-                    if (!(error instanceof DOMException && error.name === 'AbortError')) previewFailed = true;
-                });
+            void api.operations.previewChecklist({ source: current }, { signal: controller.signal }).then((r) => {
+                // an answer to an older text is dropped: the text changed and its own request is on the way
+                if (controller.signal.aborted) return;
+                if (r.ok) preview = { ...r.value, definition: r.value.definition && toDefinition(r.value.definition) };
+                previewFailed = !r.ok;
+            });
         }, 300);
         return () => {
             clearTimeout(timer);

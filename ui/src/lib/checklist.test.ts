@@ -6,6 +6,7 @@ import datesSameJson from './fixtures/dates-same.json';
 import valueListsJson from './fixtures/value-lists.json';
 import {
     readLists,
+    toDefinition,
     allItems,
     dayOf,
     deviates,
@@ -507,4 +508,36 @@ describe('value lists (W-27)', () => {
             expect([fits(c.item, c.value), deviates(c.item, c.value)]).toEqual([c.fits, c.deviates]);
         },
     );
+});
+
+describe("the preview's definition (an operation writes absent members as null)", () => {
+    const answered = {
+        sections: [
+            {
+                title: 'A',
+                text: null,
+                items: [
+                    {
+                        key: 'plate',
+                        label: 'Plate',
+                        kind: 'Text',
+                        min: 4,
+                        max: null,
+                        check: null,
+                        format: null,
+                        list: null,
+                        optional: false,
+                        children: [],
+                    },
+                ],
+            },
+        ],
+    };
+
+    it('reads as the stored definition', () => {
+        const item = toDefinition(answered).sections[0]?.items[0];
+        expect(item).toEqual({ key: 'plate', label: 'Plate', kind: 'Text', min: 4, optional: false, children: [] });
+        // with the nulls, max would be "present" and every text a deviation
+        expect(item && deviates(item, 'B-AB 123')).toBe(false);
+    });
 });
