@@ -25,7 +25,9 @@ var tarol = builder.Services.AddTarol(Workbook.GeneratedModule.Module.With(new S
     .AddReactionWorker()
     .AddProjections(p => p.AddModules())
     .AddSecurity(roles => { })
-    .AddEndpoints();
+    // a checklist holds 100,000 characters (ChecklistSource): 6 bytes each at worst in JSON (a control character as \u0001),
+    // so 1 MiB carries the longest; Tarol's default of 64 KiB refused a long checklist's draft with 413 (e2e/limits.spec.ts)
+    .AddEndpoints(o => o.MaxBody = WorkbookLimits.MaxBody);
 builder.Services.AddWorkbookSignIn(builder.Environment, builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddChecklistAi(builder.Configuration);

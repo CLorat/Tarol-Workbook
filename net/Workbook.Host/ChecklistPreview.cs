@@ -41,3 +41,13 @@ public static class ChecklistPreview
 [JsonSerializable(typeof(Microsoft.AspNetCore.Mvc.ProblemDetails))]
 [JsonSourceGenerationOptions(System.Text.Json.JsonSerializerDefaults.Web)]
 public sealed partial class HostJson : JsonSerializerContext;
+
+/// <summary>The host's request limits.</summary>
+public static class WorkbookLimits
+{
+    /// <summary>
+    /// The largest body a change reads, in bytes: a checklist of <see cref="ChecklistPreview.MaxLength"/> characters at 6 bytes
+    /// each, the most JSON takes for one (<c>\u0001</c>), and room for the rest of the request.
+    /// </summary>
+    public const int MaxBody = 1024 * 1024;
+}
