@@ -71,5 +71,8 @@ if (app.Configuration["Workbook:Seed"] is { Length: > 0 } seed)
     if (!await WorkbookSeed.RunIfEmpty(app.Services, seed, (Id<ITenant>)WorkbookSignIn.SeedTenant(app.Services), app.Lifetime.ApplicationStopping))
         app.Logger.LogInformation("The store holds data; the seed {Seed} is not loaded", seed);
 }
+// a database from before W-33 kept the value lists under an id of their own: the tenant's lists start with that text
+if (await WorkbookValueLists.CarryOver(app.Services, (Id<ITenant>)WorkbookSignIn.SeedTenant(app.Services), app.Lifetime.ApplicationStopping))
+    app.Logger.LogInformation("The value lists saved before they were the tenant's one are carried over");
 
 app.Run();
