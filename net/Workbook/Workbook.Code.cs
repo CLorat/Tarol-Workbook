@@ -6,6 +6,13 @@ namespace Workbook;
 
 public static partial class WorkbookRules
 {
+    // the draft as the checklist language reads it, once per publish (the model's let): the definition's JSON, none with mistakes
+    public static partial ParsedDraft ParseDraft(ChecklistSource draft)
+    {
+        var parsed = ChecklistParser.Parse(draft.Value);
+        return new ParsedDraft(parsed.Definition is { } definition ? Option.Some(definition.ToJson()) : Option.None, parsed.ItemCount);
+    }
+
     // an item's answer key: its key, with the repeats' instances before it (pallet.3.label; ChecklistAnswers.Resolve)
     // a checklist that says nothing (or was never published) takes any reference
     public static partial bool ReferenceFits(string definition, Reference reference) =>
@@ -13,13 +20,11 @@ public static partial class WorkbookRules
         || ChecklistAnswers.Fits(wanted, reference.Value);
 
     // the value lists (W-27): their text is checked on saving, a run copies the values it needs when it starts
-    public static partial bool ListsValid(ValueListsSource source) => ValueListsText.Read(source.Value).Mistake is null;
-
-    public static partial string ListNames(ValueListsSource source) => string.Join(", ", ValueListsText.Read(source.Value).Lists.Select(l => l.Name));
-
-    public static partial int ListCount(ValueListsSource source) => ValueListsText.Read(source.Value).Lists.Count;
-
-    public static partial int ValueCount(ValueListsSource source) => ValueListsText.Read(source.Value).Lists.Sum(l => l.Values.Count);
+    public static partial ListsRead ReadLists(ValueListsSource source)
+    {
+        var read = ValueListsText.Read(source.Value);
+        return new ListsRead(read.Mistake is null, string.Join(", ", read.Lists.Select(l => l.Name)), read.Lists.Count, read.Lists.Sum(l => l.Values.Count));
+    }
 
     public static partial bool ListsKnown(string definition, ValueListsSource lists) =>
         definition.Length == 0 || ValueListsText.Missing(ChecklistDefinition.FromJson(definition), lists.Value).Count == 0;
@@ -58,26 +63,4 @@ public static partial class WorkbookRules
     // a photo question at that answer key, below its most photos
     public static partial bool TakesPhoto(string definition, ItemKey item, IReadOnlyList<PhotoOf> photos) =>
         ChecklistAnswers.TakesPhoto(ChecklistDefinition.FromJson(definition), item.Value, photos.Select(p => p.Item.Value));
-}
-
-public partial class Checklist
-{
-    /// <summary>
-    /// Publishes the draft as the next version when the checklist language reads it without a mistake: the definition the
-    /// runner reads, the number of items, the time. A retired checklist is refused (the model's frozen state), and so is a draft
-    /// that is the published version already.
-    /// </summary>
-    /// <param name="now">The time.</param>
-    /// <returns>The result.</returns>
-    public partial Result PublishChecklist(DateTimeOffset now)
-    {
-        if (State == ChecklistState.Retired)
-            return Error.Conflict(ChecklistErrors.ChecklistRetired);
-        if (PublishedSource.TryGetValue(out ChecklistSource published) && published == Draft)
-            return Error.Conflict(ChecklistErrors.NothingToPublish);
-        var parsed = ChecklistParser.Parse(Draft.Value);
-        if (parsed.Definition is not { } definition)
-            return Error.UnprocessableEntity(ChecklistErrors.DraftInvalid);
-        return Raise(new Published(CurrentVersion + 1, Option.Some(Draft), definition.ToJson(), parsed.ItemCount, Option.Some(now)));
-    }
 }

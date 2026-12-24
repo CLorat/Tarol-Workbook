@@ -8,8 +8,8 @@ silently. Every entry was met while building (an error, a refused check or a fai
 
 | # | Framework | What happens | Suggestion | Where |
 |---|---|---|---|---|
-| WS-1 | Tarol-Language | A self-loop in `transitions` (`Published -> Published`, publishing a new version) passes `tarol check`, but the generated C# fails to build (TPRM018). | `check` refuses it with the reason, or the generator supports a step that stays in its state. | model/checklist.tarol, PublishChecklist |
-| WS-7 | Tarol-Language | A command implemented in code that raises an event outside its declared `transitions` passes `check` and the build, and is refused only at run time (`Lifecycle.ForbiddenStep`). | Say in the skill that a code command's events need a transition, or check it in the generated tests. | PublishChecklist |
+| WS-1 | Tarol-Language | (Done with 0.8.0-beta.1: `transitions Draft, Published -> Published` builds; PublishChecklist is in the model, W-31.) A self-loop in `transitions` (`Published -> Published`, publishing a new version) passes `tarol check`, but the generated C# fails to build (TPRM018). | `check` refuses it with the reason, or the generator supports a step that stays in its state. | model/checklist.tarol, PublishChecklist |
+| WS-7 | Tarol-Language | (Done with 0.8.0-beta.1: the skill and the generator's hole message say a code command's moving event needs its `transitions`; Workbook has no code command left, W-31.) A command implemented in code that raises an event outside its declared `transitions` passes `check` and the build, and is refused only at run time (`Lifecycle.ForbiddenStep`). | Say in the skill that a code command's events need a transition, or check it in the generated tests. | PublishChecklist |
 | WS-2 | Tarol-Language | A `route` override does not get the context's `routePrefix`: `route POST "/checklists/copy"` became `/checklists/copy`, not `/api/checklists/copy`. | Apply the prefix, or say in the skill that a route is absolute. | CopyChecklist |
 
 ## Limits of the language

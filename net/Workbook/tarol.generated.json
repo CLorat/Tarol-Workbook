@@ -1,7 +1,7 @@
 {
   "generator": "tarol",
   "files": {
-    "Checklists/Checklist.Aggregate.cs": "db0680375194bc03399a2d8de27bb9bf7b8d5a2e46fd3b6c43f34ba8fdd8e5f5",
+    "Checklists/Checklist.Aggregate.cs": "a36f8beacf51ffa7d799266ab6ba1f03ee799852bf0276884bfc5daa5d02e4bf",
     "Checklists/Checklist.Errors.cs": "a073593688cdc3fa24dfc3f9916110a745a877ddd9e64826d514fcc6dac0ca74",
     "Checklists/Checklist.Events.cs": "72e901ca4ebb819cc307092d404a2bff9c7483bf9446aac7072aae5ce332cedd",
     "Checklists/ChecklistDetails.View.cs": "21a330f54a2a0f32bef4f13200324cd5170939df6fb8697aa8333845f7fa19a0",
@@ -10,7 +10,7 @@
     "Checklists/CopyChecklist.Change.cs": "681b20f98dc9f87864014fca2db1520bd5851d4e0fa82e3275ea6e967daf1e07",
     "Checklists/CreateChecklist.Change.cs": "f1a323bffef6b8eaabb5a2d5ff6b9304100ff121a0a5f08df0c83305dccd00c0",
     "Checklists/DescribeChecklist.Change.cs": "6ba822c48caba538460e04158bc46643bac888a4ac5a449472239cfbc3566811",
-    "Checklists/PublishChecklist.Change.cs": "73d636fab7e61ef831c9f84f54b98d92eaced3d5fba92f1c47c36ad544394f82",
+    "Checklists/PublishChecklist.Change.cs": "69ee34112a6ce2e94f6beb4e9979b817a6e01beed3f3c6f81f66e1150d209e80",
     "Checklists/ReactivateChecklist.Change.cs": "3c14471c1ae9f7468c6c56ab535deab8b6bf7a5edff992104999cd8bb5f16f9c",
     "Checklists/RenameChecklist.Change.cs": "20fa7b5d4262979e1e6c6ed0eb6d1c49b27007b7548e15216391606b12528748",
     "Checklists/RetireChecklist.Change.cs": "ccd21db8ab652fe47270f08ae741ee6e6b06ce40b7973c942911794b3d23d3ad",
@@ -35,7 +35,7 @@
     "Runs/CompleteRun.Change.cs": "38ea70eb9ed0c015111a046032ac3cccdf7cdd37e4cab535362d05f51d1dcac3",
     "Runs/ForgetPhoto.Change.cs": "0c95779706baed7753578358c60a22c5af8b4a9378e4673821dbd414157602dc",
     "Runs/NotePhoto.Change.cs": "e0fb063ba5a24fc3e22bd82df73b7bdf45eb42a0065f59a3ac6c9d7bea5a6abb",
-    "Runs/Run.Aggregate.cs": "76c62c9da16c307188fddb472fb29fe1f763c1c66bcad6effac1f0569e20b90e",
+    "Runs/Run.Aggregate.cs": "1efef3cb903914e28f111ecb16c805a333b1bcd745105d41ec5710e4f507e985",
     "Runs/Run.Errors.cs": "afce5b8e8a34e41c4b73a5cb5b61efcc7f60e97b3419c17d8699c5c55139f759",
     "Runs/Run.Events.cs": "26fb39eaedd1ae5ba9b877263592e824107b01c30032c7cecbdb4dab8061509b",
     "Runs/Run.Upcasters.cs": "96595f3cf12a2490adb9c9401f5ae4a14d214ea1a4a90426c887f2bce890d946",
@@ -56,21 +56,21 @@
     "Shared/Reference.Value.cs": "4ecea233a997e64e6ee4cb5f4b30f83a59fa684a7ee705ea6649bdbc79a237ed",
     "Shared/ValueListsSource.Value.cs": "c26bfe9932989102cedece720b8a4b231e0654b3502e7118d290fdb8e84a18d1",
     "Shared/Workbook.Errors.cs": "c976c7390fa42eb6ae0936c20bed0c8dcf8c9e6b7ce1d504f6329069e4033b1d",
-    "Shared/Workbook.Values.cs": "8b82d29f7d4a85cd6030d1dd64801cb7ad37fbe751285cad3f07f37c43ca15fb",
+    "Shared/Workbook.Values.cs": "8f167631f9feaea980a2f274d4c38d0360026a795a438822f6c01b70c8cefc18",
     "ValueLists/CreateValueLists.Change.cs": "9a35457d2e3de5e2f51319858309723c60151a67f89a6044685bdc2a00636de2",
     "ValueLists/SaveValueLists.Change.cs": "6cd3b3550617a91d2d317ec5c78751364690e952581492a57c810c6a26cb6b71",
-    "ValueLists/ValueLists.Aggregate.cs": "b882c5fed7a668cb30473bbaf3001ad6b3c106ddbf4f6d219a23c7ce7775e3d8",
+    "ValueLists/ValueLists.Aggregate.cs": "60af00ab331cbb070f1ed07b2ba9276cf132c736d08805ac255d924594a076e0",
     "ValueLists/ValueLists.Errors.cs": "00b2da9ecf991218fab4d5f5b7b89979a3645bedc752eaf58141058effd4c274",
     "ValueLists/ValueLists.Events.cs": "faeb974ba6695c0720ecc3fbe9b9930cdb393172e25d95bf479d0e25175a0073",
     "ValueLists/ValueListsIndexRow.Projection.cs": "448fb01f7916c0124df19bd774c2c602001fb914ac3f48911140ad9cf4546eac",
     "ValueLists/ValueListsState.Lifecycle.cs": "10a35b1e19e04733b26d42e7f408cb16e0e4e6fa037d31f0650f879cc6c843c0",
     "ValueLists/ValueListsView.View.cs": "86ae389b79ad14dee872a8a3e2220d13099afd82f22042dc87a31a1b3cea5929",
-    "Workbook.Json.cs": "3b35ce0b3fefb24eb89b4baa1f62f6e68c95d1c2bdac3c13a335fa8759fc39e9",
+    "Workbook.Json.cs": "47ce901ed1d6aed665cb1d835ef7fa6715b60051352df91e3cf4d2f4617275b2",
     "Workbook.Module.cs": "1c29eab45dbfe8e69a586f3c16a0bd448f6fd00a6b0fbd2576b23ea8e1038a37",
-    "Workbook.Rules.cs": "0af3d80618c4542cacdc6d5148f0f67b93847269fe319ec95536952ff3071b4d",
+    "Workbook.Rules.cs": "9896d56b70caf77307530dfc641440059457f1dfef96fd3df2e8dc8132b319cd",
     "Workbook.Security.cs": "f5021b65f203ecb6eec61ecef22693932955aa652c47545c24aa763111118679",
     "Workbook.Seed.cs": "8e0898fa7fe099b5641a4ba4b93931a931e91c25ee724599cf13d5f07b85b132",
     "Workbook.Usings.cs": "6259dd9775b46e50297d82083db272ae295908a2287d254f779e66e27edaabb3",
-    "Workbook.seed.schema.json": "3f00be436633a7ef6c0855b6069a575db699664ab1443a25f5497d49ae781c33"
+    "Workbook.seed.schema.json": "20a75b89ec273d74d72cb4a7ca8079cae3b047212989c9d6fd573e08d2a3e1a5"
   }
 }

@@ -72,10 +72,22 @@ command SaveDraft on Checklist {
   emits DraftSaved from input
 }
 
-/// Reads the draft with the checklist language's parser and publishes it as the next version (ChecklistLanguage).
-command PublishChecklist on Checklist unfreezes implemented in code {
+/// What the checklist language's parser read in a draft: the definition the runner reads (JSON), none when the draft has
+/// mistakes, and the number of items.
+record ParsedDraft { definition: Text?  itemCount: Int }
+
+/// Reads a draft with the checklist language's parser (ChecklistParser).
+rule parseDraft(draft: ChecklistSource) -> ParsedDraft implemented in code
+
+/// Reads the draft with the checklist language's parser and publishes it as the next version; a retired checklist is refused
+/// (frozen), and so is a draft that is the published version already.
+command PublishChecklist on Checklist {
   label en "Publish"
-  transitions Draft -> Published
+  transitions Draft, Published -> Published
+  let parsed = parseDraft(draft)
+  guard changed: not (publishedSource != null and publishedSource == draft) raises NothingToPublish
+  guard readable: parsed.definition != null raises DraftInvalid
+  emits Published { currentVersion <- currentVersion + 1  publishedSource <- draft  definition <- parsed.definition  itemCount <- parsed.itemCount  publishedAt <- now }
 }
 
 command RetireChecklist on Checklist {

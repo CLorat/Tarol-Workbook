@@ -4,17 +4,11 @@ namespace Workbook;
 /// <summary>The context's rules; a rule implemented in code is a partial method you write in a file of your own.</summary>
 public static partial class WorkbookRules
 {
-    /// <summary>Whether the lists' text is valid: every value under a `# Name` heading, no name twice, no list without values (ValueListsText).</summary>
-    public static partial bool ListsValid(ValueListsSource source);
+    /// <summary>Reads a draft with the checklist language's parser (ChecklistParser).</summary>
+    public static partial ParsedDraft ParseDraft(ChecklistSource draft);
 
-    /// <summary>The lists' names in their order, joined with ", " (ValueListsText).</summary>
-    public static partial string ListNames(ValueListsSource source);
-
-    /// <summary>How many lists the text has (ValueListsText).</summary>
-    public static partial int ListCount(ValueListsSource source);
-
-    /// <summary>How many values the text has, in all lists (ValueListsText).</summary>
-    public static partial int ValueCount(ValueListsSource source);
+    /// <summary>Reads the lists' text (ValueListsText), once per command.</summary>
+    public static partial ListsRead ReadLists(ValueListsSource source);
 
     /// <summary>The question a photo of the run was taken for (Run.photos).</summary>
     public static partial Option<ItemKey> ItemOf(IReadOnlyList<PhotoOf> photos, Id<RunPhoto> photo);

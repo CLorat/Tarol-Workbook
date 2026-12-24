@@ -493,7 +493,7 @@ export type PrintRunCode = "Auth.Forbidden" | "Run.NotFound";
 export type PrintRunInput = { readonly run: RunId } & { readonly trail?: boolean | undefined };
 
 /** The codes PublishChecklist answers with, as the backend declares them (x-tarol-errors). */
-export type PublishChecklistCode = "Auth.Forbidden" | "Checklist.NotFound" | "Checklist.TitleTaken" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+export type PublishChecklistCode = "Auth.Forbidden" | "Checklist.ChecklistRetired" | "Checklist.DraftInvalid" | "Checklist.NotFound" | "Checklist.NothingToPublish" | "Checklist.TitleTaken" | "ChecklistState.NotAllowed" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
 
 /** The input of PublishChecklist. */
 export type PublishChecklistInput = { readonly checklist: ChecklistId } & PublishChecklist;
@@ -1555,7 +1555,7 @@ export const errors = {
   draftChecklist: ["Auth.Forbidden", "Workbook.AiUnavailable", "Workbook.RequestEmpty"],
   previewChecklist: ["Auth.Forbidden"],
   printRun: ["Auth.Forbidden", "Run.NotFound"],
-  publishChecklist: ["Auth.Forbidden", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  publishChecklist: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.DraftInvalid", "Checklist.NotFound", "Checklist.NothingToPublish", "Checklist.TitleTaken", "ChecklistState.NotAllowed", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   reactivateChecklist: ["Auth.Forbidden", "Checklist.NeverPublished", "Checklist.NotFound", "Checklist.TitleTaken", "ChecklistState.NotAllowed", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   removePhoto: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.RunClosed", "RunPhoto.NotFound", "RunPhoto.OtherRun", "RunPhoto.PhotoGone", "RunPhotoState.NotAllowed", "Stream.VersionConflict"],
   renameChecklist: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],

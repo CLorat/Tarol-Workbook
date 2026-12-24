@@ -5,6 +5,18 @@ namespace Workbook;
 [JsonConverter(typeof(JsonStringEnumConverter<TrailAction>))]
 public enum TrailAction { Started, Answered, Withdrawn, PhotoAdded, PhotoRemoved, Completed, Cancelled }
 
+/// <summary>
+/// What the checklist language's parser read in a draft: the definition the runner reads (JSON), none when the draft has
+/// mistakes, and the number of items.
+/// </summary>
+public sealed partial record ParsedDraft(Option<string> Definition, int ItemCount) : IValidatable;
+
+/// <summary>
+/// What the lists' text says: whether it is valid (every value under a `# Name` heading, no name twice, no list without
+/// values), the names in their order joined with ", ", how many lists and how many values in all.
+/// </summary>
+public sealed partial record ListsRead(bool Valid, string Names, int ListCount, int ValueCount) : IValidatable;
+
 /// <summary>A photo of the run, for one photo question (RunPhoto).</summary>
 public sealed partial record PhotoOf(Id<RunPhoto> Photo, ItemKey Item) : IValidatable;
 

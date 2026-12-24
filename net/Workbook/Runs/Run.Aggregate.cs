@@ -42,11 +42,12 @@ public partial class Run : AggregateRoot<Run>
 
     public static Result<Run> StartRun(Id<Checklist> checklist, Reference reference, PersonName performedBy, Checklist checklistAggregate, ValueLists valueLists, string actor, DateTimeOffset now)
     {
+        var withValues = WorkbookRules.WithLists(checklistAggregate.Definition, valueLists.Source);
         if (checklistAggregate.State != ChecklistState.Published) return Error.Conflict(RunErrors.ChecklistNotPublished);
         if (!WorkbookRules.ListsKnown(checklistAggregate.Definition, valueLists.Source)) return Error.Conflict(RunErrors.ListMissing);
-        if (!WorkbookRules.ReferenceFits(WorkbookRules.WithLists(checklistAggregate.Definition, valueLists.Source), reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
+        if (!WorkbookRules.ReferenceFits(withValues, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
         var run = new Run(Id<Run>.New(now));
-        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.CurrentVersion, WorkbookRules.WithLists(checklistAggregate.Definition, valueLists.Source), reference, performedBy, actor, now));
+        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.CurrentVersion, withValues, reference, performedBy, actor, now));
         return run;
     }
 
