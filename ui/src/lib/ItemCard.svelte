@@ -15,6 +15,8 @@
         disabled = false,
         pending = false,
         error,
+        notice,
+        fills = [],
         onanswer,
         onclear,
     }: {
@@ -25,6 +27,10 @@
         disabled?: boolean;
         pending?: boolean;
         error?: string | undefined;
+        /** What the last scan left for the worker (a split's part outside what its question expects). */
+        notice?: string | undefined;
+        /** The questions a scan's code fills (its split), by label. */
+        fills?: readonly string[];
         /** Saves the answer: whether it was saved (not when no reason was given for a change, or the server refused). */
         onanswer: (value: string, note: string | null) => boolean | Promise<boolean>;
         onclear: () => void;
@@ -134,6 +140,7 @@
         {/if}
     </header>
     {#if item.hint}<p class="hint">{item.hint}</p>{/if}
+    {#if fills.length > 0}<p class="hint">{t('run.fills', { questions: fills.join(', ') })}</p>{/if}
     {#if answered && !disabled}<p class="locked">{t('run.locked')}</p>{/if}
     {#if range && !deviation}<p class="expected">{t('run.expected', { range })}</p>{/if}
 
@@ -272,6 +279,7 @@
 
     {#if invalid}<p class="error" role="alert">{invalid}</p>{/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if notice}<p class="warning" role="status">{notice}</p>{/if}
     {#if answer && (typed || item.kind === 'ManyOf') && !changed}
         <p class="saved">✓ {shown(item, answer.value)}</p>
     {/if}

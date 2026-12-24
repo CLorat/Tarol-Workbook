@@ -132,6 +132,57 @@ public enum RepeatSource
 /// <param name="Noun">What one instance is, as written (<c>pallet</c>): "Pallet 1", "Add pallet".</param>
 public sealed record Repeat(RepeatSource Source, string? Of, string Noun);
 
+/// <summary>How a scanned code holds the values a split reads.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<SplitFormat>))]
+public enum SplitFormat
+{
+    /// <summary>Parts in order, cut at a separator (<c>340…17;CH-4711;270331</c>).</summary>
+    Separated,
+
+    /// <summary>Named values, cut at a separator, each name and value joined by another (<c>NVE=340…17;CH=4711</c>).</summary>
+    Pairs,
+
+    /// <summary>GS1 application identifiers: <c>(00)…(10)…</c>, raw with FNC1/GS, or a GS1 Digital Link URL.</summary>
+    Gs1,
+
+    /// <summary>ANSI MH10.8.2 data identifiers (ISO/IEC 15434, VDA and Odette labels): <c>1T4711</c>, <c>Q24</c>, separated by GS.</summary>
+    DataIdentifiers,
+
+    /// <summary>A JSON object's properties (<c>{"sscc": "340…17"}</c>), a dotted path for a nested one.</summary>
+    Json,
+
+    /// <summary>A URL's query parameters (<c>https://…?lot=4711</c>).</summary>
+    Url,
+
+    /// <summary>Fixed positions: characters from and to, counted from 1.</summary>
+    Positions,
+}
+
+/// <summary>A value a split reads and the question it answers.</summary>
+/// <param name="Key">The question's key; <see langword="null"/> for a part left out (<c>-</c>).</param>
+/// <param name="Tag">
+/// Where the value is: a GS1 AI (<c>10</c>, <c>310n</c>), a data identifier (<c>1T</c>), a name (<c>NVE</c>), a JSON path, a
+/// URL parameter, or positions (<c>19-28</c>, <c>29-</c>); <see langword="null"/> for <see cref="SplitFormat.Separated"/>.
+/// </param>
+public sealed record SplitPart(string? Key, string? Tag = null);
+
+/// <summary>
+/// How a scan fills other questions (<c>split by ";" into SSCC / Batch / Best before</c>, <c>split GS1 into SSCC (00) /
+/// Batch (10)</c>): the values it reads answer the questions, in the scan's own instance of a repeat. A value it doesn't name
+/// is left out.
+/// </summary>
+/// <param name="Format">How the code holds its values.</param>
+/// <param name="Into">The values it reads, in order.</param>
+/// <param name="Separator">What separates the parts (<see cref="SplitFormat.Separated"/>, <see cref="SplitFormat.Pairs"/>).</param>
+/// <param name="Pair">What joins a name and its value (<see cref="SplitFormat.Pairs"/>).</param>
+/// <param name="Rest">For <see cref="SplitFormat.Separated"/>: whether the code may have more parts, left out (<c>/ ...</c>).</param>
+public sealed record Split(SplitFormat Format, IReadOnlyList<SplitPart> Into, string? Separator = null, string? Pair = null, bool Rest = false)
+{
+    /// <summary>Whether its values are named by a tag (all but <see cref="SplitFormat.Separated"/>).</summary>
+    [JsonIgnore]
+    public bool Tagged => Format != SplitFormat.Separated;
+}
+
 /// <summary>One line of a checklist a worker answers.</summary>
 /// <param name="Key">The item's key: unique in the checklist, kept across versions while the label stays (or set with <c>#key</c>).</param>
 /// <param name="Label">What the worker reads.</param>
@@ -150,6 +201,7 @@ public sealed record Repeat(RepeatSource Source, string? Of, string Noun);
 /// <param name="Children">The items its conditions show, or a group's or repeat's items.</param>
 /// <param name="Line">The line of the checklist's text it is written on.</param>
 /// <param name="Repeat">For a <see cref="ItemKind.Repeat"/>: what its instances follow.</param>
+/// <param name="Split">For a <see cref="ItemKind.Scan"/>: how one code fills other questions, or <see langword="null"/>.</param>
 public sealed record Item(
     string Key,
     string Label,
@@ -164,7 +216,8 @@ public sealed record Item(
     Condition? When,
     IReadOnlyList<Item> Children,
     int Line,
-    Repeat? Repeat = null)
+    Repeat? Repeat = null,
+    Split? Split = null)
 {
     /// <summary>Whether a worker answers it: every kind but a group (a repeat answers with its number of rows).</summary>
     [JsonIgnore]

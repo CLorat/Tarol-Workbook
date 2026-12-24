@@ -30,7 +30,7 @@
     {
       "SaveDraft": {
         "checklist": "chilled",
-        "draft": "# Arrival\n> Müller GmbH delivers chilled dairy goods: the cold chain comes first.\nTruck licence plate: text\nDelivery note number: text\nLoad space temperature: number °C 2..7\n  > Out of range: do not unload; call the shift lead and Müller's dispatcher (+49 40 555 0100).\n  If deviation:\n    Temperature log printed and attached\n    Decision of the shift lead: unload / reject, expect unload\nSeal intact: yes / no, expect yes\n  If no:\n    Seal number on the delivery note: text, optional\n\n# Unloading\nUnloaded within 20 minutes: yes / no, expect yes\nCore temperature of a sample: number °C 2..7\nPallets received: count\nPallet condition: ok / damaged / rejected, expect ok\n  If damaged or rejected:\n    What is damaged: many of wrapping / goods / pallet / labels\n    Photos of the damage: photo 1..5\nBest before of the sample: date\nMoved into the cold store\n\n# Booking\nGoods receipt booked in the WMS\nRemarks: text, optional\n"
+        "draft": "# Arrival\n> Müller GmbH delivers chilled dairy goods: the cold chain comes first.\nTruck licence plate: text\nDelivery note number: text\nLoad space temperature: number °C 2..7\n  > Out of range: do not unload; call the shift lead and Müller's dispatcher (+49 40 555 0100).\n  If deviation:\n    Temperature log printed and attached\n    Decision of the shift lead: unload / reject, expect unload\nSeal intact: yes / no, expect yes\n  If no:\n    Seal number on the delivery note: text, optional\n\n# Unloading\nUnloaded within 20 minutes: yes / no, expect yes\nCore temperature of a sample: number °C 2..7\nPallet label of the sample: scan QR code / Code 128, split by \";\" into SSCC / Batch / Best before of the sample\n  > One scan of the label fills SSCC, batch and best before.\nSSCC: text\nBatch: text\nPallets received: count\nPallet condition: ok / damaged / rejected, expect ok\n  If damaged or rejected:\n    What is damaged: many of wrapping / goods / pallet / labels\n    Photos of the damage: photo 1..5\nBest before of the sample: date\nMoved into the cold store\n\n# Booking\nGoods receipt booked in the WMS\nRemarks: text, optional\n"
       }
     },
     {
@@ -79,7 +79,7 @@
     {
       "SaveDraft": {
         "checklist": "outbound",
-        "draft": "# Before loading\n> Check the trailer before the first pallet goes in.\nTrailer number: text\nTrailer clean and dry: yes / no, expect yes\n  If no:\n    What was done about it: text\nCarrier: DHL Freight / DB Schenker / Dachser / other\n  If other:\n    Carrier name: text\nDangerous goods on board: yes / no\n\n# Loading\nPallets loaded: count 1..34\nFor each pallet:\n  SSCC label: scan Code 128\n  Stretch-wrapped and labelled: yes / no, expect yes\nStraps used to secure the load: count 2..\nSeal number: text\nRemarks: text, optional\n\nIf Dangerous goods on board is yes:\n  # Dangerous goods\n  > ADR: the papers, the orange plates and the driver's certificate must be in order before the truck leaves.\n  UN numbers on the papers: text\n  Orange plates mounted\n  Driver's ADR certificate valid: yes / no, expect yes\n  Fire extinguishers on board: count 2..\n"
+        "draft": "# Before loading\n> Check the trailer before the first pallet goes in.\nTrailer number: text\nTrailer clean and dry: yes / no, expect yes\n  If no:\n    What was done about it: text\nCarrier: DHL Freight / DB Schenker / Dachser / other\n  If other:\n    Carrier name: text\nDangerous goods on board: yes / no\n\n# Loading\nPallets loaded: count 1..34\nFor each pallet:\n  SSCC label: scan Code 128 / Data Matrix / QR code, split GS1 into SSCC (00) / Batch (10) / Best before (15)\n  > The GS1 label fills SSCC, batch and best before.\n  SSCC: text\n  Batch: text, optional\n  Best before: date, optional\n  Stretch-wrapped and labelled: yes / no, expect yes\nStraps used to secure the load: count 2..\nSeal number: text\nRemarks: text, optional\n\nIf Dangerous goods on board is yes:\n  # Dangerous goods\n  > ADR: the papers, the orange plates and the driver's certificate must be in order before the truck leaves.\n  UN numbers on the papers: text\n  Orange plates mounted\n  Driver's ADR certificate valid: yes / no, expect yes\n  Fire extinguishers on board: count 2..\n"
       }
     },
     {
@@ -396,7 +396,28 @@
       "AnswerItem": {
         "run": "run4",
         "item": "pallet.1.sscc-label",
+        "value": "(00)340123450000000017(10)L-2026-11(15)270630"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run4",
+        "item": "pallet.1.sscc",
         "value": "340123450000000017"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run4",
+        "item": "pallet.1.batch",
+        "value": "L-2026-11"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run4",
+        "item": "pallet.1.best-before",
+        "value": "2027-06-30"
       }
     },
     {
@@ -410,7 +431,28 @@
       "AnswerItem": {
         "run": "run4",
         "item": "pallet.2.sscc-label",
+        "value": "(00)340123450000000024(10)L-2026-12(15)270630"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run4",
+        "item": "pallet.2.sscc",
         "value": "340123450000000024"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run4",
+        "item": "pallet.2.batch",
+        "value": "L-2026-12"
+      }
+    },
+    {
+      "AnswerItem": {
+        "run": "run4",
+        "item": "pallet.2.best-before",
+        "value": "2027-06-30"
       }
     },
     {

@@ -210,6 +210,66 @@ public sealed class ChecklistParserTests
         Assert.False(ChecklistAnswers.Deviates(item, "anything"));
     }
 
+    [Fact]
+    public void AScanSplitsItsCodeIntoOtherQuestionsInItsOwnInstance()
+    {
+        var definition = ChecklistParser.Parse("""
+            For each pallet, as many as needed:
+              Pallet label: scan QR code, split by ";" into SSCC / - / Best before / ...
+              SSCC: text
+              Best before: date
+            Delivery: scan, split by comma into Note number / Pallets
+            Note number: text
+            Pallets: count
+            """).Definition!;
+
+        var label = definition.Find("pallet-label")!.Split!;
+        Assert.Equal((SplitFormat.Separated, ";", true), (label.Format, label.Separator, label.Rest));
+        Assert.Equal([new SplitPart("sscc"), new SplitPart(null), new SplitPart("best-before")], label.Into);
+        Assert.Equal(",", definition.Find("delivery")!.Split!.Separator);
+        var printed = ChecklistPrinter.Print(definition);
+        Assert.Contains("Pallet label: scan QR code, split by \";\" into SSCC / - / Best before / ...", printed, StringComparison.Ordinal);
+        Assert.Contains("Delivery: scan, split by comma into Note number / Pallets", printed, StringComparison.Ordinal);
+        Assert.Equal(ChecklistParserV1Tests.WithoutLines(definition), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(printed).Definition!));
+        Assert.Null(ChecklistParser.Parse("Label: scan").Definition!.Find("label")!.Split);
+    }
+
+    [Theory]
+    [InlineData("split GS1 into SSCC (00) / Batch (10) / Best before (15) / Weight (3102)", SplitFormat.Gs1, "00 10 15 310n",
+        "split GS1 into SSCC (00) / Batch (10) / Best before (15) / Weight (310n)")]
+    [InlineData("split gs1 into Batch (10) / Count (37)", SplitFormat.Gs1, "10 37", "split GS1 into Batch (10) / Count (37)")]
+    [InlineData("split data identifiers into Batch (1t) / Count (Q) / Best before (14D)", SplitFormat.DataIdentifiers, "1T Q 14D",
+        "split DI into Batch (1T) / Count (Q) / Best before (14D)")]
+    [InlineData("split by \";\" and \"=\" into SSCC (NVE) / Batch (CH)", SplitFormat.Pairs, "NVE CH", "split by \";\" and \"=\" into SSCC (NVE) / Batch (CH)")]
+    [InlineData("split by pipe and colon into SSCC (nve) / Batch (charge)", SplitFormat.Pairs, "nve charge", "split by pipe and colon into SSCC (nve) / Batch (charge)")]
+    [InlineData("split by newline and \":\" into SSCC (NVE) / Batch (CH)", SplitFormat.Pairs, "NVE CH", "split by newline and colon into SSCC (NVE) / Batch (CH)")]
+    [InlineData("split JSON into SSCC (sscc) / Batch (lot.number)", SplitFormat.Json, "sscc lot.number", "split JSON into SSCC (sscc) / Batch (lot.number)")]
+    [InlineData("split URL into Batch (lot) / Best before (exp)", SplitFormat.Url, "lot exp", "split URL into Batch (lot) / Best before (exp)")]
+    [InlineData("split by positions into SSCC (1-18) / Batch (19-) ", SplitFormat.Positions, "1-18 19-", "split by positions into SSCC (1-18) / Batch (19-)")]
+    public void AScanReadsTheUsualFormatsOfLabels(string split, SplitFormat format, string tags, string printed)
+    {
+        var source = $"Label: scan, {split}\nSSCC: text\nBatch: text\nBest before: date\nWeight: number kg\nCount: count";
+        var result = ChecklistParser.Parse(source);
+        Assert.Empty(result.Diagnostics);
+        var read = result.Definition!.Find("label")!.Split!;
+
+        Assert.Equal(format, read.Format);
+        Assert.Equal(tags, string.Join(' ', read.Into.Select(p => p.Tag)));
+        Assert.Contains("Label: scan, " + printed + "\n", ChecklistPrinter.Print(result.Definition), StringComparison.Ordinal);
+        Assert.Equal(ChecklistParserV1Tests.WithoutLines(result.Definition), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(ChecklistPrinter.Print(result.Definition)).Definition!));
+    }
+
+    [Fact]
+    public void TheGs1TableKnowsEveryAiOnceAndMeasuresByFamily()
+    {
+        Assert.Equal(Gs1.All.Count, Gs1.All.Select(a => a.Ai).Distinct().Count());
+        Assert.Equal("310n", Gs1.Find("3103")!.Ai);
+        Assert.Equal(Gs1Kind.Date, Gs1.Find("17")!.Kind);
+        Assert.Null(Gs1.Find("19"));
+        // GS1's AIs are prefix-free: reading raw data depends on it
+        Assert.DoesNotContain(Gs1.All, a => Gs1.All.Any(b => b != a && b.Ai.TrimEnd('n').StartsWith(a.Ai.TrimEnd('n'), StringComparison.Ordinal) && (a.Ai.EndsWith('n') ? a.Ai.Length : a.Ai.Length) <= b.Ai.TrimEnd('n').Length && !a.Ai.EndsWith('n')));
+    }
+
     [Theory]
     [InlineData("Plate: text\nPlate: text", 2, "Two questions have the key \"plate\"")]
     [InlineData("# Arrival\nTemperature: number 8..2", 2, "The range starts above its end")]
@@ -257,6 +317,25 @@ public sealed class ChecklistParserTests
     [InlineData("SSCC: scan barcode", 1, "\"barcode\" is no barcode format")]
     [InlineData("SSCC: scan\n  If deviation:\n    Why: text", 2, "expects no answer")]
     [InlineData("SSCC: scan\nIf SSCC is x:\n  Why: text", 2, "can look at a yes / no, a choice, a number or a count")]
+    [InlineData("Label: text, split by \";\" into A / B\nA: text\nB: text", 1, "Only a scan splits")]
+    [InlineData("Label: scan, split into A / B\nA: text\nB: text", 1, "Say how the code holds its values")]
+    [InlineData("Label: scan, split by \";\" into A\nA: text", 1, "Name the questions it fills")]
+    [InlineData("Label: scan, split by \";\" into - / -", 1, "Name the questions it fills")]
+    [InlineData("Label: scan, split by slash into A / B\nA: text\nB: text", 1, "\"slash\" is no separator")]
+    [InlineData("Label: scan, split by \";\" and \";\" into A (x) / B (y)\nA: text\nB: text", 1, "joined by something else")]
+    [InlineData("Label: scan, split GS1 into A / B (10)\nA: text\nB: text", 1, "Say where \"A\"'s value is")]
+    [InlineData("Label: scan, split GS1 into A (19) / B (10)\nA: text\nB: text", 1, "\"19\" is no GS1 application identifier")]
+    [InlineData("Label: scan, split GS1 into A (17) / B (10)\nA: count\nB: text", 1, "GS1 (17) holds a date")]
+    [InlineData("Label: scan, split GS1 into A (10) / B (15)\nA: date\nB: date", 1, "GS1 (10) holds no date")]
+    [InlineData("Label: scan, split GS1 into A (00) / - / B (10)\nA: text\nB: text", 1, "Leave a value out by not naming it")]
+    [InlineData("Label: scan, split DI into A (TT) / B (1T)\nA: text\nB: text", 1, "\"TT\" is no data identifier")]
+    [InlineData("Label: scan, split by positions into A (5-2) / B (6-)\nA: text\nB: text", 1, "\"5-2\" are no positions")]
+    [InlineData("Label: scan, split JSON into A (lot number) / B (x)\nA: text\nB: text", 1, "without spaces")]
+    [InlineData("Label: scan, split by \";\" into A / Batch\nA: text", 1, "No question reads \"Batch\"")]
+    [InlineData("Label: scan, split by \";\" into A / A\nA: text", 1, "filled twice")]
+    [InlineData("Label: scan, split by \";\" into A / Label\nA: text", 1, "filled twice by this split, or by itself")]
+    [InlineData("Label: scan, split by \";\" into A / B\nA: text\nB: photo", 1, "can't be filled from a code")]
+    [InlineData("Label: scan, split by \";\" into A / B\nA: text\nFor each pallet:\n  B: text", 1, "not asked in the same For each")]
     public void NamesMistakesAtTheirLines(string source, int line, string message)
     {
         var result = ChecklistParser.Parse(source);
