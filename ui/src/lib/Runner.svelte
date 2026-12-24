@@ -18,6 +18,10 @@
     import {
         allItems,
         answered,
+        dayOf,
+        shown,
+        deviatesAt,
+        differsFrom,
         duplicateOf,
         enoughPhotos,
         maxInstances,
@@ -64,7 +68,9 @@
                 : answers.has(a.key),
         ).length,
     );
-    const remaining = $derived(open(definition, answers, counts));
+    // the run's day, from which a date's range counts
+    const day = $derived(run.value ? dayOf(run.value.startedAt) : undefined);
+    const remaining = $derived(open(definition, answers, counts, day));
     const ready = $derived(remaining.missing.length === 0 && remaining.unexplained.length === 0);
     const closed = $derived(run.value !== undefined && run.value.state !== 'InProgress');
     const pdf = $derived(`/api/runs/${encodeURIComponent(id)}/pdf`);
@@ -144,8 +150,9 @@
             errors = { ...others, [key]: splitMessage(result.error, split) };
             return false;
         }
-        // a unique question's earlier answer is a deviation: the worker answers it with a note
-        const twins = result.filled.filter((f) => f.item.unique && duplicateOf(definition, answers, f.key, f.value));
+        // a deviation (out of range, a unique question's earlier answer, not the same as its pair) needs a note: the worker
+        // answers it
+        const twins = result.filled.filter((f) => deviatesAt(definition, answers, f.key, f.item, f.value, day));
         result.left.push(...twins);
         const filled = result.filled.filter((f) => !twins.includes(f));
         const writes = [{ key, item, value: code }, ...filled].filter(
@@ -192,6 +199,15 @@
         if (first === undefined) return undefined;
         const asked = visible.find((a) => a.key === first);
         return asked ? asked.instances.map((i) => i.label).join(' · ') : first;
+    }
+
+    // the other answer of a same-as pair this one differs from: "SSCC (340123450000000017)"
+    function otherOf(key: string, value: string): string | undefined {
+        const other = differsFrom(definition, answers, key, value);
+        if (other === undefined) return undefined;
+        const asked = visible.find((a) => a.key === other);
+        const given = answers.get(other);
+        return asked && given ? `${asked.item.label} (${shown(asked.item, given.value)})` : other;
     }
 
     // the labels of the questions a split fills
@@ -407,6 +423,8 @@
                                             duplicate={row.asked.item.unique
                                                 ? (value: string) => twinOf(key, value)
                                                 : undefined}
+                                            differs={(value: string) => otherOf(key, value)}
+                                            {day}
                                             onanswer={(value: string, note: string | null) =>
                                                 save(key, row.asked.item, value, note)}
                                             onclear={() => void remove(key, row.asked.item)}

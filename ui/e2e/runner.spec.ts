@@ -84,6 +84,15 @@ test('a worker fills in a checklist on a phone and downloads the PDF', async ({ 
     await tick(page, 'shift-lead-informed');
     await choose(page, 'load-secured', 'Yes');
     await typeAnswer(page, 'pallets-as-per-delivery-note', '12');
+    // same as the delivery note: another count warns while it is typed and only saves with a note
+    await item(page, 'pallets-received').getByRole('textbox').fill('11');
+    await expect(
+        item(page, 'pallets-received').getByText('Not the same as Pallets as per delivery note (12).', {
+            exact: false,
+        }),
+    ).toBeVisible();
+    await expect(item(page, 'pallets-received').getByRole('button', { name: 'Save' })).toBeDisabled();
+    await item(page, 'pallets-received').screenshot({ path: 'test-results/phone-same-as.png' });
     await typeAnswer(page, 'pallets-received', '12');
     await choose(page, 'pallet-condition', 'ok');
     await expect(item(page, 'what-is-damaged')).toHaveCount(0);

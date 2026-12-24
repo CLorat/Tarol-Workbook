@@ -16,8 +16,11 @@ public static partial class WorkbookRules
     /// <summary>Whether the value is an answer the item takes: a number for a number, one of the options for a choice (ChecklistLanguage).</summary>
     public static partial bool Fits(string definition, ItemKey item, AnswerValue value);
 
-    /// <summary>Whether the answer is outside what the item expects, or a unique question's answer an earlier instance gave (ChecklistAnswers).</summary>
-    public static partial bool Deviates(string definition, IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value);
+    /// <summary>
+    /// Whether the answer is outside what the item expects (a date against the run's day), a unique question's answer an earlier
+    /// instance gave, or not the answer of the question it is the same as (ChecklistAnswers).
+    /// </summary>
+    public static partial bool Deviates(string definition, IReadOnlyList<Answer> answers, DateTimeOffset startedAt, ItemKey item, AnswerValue value);
 
     /// <summary>Whether the answer is the one saved already, note and all (ChecklistAnswers).</summary>
     public static partial bool Repeats(IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value, Option<Note> note);
@@ -30,5 +33,5 @@ public static partial class WorkbookRules
     public static partial bool Overwrites(string definition, IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value, Option<Note> note);
 
     /// <summary>Whether every required item that shows is answered and every deviation has a note (ChecklistLanguage).</summary>
-    public static partial bool IsComplete(string definition, IReadOnlyList<Answer> answers, IReadOnlyList<PhotoOf> photos);
+    public static partial bool IsComplete(string definition, IReadOnlyList<Answer> answers, IReadOnlyList<PhotoOf> photos, DateTimeOffset startedAt);
 }

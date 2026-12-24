@@ -129,7 +129,7 @@ public static class ChecklistPrinter
                     parts.Add(item.Options.Count == 0 ? "scan" : "scan " + string.Join(" / ", item.Options.Select(ScanFormats.Name)));
                     break;
                 case ItemKind.Date:
-                    parts.Add("date");
+                    parts.Add(item.From is null && item.To is null ? "date" : $"date {item.From}..{item.To}");
                     break;
                 case ItemKind.Photo:
                     parts.Add(item.Min is null && item.Max is null ? "photo" : $"photo {Format(item.Min)}..{Format(item.Max)}");
@@ -155,6 +155,9 @@ public static class ChecklistPrinter
                 parts.Add("digits");
             if (item.Capitals)
                 parts.Add("capitals");
+            if (item.SameAs is { } same)
+                parts.Add("same as " + (definition.Find(same) is { } target
+                    && definition.AllItems().Count(i => i.Label.Equals(target.Label, StringComparison.OrdinalIgnoreCase)) == 1 ? target.Label : same));
             if (item.Unique)
                 parts.Add("unique");
             // a split scan is optional unless it says required

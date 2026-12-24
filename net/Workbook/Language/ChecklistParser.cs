@@ -111,6 +111,9 @@ public static partial class ChecklistParser
     [GeneratedRegex(@"^""(?<pattern>[^""]*)""\s*(?:\((?<description>[^()]*)\))?$")]
     private static partial Regex PatternText();
 
+    [GeneratedRegex(@"^(?<from>today(?:[+-]\d{1,4})?|\d{4}-\d{2}-\d{2})?\.\.(?<to>today(?:[+-]\d{1,4})?|\d{4}-\d{2}-\d{2})?$", RegexOptions.IgnoreCase)]
+    private static partial Regex DayRange();
+
     [GeneratedRegex(@"^\d{0,3}[A-Z]$")]
     private static partial Regex Identifier();
 
@@ -212,6 +215,7 @@ public static partial class ChecklistParser
             if (count == 0 && diagnostics.Count == 0)
                 Error(1, "A checklist needs at least one question: Delivery note number: text.");
             Splits();
+            SameAs();
             foreach (var single in questions.Where(q => q.Unique && q.Scope.Count == 0))
                 Error(single.Line, $"\"{single.Label}\" is asked once, so it is unique anyway: unique belongs to a question in a For each (each pallet's SSCC).");
             foreach (var empty in sections.Where(s => s.Items.Count == 0 && s.Text is null && s.Title.Length > 0))
@@ -621,6 +625,16 @@ public static partial class ChecklistParser
                         item.Capitals = true;
                     continue;
                 }
+                if (lower.StartsWith("same as ", StringComparison.Ordinal))
+                {
+                    item.SameAsName = part[8..].Trim();
+                    if (item.SameAsName.Length == 0)
+                    {
+                        Error(line, "Say which question it is the same as: same as SSCC.");
+                        return false;
+                    }
+                    continue;
+                }
                 if (lower.StartsWith("check ", StringComparison.Ordinal))
                 {
                     var name = lower[6..].Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
@@ -692,6 +706,11 @@ public static partial class ChecklistParser
             if (item.Unique && item.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
             {
                 Error(line, "Only a text, a scan, a number, a count or a date is unique: SSCC: scan, unique.");
+                return false;
+            }
+            if (item.SameAsName is not null && item.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
+            {
+                Error(line, "Only a text, a scan, a number, a count or a date is the same as another answer: SSCC on the paper: text, same as SSCC.");
                 return false;
             }
             if ((item.Format is not null || item.Check is not null || item.Digits || item.Capitals) && item.Kind is not (ItemKind.Text or ItemKind.Scan))
@@ -979,6 +998,41 @@ public static partial class ChecklistParser
             }
         }
 
+        // same as SSCC: the question is found once the whole checklist is read, in the same For each or outside it
+        private void SameAs()
+        {
+            foreach (var question in questions.Where(q => q.SameAsName is not null))
+            {
+                var name = question.SameAsName!;
+                var byLabel = questions.Where(q => q.Label.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+                var matches = byLabel.Count > 0 ? byLabel : questions.Where(q => q.Key == name).ToList();
+                if (matches.Count != 1)
+                {
+                    Error(question.Line, matches.Count == 0
+                        ? $"No question reads \"{name}\": write its text as it is written (or its key)."
+                        : $"Several questions read \"{name}\": name one by its key ({string.Join(", ", matches.Select(m => m.Key))}).");
+                    return;
+                }
+                var target = matches[0];
+                if (ReferenceEquals(target, question))
+                {
+                    Error(question.Line, "A question is not the same as itself.");
+                    return;
+                }
+                if (target.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
+                {
+                    Error(question.Line, $"\"{target.Label}\" has no answer to compare: same as takes a text, a scan, a number, a count or a date.");
+                    return;
+                }
+                if (target.Scope.Count > question.Scope.Count || target.Scope.Where((r, i) => !ReferenceEquals(r, question.Scope[i])).Any())
+                {
+                    Error(question.Line, $"\"{target.Label}\" is asked in another For each, so it has no answer next to this one.");
+                    return;
+                }
+                question.SameAs = target.Key;
+            }
+        }
+
         // what a GS1 AI's data may answer: a date only a date (or a text), a measure a number, a count a count or a number
         private static bool Fills(Gs1Kind ai, ItemKind question) => question is ItemKind.Text or ItemKind.Scan || ai switch
         {
@@ -1006,6 +1060,9 @@ public static partial class ChecklistParser
                 case "date" when words.Length == 1:
                     item.Kind = ItemKind.Date;
                     return true;
+                case "date" when words.Length == 2:
+                    item.Kind = ItemKind.Date;
+                    return Days(item, words[1], line);
                 case "photo" or "photos":
                     item.Kind = ItemKind.Photo;
                     return Measure(item, words.Skip(1).ToList(), line);
@@ -1019,7 +1076,10 @@ public static partial class ChecklistParser
                 case "text":
                     Error(line, "A text takes its length, in characters: text 6..10, text 18.");
                     return false;
-                case "check" or "tick" or "date":
+                case "date":
+                    Error(line, "A date takes the days it is expected in: date today+14.., date ..today, date 2026-01-01..2026-12-31.");
+                    return false;
+                case "check" or "tick":
                     Error(line, $"{words[0]} takes nothing more; a unit and a range belong to a number: number °C 2..8.");
                     return false;
             }
@@ -1067,6 +1127,32 @@ public static partial class ChecklistParser
                 return false;
             }
             item.Options.AddRange(options);
+            return true;
+        }
+
+        // a run's day to check relative bounds against, far from the ends of the calendar
+        private static readonly DateOnly Sample = new(2000, 1, 1);
+
+        // date today+14.., date ..today, date today-1..today, date 2026-01-01..: the days a date is expected in
+        private bool Days(ItemBuilder item, string word, int line)
+        {
+            var range = DayRange().Match(word);
+            if (!range.Success || word == ".."
+                || (range.Groups["from"].Success && !ChecklistAnswers.DayBound(range.Groups["from"].Value, Sample).HasValue)
+                || (range.Groups["to"].Success && !ChecklistAnswers.DayBound(range.Groups["to"].Value, Sample).HasValue))
+            {
+                Error(line, $"\"{word}\" is no range of days: today, today+14, today-1 or a day as 2026-12-31, as from..to, from.. or ..to.");
+                return false;
+            }
+            item.From = range.Groups["from"].Success ? range.Groups["from"].Value.ToLowerInvariant() : null;
+            item.To = range.Groups["to"].Success ? range.Groups["to"].Value.ToLowerInvariant() : null;
+            // both relative or both days: comparable without the run's day
+            if (item.From is { } from && item.To is { } to && from.StartsWith('t') == to.StartsWith('t')
+                && ChecklistAnswers.DayBound(from, Sample) > ChecklistAnswers.DayBound(to, Sample))
+            {
+                Error(line, $"The range starts above its end: {word}.");
+                return false;
+            }
             return true;
         }
 
@@ -1228,10 +1314,14 @@ public static partial class ChecklistParser
         public string? Check { get; set; }
         public bool Digits { get; set; }
         public bool Capitals { get; set; }
+        public string? From { get; set; }
+        public string? To { get; set; }
+        public string? SameAsName { get; set; }
+        public string? SameAs { get; set; }
         public Split? Built { get; set; }
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs);
     }
 }
 

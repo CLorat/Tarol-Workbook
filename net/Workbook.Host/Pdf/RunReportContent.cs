@@ -142,7 +142,10 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
                     answer is { Deviation: true }
                         ? ChecklistAnswers.DuplicateOf(definition, given, asked.Key, answer.Value.Value) is { } first
                             ? $"DEVIATION (the same as in {Where(definition, first)})"
-                            : "DEVIATION" + Expected(item)
+                            : ChecklistAnswers.DiffersFrom(definition, given, asked.Key, answer.Value.Value) is { } other
+                                && ChecklistAnswers.Resolve(definition, other) is { } otherItem
+                                ? $"DEVIATION (not the same as {otherItem.Label}: {Shown(otherItem, answers[other].Value.Value)})"
+                                : "DEVIATION" + Expected(item, ChecklistAnswers.DayOf(run.StartedAt))
                         : null,
                     NoteOf(answer),
                     answer is null ? (item.Optional || item.Kind == ItemKind.Repeat ? "not answered (optional)" : "not answered") : $"{Time(answer.At)} · {answer.By}",
@@ -261,8 +264,18 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
         _ => value,
     };
 
-    private static string Expected(Item item) => item.Kind switch
+    private static string? Day(string? bound, DateOnly day) =>
+        bound is null ? null : ChecklistAnswers.DayBound(bound, day)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Expected(Item item, DateOnly day) => item.Kind switch
     {
+        ItemKind.Date when item.From is not null || item.To is not null => (Day(item.From, day), Day(item.To, day)) switch
+        {
+            ({ } from, { } to) => $" (expected {from} to {to})",
+            ({ } from, null) => $" (expected {from} or later)",
+            (null, { } to) => $" (expected {to} or earlier)",
+            _ => "",
+        },
         ItemKind.Number or ItemKind.Count => (item.Min, item.Max) switch
         {
             ({ } min, { } max) => $" (expected {N(min)} to {N(max)}{Unit(item)})",

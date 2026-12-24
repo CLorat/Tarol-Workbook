@@ -1,0 +1,990 @@
+[
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "answer",
+              "label": "Answer",
+              "kind": "Date",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1,
+              "from": "today+14"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [],
+    "day": "2026-12-24",
+    "key": "answer",
+    "value": "2027-01-07",
+    "deviates": false
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "answer",
+              "label": "Answer",
+              "kind": "Date",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1,
+              "from": "today+14"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [],
+    "day": "2026-12-24",
+    "key": "answer",
+    "value": "2027-01-06",
+    "deviates": true
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "answer",
+              "label": "Answer",
+              "kind": "Date",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1,
+              "to": "today"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [],
+    "day": "2026-12-24",
+    "key": "answer",
+    "value": "2026-12-24",
+    "deviates": false
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "answer",
+              "label": "Answer",
+              "kind": "Date",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1,
+              "to": "today"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [],
+    "day": "2026-12-24",
+    "key": "answer",
+    "value": "2026-12-25",
+    "deviates": true
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "answer",
+              "label": "Answer",
+              "kind": "Date",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1,
+              "from": "today-1",
+              "to": "today"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [],
+    "day": "2026-12-24",
+    "key": "answer",
+    "value": "2026-12-22",
+    "deviates": true
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "answer",
+              "label": "Answer",
+              "kind": "Date",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1,
+              "from": "today-1",
+              "to": "today"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [],
+    "day": "2026-12-24",
+    "key": "answer",
+    "value": "2026-12-23",
+    "deviates": false
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "answer",
+              "label": "Answer",
+              "kind": "Date",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1,
+              "from": "2026-01-01",
+              "to": "2026-12-31"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [],
+    "day": "2026-12-24",
+    "key": "answer",
+    "value": "2027-01-01",
+    "deviates": true
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "answer",
+              "label": "Answer",
+              "kind": "Date",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1,
+              "from": "2026-01-01",
+              "to": "today+7"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [],
+    "day": "2026-12-24",
+    "key": "answer",
+    "value": "2026-12-31",
+    "deviates": false
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "answer",
+              "label": "Answer",
+              "kind": "Date",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [],
+    "day": "2026-12-24",
+    "key": "answer",
+    "value": "1999-01-01",
+    "deviates": false
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "pallets",
+              "label": "Pallets",
+              "kind": "Count",
+              "min": 1,
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1
+            },
+            {
+              "key": "pallet",
+              "label": "pallet",
+              "kind": "Repeat",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [
+                {
+                  "key": "sscc",
+                  "label": "SSCC",
+                  "kind": "Scan",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 3
+                },
+                {
+                  "key": "sscc-on-the-paper",
+                  "label": "SSCC on the paper",
+                  "kind": "Text",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 4,
+                  "sameAs": "sscc"
+                }
+              ],
+              "line": 2,
+              "repeat": {
+                "source": "Count",
+                "of": "pallets",
+                "noun": "pallet"
+              }
+            },
+            {
+              "key": "delivery-note",
+              "label": "Delivery note",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 5
+            },
+            {
+              "key": "delivery-note-on-the-pallet",
+              "label": "Delivery note on the pallet",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": true,
+              "children": [],
+              "line": 6,
+              "sameAs": "delivery-note"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [
+      [
+        "pallets",
+        "3"
+      ],
+      [
+        "pallet.1.sscc",
+        "340123450000000017"
+      ],
+      [
+        "pallet.2.sscc",
+        "340123450000000024"
+      ],
+      [
+        "pallet.3.sscc-on-the-paper",
+        "340123450000000031"
+      ],
+      [
+        "delivery-note",
+        "LS-2026-04711"
+      ]
+    ],
+    "day": "2026-12-24",
+    "key": "pallet.1.sscc-on-the-paper",
+    "value": "340123450000000017",
+    "deviates": false
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "pallets",
+              "label": "Pallets",
+              "kind": "Count",
+              "min": 1,
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1
+            },
+            {
+              "key": "pallet",
+              "label": "pallet",
+              "kind": "Repeat",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [
+                {
+                  "key": "sscc",
+                  "label": "SSCC",
+                  "kind": "Scan",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 3
+                },
+                {
+                  "key": "sscc-on-the-paper",
+                  "label": "SSCC on the paper",
+                  "kind": "Text",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 4,
+                  "sameAs": "sscc"
+                }
+              ],
+              "line": 2,
+              "repeat": {
+                "source": "Count",
+                "of": "pallets",
+                "noun": "pallet"
+              }
+            },
+            {
+              "key": "delivery-note",
+              "label": "Delivery note",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 5
+            },
+            {
+              "key": "delivery-note-on-the-pallet",
+              "label": "Delivery note on the pallet",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": true,
+              "children": [],
+              "line": 6,
+              "sameAs": "delivery-note"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [
+      [
+        "pallets",
+        "3"
+      ],
+      [
+        "pallet.1.sscc",
+        "340123450000000017"
+      ],
+      [
+        "pallet.2.sscc",
+        "340123450000000024"
+      ],
+      [
+        "pallet.3.sscc-on-the-paper",
+        "340123450000000031"
+      ],
+      [
+        "delivery-note",
+        "LS-2026-04711"
+      ]
+    ],
+    "day": "2026-12-24",
+    "key": "pallet.1.sscc-on-the-paper",
+    "value": "340123450000000024",
+    "deviates": true
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "pallets",
+              "label": "Pallets",
+              "kind": "Count",
+              "min": 1,
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1
+            },
+            {
+              "key": "pallet",
+              "label": "pallet",
+              "kind": "Repeat",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [
+                {
+                  "key": "sscc",
+                  "label": "SSCC",
+                  "kind": "Scan",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 3
+                },
+                {
+                  "key": "sscc-on-the-paper",
+                  "label": "SSCC on the paper",
+                  "kind": "Text",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 4,
+                  "sameAs": "sscc"
+                }
+              ],
+              "line": 2,
+              "repeat": {
+                "source": "Count",
+                "of": "pallets",
+                "noun": "pallet"
+              }
+            },
+            {
+              "key": "delivery-note",
+              "label": "Delivery note",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 5
+            },
+            {
+              "key": "delivery-note-on-the-pallet",
+              "label": "Delivery note on the pallet",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": true,
+              "children": [],
+              "line": 6,
+              "sameAs": "delivery-note"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [
+      [
+        "pallets",
+        "3"
+      ],
+      [
+        "pallet.1.sscc",
+        "340123450000000017"
+      ],
+      [
+        "pallet.2.sscc",
+        "340123450000000024"
+      ],
+      [
+        "pallet.3.sscc-on-the-paper",
+        "340123450000000031"
+      ],
+      [
+        "delivery-note",
+        "LS-2026-04711"
+      ]
+    ],
+    "day": "2026-12-24",
+    "key": "pallet.2.sscc-on-the-paper",
+    "value": "340123450000000024",
+    "deviates": false
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "pallets",
+              "label": "Pallets",
+              "kind": "Count",
+              "min": 1,
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1
+            },
+            {
+              "key": "pallet",
+              "label": "pallet",
+              "kind": "Repeat",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [
+                {
+                  "key": "sscc",
+                  "label": "SSCC",
+                  "kind": "Scan",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 3
+                },
+                {
+                  "key": "sscc-on-the-paper",
+                  "label": "SSCC on the paper",
+                  "kind": "Text",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 4,
+                  "sameAs": "sscc"
+                }
+              ],
+              "line": 2,
+              "repeat": {
+                "source": "Count",
+                "of": "pallets",
+                "noun": "pallet"
+              }
+            },
+            {
+              "key": "delivery-note",
+              "label": "Delivery note",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 5
+            },
+            {
+              "key": "delivery-note-on-the-pallet",
+              "label": "Delivery note on the pallet",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": true,
+              "children": [],
+              "line": 6,
+              "sameAs": "delivery-note"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [
+      [
+        "pallets",
+        "3"
+      ],
+      [
+        "pallet.1.sscc",
+        "340123450000000017"
+      ],
+      [
+        "pallet.2.sscc",
+        "340123450000000024"
+      ],
+      [
+        "pallet.3.sscc-on-the-paper",
+        "340123450000000031"
+      ],
+      [
+        "delivery-note",
+        "LS-2026-04711"
+      ]
+    ],
+    "day": "2026-12-24",
+    "key": "pallet.3.sscc-on-the-paper",
+    "value": "anything",
+    "deviates": false
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "pallets",
+              "label": "Pallets",
+              "kind": "Count",
+              "min": 1,
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1
+            },
+            {
+              "key": "pallet",
+              "label": "pallet",
+              "kind": "Repeat",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [
+                {
+                  "key": "sscc",
+                  "label": "SSCC",
+                  "kind": "Scan",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 3
+                },
+                {
+                  "key": "sscc-on-the-paper",
+                  "label": "SSCC on the paper",
+                  "kind": "Text",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 4,
+                  "sameAs": "sscc"
+                }
+              ],
+              "line": 2,
+              "repeat": {
+                "source": "Count",
+                "of": "pallets",
+                "noun": "pallet"
+              }
+            },
+            {
+              "key": "delivery-note",
+              "label": "Delivery note",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 5
+            },
+            {
+              "key": "delivery-note-on-the-pallet",
+              "label": "Delivery note on the pallet",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": true,
+              "children": [],
+              "line": 6,
+              "sameAs": "delivery-note"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [
+      [
+        "pallets",
+        "3"
+      ],
+      [
+        "pallet.1.sscc",
+        "340123450000000017"
+      ],
+      [
+        "pallet.2.sscc",
+        "340123450000000024"
+      ],
+      [
+        "pallet.3.sscc-on-the-paper",
+        "340123450000000031"
+      ],
+      [
+        "delivery-note",
+        "LS-2026-04711"
+      ]
+    ],
+    "day": "2026-12-24",
+    "key": "pallet.3.sscc",
+    "value": "340123450000000099",
+    "deviates": true
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "pallets",
+              "label": "Pallets",
+              "kind": "Count",
+              "min": 1,
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1
+            },
+            {
+              "key": "pallet",
+              "label": "pallet",
+              "kind": "Repeat",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [
+                {
+                  "key": "sscc",
+                  "label": "SSCC",
+                  "kind": "Scan",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 3
+                },
+                {
+                  "key": "sscc-on-the-paper",
+                  "label": "SSCC on the paper",
+                  "kind": "Text",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 4,
+                  "sameAs": "sscc"
+                }
+              ],
+              "line": 2,
+              "repeat": {
+                "source": "Count",
+                "of": "pallets",
+                "noun": "pallet"
+              }
+            },
+            {
+              "key": "delivery-note",
+              "label": "Delivery note",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 5
+            },
+            {
+              "key": "delivery-note-on-the-pallet",
+              "label": "Delivery note on the pallet",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": true,
+              "children": [],
+              "line": 6,
+              "sameAs": "delivery-note"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [
+      [
+        "pallets",
+        "3"
+      ],
+      [
+        "pallet.1.sscc",
+        "340123450000000017"
+      ],
+      [
+        "pallet.2.sscc",
+        "340123450000000024"
+      ],
+      [
+        "pallet.3.sscc-on-the-paper",
+        "340123450000000031"
+      ],
+      [
+        "delivery-note",
+        "LS-2026-04711"
+      ]
+    ],
+    "day": "2026-12-24",
+    "key": "delivery-note-on-the-pallet",
+    "value": "ls-2026-04711",
+    "deviates": false
+  },
+  {
+    "definition": {
+      "sections": [
+        {
+          "title": "",
+          "items": [
+            {
+              "key": "pallets",
+              "label": "Pallets",
+              "kind": "Count",
+              "min": 1,
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 1
+            },
+            {
+              "key": "pallet",
+              "label": "pallet",
+              "kind": "Repeat",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [
+                {
+                  "key": "sscc",
+                  "label": "SSCC",
+                  "kind": "Scan",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 3
+                },
+                {
+                  "key": "sscc-on-the-paper",
+                  "label": "SSCC on the paper",
+                  "kind": "Text",
+                  "options": [],
+                  "expect": [],
+                  "optional": false,
+                  "children": [],
+                  "line": 4,
+                  "sameAs": "sscc"
+                }
+              ],
+              "line": 2,
+              "repeat": {
+                "source": "Count",
+                "of": "pallets",
+                "noun": "pallet"
+              }
+            },
+            {
+              "key": "delivery-note",
+              "label": "Delivery note",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": false,
+              "children": [],
+              "line": 5
+            },
+            {
+              "key": "delivery-note-on-the-pallet",
+              "label": "Delivery note on the pallet",
+              "kind": "Text",
+              "options": [],
+              "expect": [],
+              "optional": true,
+              "children": [],
+              "line": 6,
+              "sameAs": "delivery-note"
+            }
+          ]
+        }
+      ]
+    },
+    "answers": [
+      [
+        "pallets",
+        "3"
+      ],
+      [
+        "pallet.1.sscc",
+        "340123450000000017"
+      ],
+      [
+        "pallet.2.sscc",
+        "340123450000000024"
+      ],
+      [
+        "pallet.3.sscc-on-the-paper",
+        "340123450000000031"
+      ],
+      [
+        "delivery-note",
+        "LS-2026-04711"
+      ]
+    ],
+    "day": "2026-12-24",
+    "key": "delivery-note-on-the-pallet",
+    "value": "LS-2026-04712",
+    "deviates": true
+  }
+]

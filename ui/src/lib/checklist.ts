@@ -62,6 +62,11 @@ export interface Item {
     check?: 'gs1' | 'iso6346' | 'iban';
     digits?: boolean;
     capitals?: boolean;
+    /** For a date: the earliest and latest expected day, `today+14` from the run's day or `2026-12-31` (W-24). */
+    from?: string;
+    to?: string;
+    /** The key of the question whose answer this one is expected to be. */
+    sameAs?: string;
 }
 
 /** A text's format: masks (`like "AA-9999"`) or a pattern, whole and case ignored. */
@@ -380,7 +385,7 @@ export function overwrites(item: Item, saved: Given | undefined, value: string, 
 }
 
 /** Whether a fitting answer is outside what the item expects. */
-export function deviates(item: Item, value: string): boolean {
+export function deviates(item: Item, value: string, day?: string): boolean {
     if (!fits(item, value)) return false;
     switch (item.kind) {
         case 'Number':
@@ -394,9 +399,86 @@ export function deviates(item: Item, value: string): boolean {
         case 'Text':
         case 'Scan':
             return item.format?.expected === true && !matches(item.format, value);
+        case 'Date': {
+            const from = bound(item.from, day);
+            const to = bound(item.to, day);
+            return (from !== undefined && value < from) || (to !== undefined && value > to);
+        }
         default:
             return false;
     }
+}
+
+function bound(written: string | undefined, day: string | undefined): string | undefined {
+    if (written === undefined) return undefined;
+    if (written.startsWith('t')) return day === undefined ? undefined : dayBound(written, day);
+    return written;
+}
+
+// a bound without the run's day, as an admin reads it: "the run’s day + 14 days"
+function relative(bound: string): string {
+    if (!bound.startsWith('today')) return bound;
+    const days = Number(bound.slice(5) || '0');
+    if (days === 0) return 'the run’s day';
+    const n = Math.abs(days);
+    return `the run’s day ${days > 0 ? '+' : '−'} ${n} day${n === 1 ? '' : 's'}`;
+}
+
+/** A date range's bound as a day (yyyy-mm-dd): `today`, `today+14`, `today-1` from the run's day, or a day as written. */
+export function dayBound(written: string, day: string): string {
+    if (!written.startsWith('today')) return written;
+    const date = new Date(`${day}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + (written.length > 5 ? Number(written.slice(5)) : 0));
+    return date.toISOString().slice(0, 10);
+}
+
+/** The warehouse's time zone, in which a run's day is counted (ChecklistAnswers.Zone). */
+export const zone = 'Europe/Berlin';
+
+/** The run's day (yyyy-mm-dd): the day it was started on, in the warehouse's time zone (ChecklistAnswers.DayOf). */
+export function dayOf(startedAt: string): string {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: zone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date(startedAt));
+}
+
+/** The answer key a `same as` question is compared with, in the same instances as far as that question is in them. */
+export function sameAsKey(definition: Definition, key: string): string | undefined {
+    const parts = key.split('.');
+    const item = allItems(definition).find((i) => i.key === parts[parts.length - 1]);
+    if (item?.sameAs === undefined) return undefined;
+    const depth = scopes(definition).get(item.sameAs)?.length ?? 0;
+    return [...parts.slice(0, depth * 2), item.sameAs].join('.');
+}
+
+/**
+ * The key of the other answer of a `same as` pair that was given earlier and differs, or undefined
+ * (ChecklistAnswers.DiffersFrom): the pair's second answer is the deviation, whichever comes second.
+ */
+export function differsFrom(
+    definition: Definition,
+    answers: ReadonlyMap<string, Given>,
+    key: string,
+    value: string,
+): string | undefined {
+    const parts = key.split('.');
+    const item = allItems(definition).find((i) => i.key === parts[parts.length - 1]);
+    if (item === undefined) return undefined;
+    const mine = sameAsKey(definition, key);
+    for (const [other, given] of answers) {
+        if (other === key) return undefined;
+        if ((other === mine || sameAsKey(definition, other) === key) && !same(item, given.value, value)) return other;
+    }
+    return undefined;
+}
+
+function same(item: Item, a: string, b: string): boolean {
+    return (item.kind === 'Number' || item.kind === 'Count') && decimal.test(a.trim()) && decimal.test(b.trim())
+        ? Number(a) === Number(b)
+        : a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
 const compiled = new Map<string, RegExp>();
@@ -531,6 +613,7 @@ export function open(
     definition: Definition,
     answers: ReadonlyMap<string, Given>,
     photos: ReadonlyMap<string, number> = new Map(),
+    day?: string,
 ): { missing: Asked[]; unexplained: Asked[] } {
     const missing: Asked[] = [];
     const unexplained: Asked[] = [];
@@ -544,7 +627,7 @@ export function open(
         const answer = answers.get(asked.key);
         if (!answer) {
             if (!asked.item.optional) missing.push(asked);
-        } else if (deviatesAt(definition, answers, asked.key, asked.item, answer.value) && !answer.note) {
+        } else if (deviatesAt(definition, answers, asked.key, asked.item, answer.value, day) && !answer.note) {
             unexplained.push(asked);
         }
     }
@@ -584,12 +667,18 @@ export function deviatesAt(
     key: string,
     item: Item,
     value: string,
+    day?: string,
 ): boolean {
-    return deviates(item, value) || (fits(item, value) && duplicateOf(definition, answers, key, value) !== undefined);
+    return (
+        deviates(item, value, day) ||
+        (fits(item, value) &&
+            (duplicateOf(definition, answers, key, value) !== undefined ||
+                differsFrom(definition, answers, key, value) !== undefined))
+    );
 }
 
 /** The range an item expects, as text ("2 to 8 °C"), or null. */
-export function expected(item: Item): string | null {
+export function expected(item: Item, day?: string): string | null {
     const unit = item.unit ? ` ${item.unit}` : '';
     if (item.kind === 'Number' || item.kind === 'Count') {
         if (item.min !== undefined && item.max !== undefined) return `${item.min} to ${item.max}${unit}`;
@@ -599,6 +688,14 @@ export function expected(item: Item): string | null {
     }
     if ((item.kind === 'YesNo' || item.kind === 'OneOf') && item.expect.length > 0) return item.expect.join(' or ');
     if (item.format?.expected) return formatText(item.format);
+    if (item.kind === 'Date' && (item.from !== undefined || item.to !== undefined)) {
+        const days = (b: string | undefined): string | undefined =>
+            b === undefined ? undefined : day === undefined ? relative(b) : dayBound(b, day);
+        const from = days(item.from);
+        const to = days(item.to);
+        if (from !== undefined && to !== undefined) return `${from} to ${to}`;
+        return from !== undefined ? `${from} or later` : `${to ?? ''} or earlier`;
+    }
     return null;
 }
 
