@@ -1064,6 +1064,7 @@ export const shapes = {
           id: "RunPhoto",
         },
       },
+      fields: {},
     },
     runPhotos: {
       kind: "list",
