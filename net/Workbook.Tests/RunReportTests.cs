@@ -40,10 +40,12 @@ public sealed class RunReportTests
         var at = new DateTimeOffset(2026, 3, 2, 9, 30, 0, TimeSpan.Zero);
         return new RunDetails(Guid.Empty, ChecklistTitle.Create("Inbound – Müller GmbH").GetValueOrThrow(),
             CustomerName.Create("Müller GmbH").GetValueOrThrow(), 3, Reference.Create("MÜ-88213").GetValueOrThrow(),
-            PersonName.Create("Deniz Aydin").GetValueOrThrow(), "dev", at, at.AddMinutes(20), Option.None, answers.Length,
-            answers.Count(a => a.Deviation), RunState.Completed,
+            PersonName.Create("Deniz Aydin").GetValueOrThrow(), "dev", at, at.AddMinutes(20), "dev", Option.None, Option.None, Option.None,
+            answers.Length, answers.Count(a => a.Deviation), RunState.Completed,
             answers.Select(a => new Answer(ItemKey.Create(a.Item).GetValueOrThrow(), AnswerValue.Create(a.Value).GetValueOrThrow(),
-                NoteOf(a.Note), a.Deviation, at, "dev")).ToList(), [], definition);
+                NoteOf(a.Note), a.Deviation, at, "dev")).ToList(), [],
+            answers.Select(a => new TrailEntry(TrailAction.Answered, at, "dev", ItemKey.Create(a.Item).GetValueOrThrow(),
+                AnswerValue.Create(a.Value).GetValueOrThrow(), NoteOf(a.Note), Option.None, Option.None)).ToList(), definition);
     }
 
     private static Option<Note> NoteOf(string? note) =>
@@ -57,7 +59,7 @@ public sealed class RunReportTests
         var content = RunReportContent.From(Run(("load-space-temperature", "9.5", "Reefer off", true), ("seal-intact", "yes", null, false)), Berlin);
 
         Assert.Contains(new ReportField("Reference", "MÜ-88213"), content.Fields);
-        Assert.Contains(new ReportField("Completed", "2026-03-02 10:50"), content.Fields);   // Berlin, an hour ahead of UTC
+        Assert.Contains(new ReportField("Completed", "2026-03-02 10:50 · dev"), content.Fields);   // Berlin, an hour ahead of UTC
         Assert.Contains(new ReportField("Deviations", "1"), content.Fields);
         Assert.Equal(["Arrival", "Unloading"], content.Sections.Select(s => s.Title));
         var items = content.Sections[0].Items;
@@ -66,7 +68,7 @@ public sealed class RunReportTests
         Assert.Equal("9.5 °C", temperature.Answer);
         Assert.Equal("DEVIATION (expected 2 to 7 °C)", temperature.Deviation);
         Assert.Equal("Reefer off", temperature.Note);
-        Assert.Equal("2026-03-02 10:30", temperature.Stamp);
+        Assert.Equal("2026-03-02 10:30 · dev", temperature.Stamp);
         Assert.Equal(("Yes", (string?)null), (items[1].Answer, items[1].Deviation));
         Assert.Equal(("—", false, "not answered (optional)"), (items[2].Answer, items[2].Answered, items[2].Stamp));
         Assert.Equal("Inbound – Müller GmbH · MÜ-88213 · times in Europe/Berlin", content.Footer);
@@ -123,6 +125,77 @@ public sealed class RunReportTests
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AGENTS.md")))
             directory = directory.Parent;
         return directory?.FullName ?? throw new InvalidOperationException("The repository's root (AGENTS.md) was not found.");
+    }
+
+    [Fact]
+    public void EveryAnswerSaysWhoGaveItAndWhen()
+    {
+        var item = RunReportContent.From(Run(("seal-intact", "yes", null, false)), Berlin).Sections[0].Items.Single(i => i.Label == "Seal intact");
+
+        Assert.Equal("2026-03-02 10:30 · dev", item.Stamp);
+    }
+
+    // seal-intact: yes (kim, 10:30), changed to no (lea, 10:40, "Misread"); remarks: given, then cleared (lea, 10:45)
+    private static RunDetails Changed()
+    {
+        var run = Run(("seal-intact", "no", "Seal missing", true));
+        TrailEntry Entry(TrailAction action, int minute, string by, string item, string? value = null, string? reason = null) =>
+            new(action, Option.Some(new DateTimeOffset(2026, 3, 2, 9, minute, 0, TimeSpan.Zero)), Option.Some(by),
+                Option.Some(ItemKey.Create(item).GetValueOrThrow()),
+                value is null ? Option.None : Option.Some(AnswerValue.Create(value).GetValueOrThrow()), Option.None, Option.None,
+                reason is null ? Option.None : Option.Some(Reason.Create(reason).GetValueOrThrow()));
+        return run with
+        {
+            Trail =
+            [
+                Entry(TrailAction.Answered, 30, "kim", "seal-intact", "yes"),
+                Entry(TrailAction.Answered, 35, "kim", "remarks", "Driver late"),
+                Entry(TrailAction.Withdrawn, 40, "lea", "seal-intact", reason: "Misread"),
+                Entry(TrailAction.Answered, 40, "lea", "seal-intact", "no"),
+                Entry(TrailAction.Withdrawn, 45, "lea", "remarks", reason: "Wrong delivery"),
+                new(TrailAction.Completed, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None),
+            ],
+        };
+    }
+
+    [Fact]
+    public void WithChangesAChangedAnswerShowsWhatItWasAndWhy()
+    {
+        var items = RunReportContent.From(Changed(), Berlin, changes: true).Sections[0].Items;
+
+        Assert.Equal([new ReportChange("Yes", "2026-03-02 10:30 · kim", "Misread", "2026-03-02 10:40 · lea")],
+            items.Single(i => i.Label == "Seal intact").Changes);
+        // a cleared answer: no answer now, and what it was
+        var remarks = items.Single(i => i.Label == "Remarks (optional)");
+        Assert.Equal(("—", "Driver late", "Wrong delivery"), (remarks.Answer, remarks.Changes!.Single().Was, remarks.Changes!.Single().Reason));
+    }
+
+    [Fact]
+    public void WithoutChangesTheReportShowsOnlyTheAnswersNow()
+    {
+        var content = RunReportContent.From(Changed(), Berlin);
+
+        Assert.All(content.Sections.SelectMany(s => s.Items), i => Assert.Null(i.Changes));
+        Assert.Null(content.Trail);
+    }
+
+    [Fact]
+    public void WithChangesTheReportEndsWithTheAuditTrail()
+    {
+        var content = RunReportContent.From(Changed(), Berlin, changes: true);
+
+        Assert.Equal(
+            [
+                new ReportTrailRow("2026-03-02 10:30:00", "kim", "Answered", "Seal intact", "Yes"),
+                new ReportTrailRow("2026-03-02 10:35:00", "kim", "Answered", "Remarks", "Driver late"),
+                new ReportTrailRow("2026-03-02 10:40:00", "lea", "Answer withdrawn", "Seal intact", "Reason: Misread"),
+                new ReportTrailRow("2026-03-02 10:40:00", "lea", "Answered", "Seal intact", "No"),
+                new ReportTrailRow("2026-03-02 10:45:00", "lea", "Answer withdrawn", "Remarks", "Reason: Wrong delivery"),
+                new ReportTrailRow(RunReportContent.NotRecorded, RunReportContent.NotRecorded, "Completed", "", ""),
+            ],
+            content.Trail);
+        var text = Encoding.Latin1.GetString(RunReport.Write(Changed(), Berlin, changes: true));
+        Assert.True(Pages(text) >= 1);
     }
 
     [Fact]

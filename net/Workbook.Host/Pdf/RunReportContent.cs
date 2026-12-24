@@ -1,4 +1,6 @@
 using System.Globalization;
+using Tarol.Options;
+using Tarol.StronglyTypedId;
 using Workbook.Language;
 
 namespace Workbook.Hosting.Pdf;
@@ -18,8 +20,25 @@ public sealed record ReportField(string Label, string Value);
 /// <param name="Stamp">When it was answered, or why it has no answer.</param>
 /// <param name="Heading">Whether it is no question but the heading of a repeat's instance (<c>Pallet 3</c>), in <see cref="Label"/>.</param>
 /// <param name="Photos">A photo question's photos (JPEG, PNG or WebP bytes), oldest first; <see langword="null"/> for another item.</param>
+/// <param name="Changes">The answers it had before, struck through with why they changed, oldest first; only in a report with
+/// changes.</param>
 public sealed record ReportItem(int Depth, string Label, string Answer, bool Answered, string? Deviation, string? Note, string Stamp,
-    bool Heading = false, IReadOnlyList<byte[]>? Photos = null);
+    bool Heading = false, IReadOnlyList<byte[]>? Photos = null, IReadOnlyList<ReportChange>? Changes = null);
+
+/// <summary>An answer that was changed or cleared (or a photo removed): what it was and why it went.</summary>
+/// <param name="Was">The earlier answer as a person reads it, with its note.</param>
+/// <param name="Given">When and by whom it was given (<c>2026-03-02 10:30 · kim</c>).</param>
+/// <param name="Reason">Why it changed.</param>
+/// <param name="Changed">When and by whom it was changed.</param>
+public sealed record ReportChange(string Was, string Given, string Reason, string Changed);
+
+/// <summary>One step of the audit trail, as the report prints it.</summary>
+/// <param name="At">When, to the second in the report's zone, or <c>not recorded</c>.</param>
+/// <param name="By">Who, or <c>not recorded</c>.</param>
+/// <param name="Action">What happened (<c>Answered</c>, <c>Answer withdrawn</c>, …).</param>
+/// <param name="Question">The question it concerns, with its instance (<c>Label · pallet 3</c>); empty for the run.</param>
+/// <param name="Detail">The value given, or the reason.</param>
+public sealed record ReportTrailRow(string At, string By, string Action, string Question, string Detail);
 
 /// <summary>A section as the report prints it.</summary>
 /// <param name="Title">The heading; empty for a checklist without one.</param>
@@ -36,21 +55,30 @@ public sealed record ReportSection(string Title, string? Text, IReadOnlyList<Rep
 /// <param name="Fields">The header box.</param>
 /// <param name="Sections">The sections.</param>
 /// <param name="Footer">The line at the foot of every page.</param>
-public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> Fields, IReadOnlyList<ReportSection> Sections, string Footer)
+/// <param name="Trail">The audit trail, every step in order; only in a report with changes.</param>
+public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> Fields, IReadOnlyList<ReportSection> Sections, string Footer,
+    IReadOnlyList<ReportTrailRow>? Trail = null)
 {
     /// <summary>The report of a run.</summary>
     /// <param name="run">The run as its view shows it.</param>
     /// <param name="zone">The time zone of the report's times.</param>
     /// <param name="photos">The photos of each answer key (<c>pallet.3.photo-of-the-damage</c>), oldest first; none when left out.</param>
+    /// <param name="changes">With the changes (GxP): earlier answers struck through with their reasons, and the audit trail.</param>
     /// <returns>The content.</returns>
-    public static RunReportContent From(RunDetails run, TimeZoneInfo zone, IReadOnlyDictionary<string, IReadOnlyList<byte[]>>? photos = null)
+    public static RunReportContent From(RunDetails run, TimeZoneInfo zone, IReadOnlyDictionary<string, IReadOnlyList<byte[]>>? photos = null,
+        bool changes = false)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(zone);
         string Time(DateTimeOffset time) =>
             TimeZoneInfo.ConvertTime(time, zone).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
+        string When(Option<DateTimeOffset> time) => time.Map(Time).GetValueOrDefault(NotRecorded);
+        string Who(Option<string> user) => user.GetValueOrDefault(NotRecorded);
+        string Stamp(Option<DateTimeOffset> time, Option<string> user) => $"{When(time)} · {Who(user)}";
+
         var definition = ChecklistDefinition.FromJson(run.Definition);
+        var withdrawn = changes ? Withdrawn(definition, run.Trail, Stamp) : new Dictionary<string, List<ReportChange>>(StringComparer.Ordinal);
         var answers = run.Answers.ToDictionary(a => a.Item.Value, StringComparer.Ordinal);
         var values = answers.ToDictionary(a => a.Key, a => a.Value.Value.Value, StringComparer.Ordinal);
 
@@ -61,7 +89,8 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
             new("Checklist version", run.ChecklistVersion.ToString(CultureInfo.InvariantCulture)),
             new("Checked by", run.PerformedBy.Value),
             new("Started", Time(run.StartedAt)),
-            new("Completed", run.CompletedAt.Map(Time).GetValueOrDefault("—")),
+            new("Completed", run.CompletedAt.Map(Time).GetValueOrDefault("—")
+                + (run.CompletedBy.TryGetValue(out string? completer) ? " · " + completer : "")),
             new("Status", run.State switch
             {
                 RunState.Completed => "Completed",
@@ -98,7 +127,8 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
                     var taken = photos?.GetValueOrDefault(asked.Key) ?? [];
                     items.Add(new ReportItem(asked.Depth, item.Label + (item.Optional ? " (optional)" : ""),
                         taken.Count == 1 ? "1 photo" : $"{taken.Count} photos", taken.Count > 0, null, null,
-                        taken.Count > 0 ? "" : item.Optional ? "no photo (optional)" : "no photo", Photos: taken));
+                        taken.Count > 0 ? "" : item.Optional ? "no photo (optional)" : "no photo", Photos: taken,
+                        Changes: withdrawn.GetValueOrDefault(asked.Key)));
                     continue;
                 }
                 answers.TryGetValue(asked.Key, out var answer);
@@ -109,13 +139,102 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
                     answer is not null,
                     answer is { Deviation: true } ? "DEVIATION" + Expected(item) : null,
                     NoteOf(answer),
-                    answer is null ? (item.Optional || item.Kind == ItemKind.Repeat ? "not answered (optional)" : "not answered") : Time(answer.At)));
+                    answer is null ? (item.Optional || item.Kind == ItemKind.Repeat ? "not answered (optional)" : "not answered") : $"{Time(answer.At)} · {answer.By}",
+                    Changes: withdrawn.GetValueOrDefault(asked.Key)));
             }
             return new ReportSection(section.Title, section.Text, items);
         }).ToList();
 
+        // to the second: steps of the same minute keep their order for a reader
+        string Second(Option<DateTimeOffset> time) => time.Map(t =>
+            TimeZoneInfo.ConvertTime(t, zone).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).GetValueOrDefault(NotRecorded);
+        var trail = changes
+            ? run.Trail.Select(e => new ReportTrailRow(Second(e.At), Who(e.By), Action(e.Action),
+                e.Item.Map(k => Question(definition, k.Value)).GetValueOrDefault(""), Detail(definition, e))).ToList()
+            : null;
         return new RunReportContent(run.Title.Value, fields, sections,
-            $"{run.Title.Value} · {run.Reference.Value} · times in {zone.Id}");
+            $"{run.Title.Value} · {run.Reference.Value} · times in {zone.Id}", trail);
+    }
+
+    /// <summary>What a report says where the run didn't record who or when (steps stored before they were).</summary>
+    public const string NotRecorded = "not recorded";
+
+    // per answer key, the answers withdrawn there (each the last one given before its withdrawal) and the photos removed
+    private static Dictionary<string, List<ReportChange>> Withdrawn(ChecklistDefinition definition, IReadOnlyList<TrailEntry> trail,
+        Func<Option<DateTimeOffset>, Option<string>, string> stamp)
+    {
+        var changes = new Dictionary<string, List<ReportChange>>(StringComparer.Ordinal);
+        var given = new Dictionary<string, TrailEntry>(StringComparer.Ordinal);
+        var photos = new Dictionary<Id<RunPhoto>, TrailEntry>();
+        foreach (var entry in trail)
+        {
+            if (!entry.Item.TryGetValue(out ItemKey key))
+                continue;
+            switch (entry.Action)
+            {
+                case TrailAction.Answered:
+                    given[key.Value] = entry;
+                    break;
+                case TrailAction.PhotoAdded when entry.Photo.TryGetValue(out Id<RunPhoto> added):
+                    photos[added] = entry;
+                    break;
+                case TrailAction.Withdrawn when given.Remove(key.Value, out var was):
+                    Add(key.Value, new ReportChange(Was(definition, was), stamp(was.At, was.By), ReasonOf(entry), stamp(entry.At, entry.By)));
+                    break;
+                case TrailAction.PhotoRemoved:
+                    var taken = entry.Photo.TryGetValue(out Id<RunPhoto> removed) && photos.Remove(removed, out var add) ? add : null;
+                    Add(key.Value, new ReportChange("Photo", taken is null ? NotRecorded : stamp(taken.At, taken.By), ReasonOf(entry),
+                        stamp(entry.At, entry.By)));
+                    break;
+            }
+        }
+        return changes;
+
+        void Add(string key, ReportChange change)
+        {
+            if (!changes.TryGetValue(key, out var list))
+                changes[key] = list = [];
+            list.Add(change);
+        }
+    }
+
+    private static string ReasonOf(TrailEntry entry) => entry.Reason.Map(r => r.Value).GetValueOrDefault("no reason recorded");
+
+    // an earlier answer as a person reads it, with its note
+    private static string Was(ChecklistDefinition definition, TrailEntry entry)
+    {
+        var value = entry.Value.Map(v => v.Value).GetValueOrDefault("");
+        var shown = entry.Item.TryGetValue(out ItemKey key) && ChecklistAnswers.Resolve(definition, key.Value) is { } item ? Shown(item, value) : value;
+        return entry.Note.TryGetValue(out Note note) ? $"{shown} (note: {note.Value})" : shown;
+    }
+
+    private static string Action(TrailAction action) => action switch
+    {
+        TrailAction.Started => "Started",
+        TrailAction.Answered => "Answered",
+        TrailAction.Withdrawn => "Answer withdrawn",
+        TrailAction.PhotoAdded => "Photo added",
+        TrailAction.PhotoRemoved => "Photo removed",
+        TrailAction.Completed => "Completed",
+        TrailAction.Cancelled => "Cancelled",
+        _ => action.ToString(),
+    };
+
+    private static string Detail(ChecklistDefinition definition, TrailEntry entry) => entry.Action switch
+    {
+        TrailAction.Answered => Was(definition, entry),
+        TrailAction.Withdrawn or TrailAction.PhotoRemoved or TrailAction.Cancelled => "Reason: " + ReasonOf(entry),
+        _ => "",
+    };
+
+    // the question at an answer key, with the instances it is in: "Label · pallet 3"
+    private static string Question(ChecklistDefinition definition, string answerKey)
+    {
+        var parts = answerKey.Split('.');
+        var label = definition.Find(parts[^1])?.Label ?? answerKey;
+        var instances = Enumerable.Range(0, parts.Length / 2)
+            .Select(i => $"{definition.Find(parts[2 * i])?.Repeat?.Noun ?? parts[2 * i]} {parts[(2 * i) + 1]}");
+        return string.Join(" · ", [label, .. instances]);
     }
 
     private static string? NoteOf(Answer? answer) =>

@@ -47,18 +47,20 @@ public static class RunReport
     /// <param name="run">The run as its view shows it.</param>
     /// <param name="zone">The time zone of the report's times.</param>
     /// <param name="photos">The photos of each answer key, oldest first; none when left out.</param>
+    /// <param name="changes">With the changes (GxP): earlier answers struck through with their reasons, and the audit trail.</param>
     /// <returns>The PDF's bytes.</returns>
-    public static byte[] Write(RunDetails run, TimeZoneInfo zone, IReadOnlyDictionary<string, IReadOnlyList<byte[]>>? photos = null)
+    public static byte[] Write(RunDetails run, TimeZoneInfo zone, IReadOnlyDictionary<string, IReadOnlyList<byte[]>>? photos = null,
+        bool changes = false)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var content = RunReportContent.From(run, zone, photos);
+        var content = RunReportContent.From(run, zone, photos, changes);
         var stamp = run.CompletedAt.GetValueOrDefault(run.StartedAt);
         return Document
             .Create(document => document.Page(page => Page(page, content)))
             .WithMetadata(new DocumentMetadata
             {
                 Title = $"{run.Title.Value} – {run.Reference.Value}",
-                Subject = "Filled-in checklist",
+                Subject = changes ? "Filled-in checklist with changes and audit trail" : "Filled-in checklist",
                 Author = run.PerformedBy.Value,
                 Creator = "Tarol Workbook",
                 Producer = "Tarol Workbook",
@@ -80,6 +82,8 @@ public static class RunReport
             column.Item().PaddingVertical(6).Element(box => Fields(box, content.Fields));
             foreach (var section in content.Sections)
                 column.Item().Element(part => Section(part, section));
+            if (content.Trail is { } trail)
+                column.Item().PaddingTop(14).Element(part => Trail(part, trail));
         });
         page.Footer().BorderTop(0.5f).BorderColor(Rule).PaddingTop(4).Row(row =>
         {
@@ -130,6 +134,31 @@ public static class RunReport
             column.Item().ShowEntire().Element(row => Item(row, item));
     });
 
+    // the audit trail: every step in order, who and when, a withdrawal with its reason
+    private static void Trail(IContainer container, IReadOnlyList<ReportTrailRow> trail) => container.Column(column =>
+    {
+        column.Item().BorderBottom(0.8f).PaddingBottom(2).Text("Audit trail").FontSize(12).Bold();
+        column.Item().PaddingTop(4).Table(table =>
+        {
+            table.ColumnsDefinition(columns =>
+            {
+                columns.ConstantColumn(88);
+                columns.ConstantColumn(62);
+                columns.ConstantColumn(82);
+                columns.RelativeColumn(2);
+                columns.RelativeColumn(3);
+            });
+            table.Header(header =>
+            {
+                foreach (var title in new[] { "When", "Who", "What", "Question", "Value or reason" })
+                    header.Cell().BorderBottom(0.5f).PaddingVertical(2).Text(title).FontSize(8).Bold();
+            });
+            foreach (var row in trail)
+                foreach (var cell in new[] { row.At, row.By, row.Action, row.Question, row.Detail })
+                    table.Cell().BorderBottom(0.3f).BorderColor(Rule).PaddingVertical(2).PaddingRight(4).Text(cell).FontSize(8);
+        });
+    });
+
     private static void Item(IContainer container, ReportItem item)
     {
         if (item.Heading)
@@ -159,6 +188,14 @@ public static class RunReport
                 column.Item().PaddingTop(2).Text(deviation).FontSize(8).Bold();
             if (item.Note is { } note)
                 column.Item().PaddingTop(1).Text("Note: " + note).Italic();
+            // earlier answers, struck through so they stay readable, each with why and by whom it changed
+            foreach (var change in item.Changes ?? [])
+                column.Item().PaddingTop(2).Text(text =>
+                {
+                    text.DefaultTextStyle(style => style.FontSize(8).FontColor(Muted));
+                    text.Span(change.Was).Strikethrough();
+                    text.Span($"  (given {change.Given}; changed {change.Changed}, reason: {change.Reason})");
+                });
             // photos three to a row, each fitted into its box
             foreach (var three in (item.Photos ?? []).Chunk(3))
                 column.Item().PaddingTop(4).Row(row =>
