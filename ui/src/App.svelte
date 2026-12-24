@@ -13,6 +13,7 @@
     import ChecklistView from './lib/ChecklistView.svelte';
     import Editor from './lib/Editor.svelte';
     import NavIcon from './lib/NavIcon.svelte';
+    import { createOffline, setOffline } from './lib/offline.svelte';
     import Runner from './lib/Runner.svelte';
     import RunPdfLink from './lib/RunPdfLink.svelte';
     import Start from './lib/Start.svelte';
@@ -24,12 +25,26 @@
     // same origin: the generated paths start with /api; the host signs the requests in (Development, the test site)
     const client = createClient({ baseUrl: '' });
     setTarol(client);
+    // the worker's answers wait in the outbox when the network is gone (W-35); it is the signed-in person's
+    let person: string | null = null;
+    const offline = createOffline(client, () => person);
+    setOffline(offline);
     const t = getMessages();
     // values on the generated pages: dates as yyyy-mm-dd (en-CA writes them so), times on a 24-hour clock
     const locale = 'en-CA';
     const notation = { dateTime: { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' } } as const;
     // the caller's roles decide which screens and commands are offered (the server decides what is allowed)
-    const me = query<{ roles: string[] }>(() => requests.tarolMe());
+    const me = query<{ subject: string | null; actor: { id: string }; tenant: string | null; roles: string[] }>(() =>
+        requests.tarolMe(),
+    );
+    // once it is known who is signed in: what the phone kept for them (a closed tab, a restart) is read and sent
+    $effect(() => {
+        const who = me.value;
+        const scope = who ? `${who.tenant ?? '-'}/${who.subject ?? who.actor.id}` : null;
+        if (scope === null || scope === person) return;
+        person = scope;
+        void offline.load();
+    });
     const roles = $derived(me.value?.roles ?? []);
     const admin = $derived(roles.includes('admin'));
     const worker = $derived(roles.includes('worker'));

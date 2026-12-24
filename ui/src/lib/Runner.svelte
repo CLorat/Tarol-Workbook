@@ -2,17 +2,22 @@
   @component
   A checklist being filled in, made for a phone: the sections and their questions one below the other, each answer saved as
   it is given (the server keeps it, so a closed browser loses nothing), what is still open at the bottom, and Complete once
-  nothing is. Questions an answer shows appear indented below it; a repeat's questions come once per instance, below a
+  nothing is. Without a network an answer, a clearing or a photo is kept on the phone and sent when the network is back
+  (W-35): it shows as given, marked as waiting; what the server then refuses shows at its question. Questions an answer shows appear indented below it; a repeat's questions come once per instance, below a
   heading ("Pallet 2"); for rows the worker adds, buttons add and remove one. Changing or clearing a saved answer, taking a
   row away and removing a photo ask for a reason first (decision W-19). A completed run shows its answers, the PDF (also
   with the changes) and the audit trail.
 -->
 <script lang="ts">
     import { Button, Dialog, getMessages, Spinner, TextField } from '@clorat/tarol-design';
+    import type { OutboxEntry } from '@clorat/tarol-client/outbox';
     import { action, query } from '@clorat/tarol-svelte';
+    import type { ChangeRequest } from '@clorat/tarol-client';
     import { requests, type RunDetails, type RunId, type RunPhotoId } from './api';
     import ChecklistView from './ChecklistView.svelte';
     import ItemCard from './ItemCard.svelte';
+    import { codeOf, keptOf, keptPhotos, withKept, type Kept, type KeptKind } from './offline';
+    import { getOffline } from './offline.svelte';
     import PhotoCard from './PhotoCard.svelte';
     import RunPdfLink from './RunPdfLink.svelte';
     import TrailView from './TrailView.svelte';
@@ -45,15 +50,25 @@
     const t = getMessages();
 
     const run = query<RunDetails>(() => requests.runDetails({ run: id as RunId }));
-    const answer = action(requests.answerItem);
-    const clear = action(requests.clearAnswer);
+    // answers, clearings and photos go through the outbox, so a lost network loses none; completing and removing a photo
+    // need the server's answer at once
+    const offline = getOffline();
     const complete = action(requests.completeRun);
-    const addPhoto = action(requests.addPhoto);
     const removePhoto = action(requests.removePhoto);
 
     const definition = $derived(run.value ? parseDefinition(run.value.definition) : { sections: [] });
+    // answers the server took since the run was last read: they stay in view until it is read again
+    let held = $state.raw<readonly OutboxEntry[]>([]);
+    // what the phone holds for this run, in the order it was given
+    const kept = $derived(keptOf(id, offline.entries, held));
+    const waiting = $derived(kept.filter((k) => k.state === 'waiting'));
+    const refused = $derived(kept.filter((k) => k.state === 'refused'));
+    // the answers as the worker gave them: the server's, then what waits (a refused one is none)
     const answers = $derived(
-        new Map<string, Given>((run.value?.answers ?? []).map((a) => [a.item, { value: a.value, note: a.note }])),
+        withKept(
+            new Map<string, Given>((run.value?.answers ?? []).map((a) => [a.item, { value: a.value, note: a.note }])),
+            kept,
+        ),
     );
     // the questions that show (a condition or a repeat can add some): groups and repeats are no questions
     const visible = $derived(
@@ -61,7 +76,16 @@
     );
     // the photos of each answer key, oldest first
     const photos = $derived(photosByKey(run.value?.photos ?? []));
-    const counts = $derived(new Map([...photos].map(([key, ids]) => [key, ids.length])));
+    // with the photos that wait: the server will count them
+    const waitingPhotos = $derived(keptPhotos(kept));
+    const counts = $derived(
+        new Map(
+            [...new Set([...photos.keys(), ...waitingPhotos.keys()])].map((key) => [
+                key,
+                (photos.get(key)?.length ?? 0) + (waitingPhotos.get(key) ?? 0),
+            ]),
+        ),
+    );
     const answeredCount = $derived(
         visible.filter((a) =>
             a.item.kind === 'Photo'
@@ -117,11 +141,76 @@
             if (reason === null) return false;
         }
         pending = key;
-        const result = await answer.run({ run: id as RunId, item: key, value, note, reason });
+        const problem = await give(
+            key,
+            requests.answerItem({ run: id as RunId, item: key, value, note, reason }),
+            'outbox.answer',
+        );
         pending = null;
         const others = Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key));
-        errors = result && !result.ok ? { ...others, [key]: t(answer.code ?? 'Unexpected') } : others;
-        return result?.ok === true;
+        errors = problem === null ? others : { ...others, [key]: problem };
+        return problem === null;
+    }
+
+    // Gives a change to the outbox: null when the server took it or the phone keeps it for later, else what to show at the
+    // question (the server's refusal; or the phone couldn't store it). An earlier refusal at the question is given up for it.
+    async function give(key: string, request: ChangeRequest<unknown>, label: KeptKind): Promise<string | null> {
+        try {
+            for (const k of refused) if (k.item === key) await offline.discard(k.key);
+            const sent = await offline.send(request, label);
+            return sent.state === 'refused' ? t(codeOf(sent.failed.violation)) : null;
+        } catch {
+            return t('Unexpected');
+        }
+    }
+
+    // the server took answers that waited: they stay in view until the run is read with them
+    async function confirm(sent: readonly OutboxEntry[]): Promise<void> {
+        await run.refresh();
+        // no network again: tried when it is back
+        if (run.violation === undefined) held = held.filter((e) => !sent.includes(e));
+    }
+
+    // the run notes a photo through a reaction, a moment after the photo is stored: read the run again until it has
+    async function arrive(count: number): Promise<boolean> {
+        const expected = (run.value?.photos.length ?? 0) + count;
+        for (let tries = 0; tries < 10; tries++) {
+            await run.refresh();
+            if ((run.value?.photos.length ?? 0) >= expected) return true;
+            await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+        return false;
+    }
+    let arriving = Promise.resolve(true);
+
+    $effect(() => {
+        const off = offline.onSent((sent) => {
+            const mine = keptOf(id, sent);
+            const photosSent = mine.filter((k) => k.kind === 'outbox.photo').length;
+            if (photosSent > 0) arriving = arrive(photosSent);
+            const others = sent.filter((e) => mine.some((k) => k.key === e.key && k.kind !== 'outbox.photo'));
+            if (others.length === 0) return;
+            held = [...held, ...others];
+            void confirm(others);
+        });
+        const again = (): void => {
+            if (held.length > 0) void confirm(held);
+        };
+        addEventListener('online', again);
+        return () => {
+            off();
+            removeEventListener('online', again);
+        };
+    });
+
+    // what the server said to a change it refused after the network was back
+    function refusal(k: Kept, item: Item | undefined): string {
+        const why = t(k.violation ? codeOf(k.violation) : 'Unexpected');
+        return k.kind === 'outbox.photo'
+            ? t('run.refusedPhoto', { why })
+            : k.kind === 'outbox.clear'
+              ? t('run.refusedClear', { why })
+              : t('run.refused', { value: item ? shown(item, k.value ?? '') : (k.value ?? ''), why });
     }
 
     function splitMessage(error: SplitError, split: Split): string {
@@ -174,15 +263,19 @@
         pending = key;
         errors = others;
         for (const w of writes) {
-            const saved = await answer.run({
-                run: id as RunId,
-                item: w.key,
-                value: w.value,
-                note: w.key === key ? note : null,
-                reason: changing.includes(w) ? reason : null,
-            });
-            if (!saved?.ok) {
-                errors = { ...others, [key]: `${w.item.label}: ${t(answer.code ?? 'Unexpected')}` };
+            const problem = await give(
+                w.key,
+                requests.answerItem({
+                    run: id as RunId,
+                    item: w.key,
+                    value: w.value,
+                    note: w.key === key ? note : null,
+                    reason: changing.includes(w) ? reason : null,
+                }),
+                'outbox.answer',
+            );
+            if (problem !== null) {
+                errors = { ...others, [key]: `${w.item.label}: ${problem}` };
                 pending = null;
                 return w.key !== key;
             }
@@ -239,7 +332,7 @@
         return split.into.flatMap((p) => (p.key === undefined ? [] : [items.get(p.key) ?? p.key]));
     }
 
-    // the run notes a photo through a reaction, a moment after the photo is stored: read the run again until it has
+    // a photo was removed: read the run again until it shows
     async function settled(key: string, count: number): Promise<boolean> {
         for (let tries = 0; tries < 10; tries++) {
             await run.refresh();
@@ -252,10 +345,12 @@
     async function takePhoto(key: string, photo: Blob): Promise<void> {
         pending = key;
         const before = photos.get(key)?.length ?? 0;
-        const result = await addPhoto.run({ run: id as RunId, item: key, photo });
+        const problem = await give(key, requests.addPhoto({ run: id as RunId, item: key, photo }), 'outbox.photo');
         const others = Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key));
-        if (result && !result.ok) errors = { ...others, [key]: t(addPhoto.code ?? 'Unexpected') };
-        else errors = (await settled(key, before + 1)) ? others : { ...others, [key]: t('run.photoLate') };
+        if (problem !== null) errors = { ...others, [key]: problem };
+        // sent: the run shows it a moment later; kept for later: it shows as waiting
+        else if ((waitingPhotos.get(key) ?? 0) > 0 || (photos.get(key)?.length ?? 0) > before) errors = others;
+        else errors = (await arriving) ? others : { ...others, [key]: t('run.photoLate') };
         pending = null;
     }
 
@@ -273,8 +368,10 @@
         const reason = await askReason(item.label);
         if (reason === null) return;
         pending = key;
-        await clear.run({ run: id as RunId, item: key, reason });
+        const problem = await give(key, requests.clearAnswer({ run: id as RunId, item: key, reason }), 'outbox.clear');
         pending = null;
+        const others = Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key));
+        errors = problem === null ? others : { ...others, [key]: problem };
     }
 
     // rows the worker adds: the repeat's answer is their number
@@ -295,7 +392,7 @@
         if (result?.ok) scrollTo({ top: 0 });
     }
 
-    function goTo(asked: Asked): void {
+    function goTo(asked: { readonly key: string }): void {
         const element = document.getElementById(`item-${asked.key}`);
         element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         element?.querySelector<HTMLElement>('button, input, textarea')?.focus({ preventScroll: true });
@@ -339,6 +436,23 @@
     {/snippet}
 </Dialog>
 
+<!-- what the phone holds for a question: that it waits to be sent, and what the server refused -->
+{#snippet keptAt(key: string, item: Item)}
+    {@const here = kept.filter((k) => k.item === key)}
+    {@const photosHere = here.filter((k) => k.kind === 'outbox.photo' && k.state === 'waiting').length}
+    {#if photosHere > 0}
+        <p class="kept" role="status">{t('run.photosWaiting', { count: photosHere })}</p>
+    {:else if here.some((k) => k.state === 'waiting')}
+        <p class="kept" role="status">{t('run.waitingHere')}</p>
+    {/if}
+    {#each here.filter((k) => k.state === 'refused') as k (k.key)}
+        <p class="error refusal" role="alert">
+            {refusal(k, item)}
+            <button type="button" class="link" onclick={() => void offline.discard(k.key)}>{t('run.discard')}</button>
+        </p>
+    {/each}
+{/snippet}
+
 {#if run.value}
     {@const r = run.value}
     <section class="runner">
@@ -359,6 +473,37 @@
                     <div class="bar" style:width={`${total === 0 ? 0 : (answeredCount / total) * 100}%`}></div>
                 </div>
                 <p class="meta">{t('run.progress', { answered: answeredCount, total })}</p>
+                {#if waiting.length > 0 || refused.length > 0 || offline.needsSignIn || !offline.online}
+                    <div class="outbox" role="status" class:offline={!offline.online}>
+                        {#if !offline.online}<p>{t('run.offline')}</p>{/if}
+                        {#if waiting.length > 0}
+                            <p>
+                                {t('run.waiting', { count: waiting.length })}
+                                {#if offline.online && !offline.syncing && !offline.needsSignIn}
+                                    <button type="button" class="link" onclick={() => void offline.flush()}>
+                                        {t('run.sendNow')}
+                                    </button>
+                                {/if}
+                            </p>
+                        {/if}
+                        {#if offline.needsSignIn}<p class="error">{t('run.signIn')}</p>{/if}
+                        {#if refused.length > 0}
+                            <p class="error">
+                                {t('run.refusedCount', { count: refused.length })}
+                                <button
+                                    type="button"
+                                    class="link"
+                                    onclick={() => {
+                                        const first = refused[0];
+                                        if (first) goTo({ key: first.item });
+                                    }}
+                                >
+                                    {t('run.goTo')}
+                                </button>
+                            </p>
+                        {/if}
+                    </div>
+                {/if}
             {/if}
         </header>
 
@@ -375,6 +520,20 @@
             <div class="banner cancelled" role="status"><p>{t('run.cancelled')} {r.cancelReason ?? ''}</p></div>
         {/if}
 
+        {#if closed && refused.length > 0}
+            <!-- closed meanwhile (completed or cancelled elsewhere): what the phone still held is named, as no question shows it -->
+            <div class="outbox" role="alert">
+                {#each refused as k (k.key)}
+                    {@const item = allItems(definition).find((i) => k.item === i.key || k.item.endsWith(`.${i.key}`))}
+                    <p class="error">
+                        {item?.label ?? k.item}: {refusal(k, item)}
+                        <button type="button" class="link" onclick={() => void offline.discard(k.key)}>
+                            {t('run.discard')}
+                        </button>
+                    </p>
+                {/each}
+            </div>
+        {/if}
         {#if closed}
             <ChecklistView {definition} answers={r.answers} photos={r.photos} />
             <TrailView {definition} trail={r.trail} />
@@ -415,6 +574,7 @@
                                                 {t('run.removeRow', { noun: noun(row.asked.item) })}
                                             </button>
                                         {/if}
+                                        {@render keptAt(row.asked.key, row.asked.item)}
                                     </li>
                                 {:else if row.asked.item.kind === 'Photo'}
                                     {@const key = row.asked.key}
@@ -429,6 +589,7 @@
                                             onadd={(photo: Blob) => takePhoto(key, photo)}
                                             onremove={(photo: RunPhotoId) => void dropPhoto(key, row.asked.item, photo)}
                                         />
+                                        {@render keptAt(key, row.asked.item)}
                                     </li>
                                 {:else if answered(row.asked.item)}
                                     {@const key = row.asked.key}
@@ -454,6 +615,7 @@
                                                 save(key, row.asked.item, value, note)}
                                             onclear={() => void remove(key, row.asked.item)}
                                         />
+                                        {@render keptAt(key, row.asked.item)}
                                     </li>
                                 {/if}
                             {/each}
@@ -495,8 +657,18 @@
                         </button>
                     </p>
                 {/if}
+                {#if waiting.length > 0}
+                    <p>{t('run.sendFirst')}</p>
+                {:else if refused.length > 0}
+                    <p>{t('run.refusedFirst')}</p>
+                {/if}
                 {#if complete.code}<p class="error" role="alert">{t(complete.code)}</p>{/if}
-                <Button variant="primary" disabled={!ready} loading={complete.pending} onclick={() => void finish()}>
+                <Button
+                    variant="primary"
+                    disabled={!ready || waiting.length > 0 || refused.length > 0}
+                    loading={complete.pending}
+                    onclick={() => void finish()}
+                >
                     {t('run.complete')}
                 </Button>
             </footer>
@@ -629,6 +801,27 @@
     }
     .error {
         color: #b71c1c;
+    }
+    .outbox {
+        margin-top: 0.4rem;
+        padding: 0.4rem 0.6rem;
+        border-radius: 6px;
+        border: 1px solid #b26a00;
+        background: #fff8e1;
+        font-size: 0.9rem;
+    }
+    .outbox p,
+    .kept,
+    .refusal {
+        margin: 0.15rem 0;
+    }
+    .kept {
+        font-size: 0.85rem;
+        font-weight: 400;
+        color: #7a4a00;
+    }
+    .kept::before {
+        content: '↻ ';
     }
     .link {
         background: none;
