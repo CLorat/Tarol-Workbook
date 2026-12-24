@@ -312,7 +312,7 @@
                 <p>{t('run.completed')}</p>
                 <div class="actions">
                     <a class="button primary" href={pdf} download>{t('run.pdf')}</a>
-                    <a class="button" href={`${pdf}?changes=true`} download>{t('run.pdfChanges')}</a>
+                    <a class="button" href={`${pdf}?trail=true`} download>{t('run.pdfChanges')}</a>
                     <a class="button" href="#/start">{t('run.another')}</a>
                 </div>
             </div>

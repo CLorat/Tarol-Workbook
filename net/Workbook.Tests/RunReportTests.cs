@@ -159,9 +159,9 @@ public sealed class RunReportTests
     }
 
     [Fact]
-    public void WithChangesAChangedAnswerShowsWhatItWasAndWhy()
+    public void AChangedAnswerAlwaysShowsWhatItWasAndWhy()
     {
-        var items = RunReportContent.From(Changed(), Berlin, changes: true).Sections[0].Items;
+        var items = RunReportContent.From(Changed(), Berlin).Sections[0].Items;
 
         Assert.Equal([new ReportChange("Yes", "2026-03-02 10:30 · kim", "Misread", "2026-03-02 10:40 · lea")],
             items.Single(i => i.Label == "Seal intact").Changes);
@@ -171,18 +171,20 @@ public sealed class RunReportTests
     }
 
     [Fact]
-    public void WithoutChangesTheReportShowsOnlyTheAnswersNow()
+    public void WithoutTheTrailTheReportStillShowsEveryCorrectionButNoTrail()
     {
         var content = RunReportContent.From(Changed(), Berlin);
 
-        Assert.All(content.Sections.SelectMany(s => s.Items), i => Assert.Null(i.Changes));
+        var items = content.Sections.SelectMany(s => s.Items).ToList();
+        Assert.Equal(["Seal intact", "Remarks (optional)"], items.Where(i => i.Changes is not null).Select(i => i.Label));
+        Assert.Equal("Misread", items.Single(i => i.Label == "Seal intact").Changes!.Single().Reason);
         Assert.Null(content.Trail);
     }
 
     [Fact]
-    public void WithChangesTheReportEndsWithTheAuditTrail()
+    public void WithTheTrailTheReportEndsWithTheAuditTrail()
     {
-        var content = RunReportContent.From(Changed(), Berlin, changes: true);
+        var content = RunReportContent.From(Changed(), Berlin, trail: true);
 
         Assert.Equal(
             [
@@ -194,7 +196,7 @@ public sealed class RunReportTests
                 new ReportTrailRow(RunReportContent.NotRecorded, RunReportContent.NotRecorded, "Completed", "", ""),
             ],
             content.Trail);
-        var text = Encoding.Latin1.GetString(RunReport.Write(Changed(), Berlin, changes: true));
+        var text = Encoding.Latin1.GetString(RunReport.Write(Changed(), Berlin, trail: true));
         Assert.True(Pages(text) >= 1);
     }
 
