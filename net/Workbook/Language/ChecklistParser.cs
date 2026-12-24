@@ -109,8 +109,21 @@ public static partial class ChecklistParser
     [GeneratedRegex(@"^#[a-z0-9]+(?:-[a-z0-9]+)*$")]
     private static partial Regex KeyPart();
 
-    [GeneratedRegex(@"^split by\s+(?:""(?<quoted>[^""]+)""|'(?<single>[^']+)'|(?<word>semicolon|comma|tab|pipe))\s+into\s+(?<into>.+)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^split\s+(?:by\s+(?<positions>positions?)|by\s+(?<sep>""[^""]+""|'[^']+'|[a-z]+)(?:\s+and\s+(?<pair>""[^""]+""|'[^']+'|[a-z]+))?|(?<format>gs1|di|data identifiers|json|url))\s+into\s+(?<into>.+)$", RegexOptions.IgnoreCase)]
     private static partial Regex SplitBy();
+
+    [GeneratedRegex(@"^(?<name>.+?)\s*\((?<tag>[^()]+)\)$")]
+    private static partial Regex Tagged();
+
+    [GeneratedRegex(@"^(?<from>[1-9]\d*)(?:-(?<to>[1-9]\d*)?)?$")]
+    private static partial Regex Positions();
+
+    [GeneratedRegex(@"^\d{0,3}[A-Z]$")]
+    private static partial Regex Identifier();
+
+    // a separator written as a word: what a comma in the spec (which separates its parts) or a quote can't say
+    internal static readonly (string Word, string Separator)[] Separators =
+        [("semicolon", ";"), ("comma", ","), ("tab", "\t"), ("pipe", "|"), ("space", " "), ("newline", "\n"), ("colon", ":"), ("equals", "="), ("gs", "\u001d")];
 
     [GeneratedRegex(@"\s*/\s*")]
     private static partial Regex Slash();
@@ -520,6 +533,22 @@ public static partial class ChecklistParser
             _ => null,
         };
 
+        // the colon that ends a question's text: the last one outside "…" (split by ";" and ":"), or the last one when the
+        // quotes don't pair up
+        private static int LastColon(string content)
+        {
+            var colon = -1;
+            var quoted = false;
+            for (var i = 0; i < content.Length; i++)
+            {
+                if (content[i] == '"')
+                    quoted = !quoted;
+                else if (content[i] == ':' && !quoted)
+                    colon = i;
+            }
+            return quoted ? content.LastIndexOf(':') : colon;
+        }
+
         // Question: kind, more … / a line without a colon: a tick
         private ItemBuilder? Question(string content, int line)
         {
@@ -528,7 +557,7 @@ public static partial class ChecklistParser
                 Error(line, "A line ending in a colon starts If …: or For each …:. For a question, say what is asked after the colon: Seal number: text.");
                 return null;
             }
-            var colon = content.LastIndexOf(':');
+            var colon = LastColon(content);
             var label = colon < 0 ? content : content[..colon].Trim();
             var spec = colon < 0 ? null : content[(colon + 1)..].Trim();
             if (label.Length == 0)
@@ -612,7 +641,7 @@ public static partial class ChecklistParser
             }
             if (!typed && parts.Length > 0)
                 item.Kind = ItemKind.Check;
-            if (item.SplitInto is not null && item.Kind != ItemKind.Scan)
+            if (item.Split is not null && item.Kind != ItemKind.Scan)
             {
                 Error(line, "Only a scan splits its code into other questions: scan QR code, split by \";\" into SSCC / Batch.");
                 return false;
@@ -651,40 +680,147 @@ public static partial class ChecklistParser
             return true;
         }
 
-        // split by ";" into SSCC / - / Best before: the questions are found once the whole checklist is read (Splits)
+        // split by ";" into SSCC / - / Best before / ..., split GS1 into SSCC (00) / Batch (10): the questions are found once
+        // the whole checklist is read (Splits)
         private bool SplitSpec(ItemBuilder item, string part, int line)
         {
             var match = SplitBy().Match(part);
             if (!match.Success)
             {
-                Error(line, "Say what separates the parts and which questions they fill: split by \";\" into SSCC / Batch / Best before (- leaves a part out; a comma is written split by comma).");
+                Error(line, "Say how the code holds its values and which questions they fill: split by \";\" into SSCC / Batch, or split GS1 into SSCC (00) / Batch (10) (also DI, JSON, URL, by \";\" and \"=\", by positions).");
                 return false;
             }
-            var separator = match.Groups["word"].Success
-                ? match.Groups["word"].Value.ToLowerInvariant() switch { "comma" => ",", "tab" => "\t", "pipe" => "|", _ => ";" }
-                : match.Groups["quoted"].Success ? match.Groups["quoted"].Value : match.Groups["single"].Value;
-            var into = Slash().Split(match.Groups["into"].Value).Select(n => n.Trim()).ToList();
-            if (into.Count < 2 || into.Any(n => n.Length == 0) || into.All(n => n == "-"))
+            SplitFormat format;
+            string? separator = null, pair = null;
+            if (match.Groups["positions"].Success)
+                format = SplitFormat.Positions;
+            else if (match.Groups["format"].Success)
+                format = match.Groups["format"].Value.ToLowerInvariant() switch
+                {
+                    "gs1" => SplitFormat.Gs1,
+                    "json" => SplitFormat.Json,
+                    "url" => SplitFormat.Url,
+                    _ => SplitFormat.DataIdentifiers,
+                };
+            else
             {
-                Error(line, "A split fills at least two parts, named with / between them: into SSCC / Batch (- leaves a part out).");
+                separator = Separator(match.Groups["sep"].Value, line);
+                if (separator is null)
+                    return false;
+                if (match.Groups["pair"].Success)
+                {
+                    pair = Separator(match.Groups["pair"].Value, line);
+                    if (pair is null)
+                        return false;
+                    if (pair == separator)
+                    {
+                        Error(line, "A name and its value are joined by something else than what separates the pairs: split by \";\" and \"=\".");
+                        return false;
+                    }
+                }
+                format = pair is null ? SplitFormat.Separated : SplitFormat.Pairs;
+            }
+            var names = Slash().Split(match.Groups["into"].Value).Select(n => n.Trim()).ToList();
+            var rest = format == SplitFormat.Separated && names.Count > 1 && names[^1] is "..." or "…";
+            if (rest)
+                names.RemoveAt(names.Count - 1);
+            if (names.Any(n => n.Length == 0) || names.All(n => n == "-") || (format == SplitFormat.Separated && names.Count < 2 && !rest))
+            {
+                Error(line, "Name the questions it fills with / between them: into SSCC / Batch (- leaves a part out, ... the parts after the last).");
                 return false;
             }
-            item.SplitSeparator = separator;
-            item.SplitInto = into;
+            var parts = new List<(string Name, string? Tag)>();
+            foreach (var name in names)
+            {
+                if (format == SplitFormat.Separated)
+                {
+                    parts.Add((name, null));
+                    continue;
+                }
+                if (name == "-")
+                {
+                    Error(line, "Leave a value out by not naming it; - and ... only skip parts of a split by a separator.");
+                    return false;
+                }
+                var tagged = Tagged().Match(name);
+                if (!tagged.Success)
+                {
+                    Error(line, $"Say where \"{name}\"'s value is in the code, in parentheses: {Example(format)}.");
+                    return false;
+                }
+                var tag = Tag(format, tagged.Groups["tag"].Value.Trim(), line);
+                if (tag is null)
+                    return false;
+                parts.Add((tagged.Groups["name"].Value.Trim(), tag));
+            }
+            item.Split = new PendingSplit(format, parts, separator, pair, rest);
             return true;
+        }
+
+        private static string Example(SplitFormat format) => format switch
+        {
+            SplitFormat.Gs1 => "SSCC (00) / Batch (10) / Best before (15)",
+            SplitFormat.DataIdentifiers => "Part number (P) / Batch (1T) / Quantity (Q)",
+            SplitFormat.Positions => "SSCC (1-18) / Batch (19-28) / Rest (29-)",
+            SplitFormat.Json => "SSCC (sscc) / Batch (lot.number)",
+            SplitFormat.Url => "Batch (lot) / Best before (exp)",
+            _ => "SSCC (NVE) / Batch (CH)",
+        };
+
+        // ";" / ';' / semicolon: null after an error
+        private string? Separator(string written, int line)
+        {
+            if (written.Length >= 2 && written[0] is '"' or '\'')
+                return written[1..^1];
+            var word = Separators.FirstOrDefault(s => s.Word.Equals(written, StringComparison.OrdinalIgnoreCase));
+            if (word.Word is null)
+                Error(line, $"\"{written}\" is no separator: write it in quotes (\";\") or as {string.Join(", ", Separators.Select(s => s.Word))}.");
+            return word.Separator;
+        }
+
+        // a tag as the format reads it: null after an error
+        private string? Tag(SplitFormat format, string tag, int line)
+        {
+            switch (format)
+            {
+                case SplitFormat.Gs1:
+                    if (Gs1.Find(tag) is { } ai)
+                        return ai.Ai.EndsWith('n') ? ai.Ai : tag;
+                    Error(line, $"\"{tag}\" is no GS1 application identifier this checklist reads: 00 (SSCC), 01 (GTIN), 10 (batch), 15 (best before), 17 (expiry), 21 (serial), 37 (count), 310n (net weight in kg) and others.");
+                    return null;
+                case SplitFormat.DataIdentifiers:
+                    if (Identifier().IsMatch(tag.ToUpperInvariant()))
+                        return tag.ToUpperInvariant();
+                    Error(line, $"\"{tag}\" is no data identifier: up to three digits and a letter, such as P, 1T, Q, S, 16D.");
+                    return null;
+                case SplitFormat.Positions:
+                    var range = Positions().Match(tag.Replace(" ", "", StringComparison.Ordinal));
+                    if (range.Success && (!range.Groups["to"].Success || int.Parse(range.Groups["to"].Value, CultureInfo.InvariantCulture) >= int.Parse(range.Groups["from"].Value, CultureInfo.InvariantCulture)))
+                        return range.Value;
+                    Error(line, $"\"{tag}\" are no positions: the first and last character, counted from 1 (19-28), or from one to the end (29-).");
+                    return null;
+                default:
+                    if (tag.Contains(' ', StringComparison.Ordinal))
+                    {
+                        Error(line, $"\"{tag}\" is no name of a value: write it without spaces, as it is in the code.");
+                        return null;
+                    }
+                    return tag;
+            }
         }
 
         // the questions each split fills: named by text or key, anywhere in the checklist, in the scan's own repeats
         private void Splits()
         {
-            foreach (var scan in questions.Where(q => q.SplitInto is not null))
+            foreach (var scan in questions.Where(q => q.Split is not null))
             {
-                var keys = new List<string?>();
-                foreach (var name in scan.SplitInto!)
+                var pending = scan.Split!;
+                var into = new List<SplitPart>();
+                foreach (var (name, tag) in pending.Into)
                 {
                     if (name == "-")
                     {
-                        keys.Add(null);
+                        into.Add(new SplitPart(null));
                         continue;
                     }
                     var byLabel = questions.Where(q => q.Label.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -697,7 +833,7 @@ public static partial class ChecklistParser
                         return;
                     }
                     var target = matches[0];
-                    if (ReferenceEquals(target, scan) || keys.Contains(target.Key))
+                    if (ReferenceEquals(target, scan) || into.Any(p => p.Key == target.Key))
                     {
                         Error(scan.Line, $"\"{target.Label}\" is filled twice by this split, or by itself.");
                         return;
@@ -707,16 +843,30 @@ public static partial class ChecklistParser
                         Error(scan.Line, $"\"{target.Label}\" can't be filled from a code: a split fills text, scan, number, count, date, yes / no and a choice of one.");
                         return;
                     }
-                    if (target.Scope.Count != scan.Scope.Count || target.Scope.Where((r, i) => !ReferenceEquals(r, scan.Scope[i])).Any())
+                    if (pending.Format == SplitFormat.Gs1 && Gs1.Find(tag!) is { } ai && !Fills(ai.Kind, target.Kind))
                     {
-                        Error(scan.Line, $"\"{target.Label}\" is not asked in the same For each as this scan, so its part has no place there.");
+                        Error(scan.Line, $"GS1 ({tag}) holds {(ai.Kind == Gs1Kind.Date ? "a date" : ai.Kind == Gs1Kind.Text ? "no date" : "a number")}, so it can't fill \"{target.Label}\" ({target.Kind.ToString().ToLowerInvariant()}).");
                         return;
                     }
-                    keys.Add(target.Key);
+                    if (target.Scope.Count != scan.Scope.Count || target.Scope.Where((r, i) => !ReferenceEquals(r, scan.Scope[i])).Any())
+                    {
+                        Error(scan.Line, $"\"{target.Label}\" is not asked in the same For each as this scan, so its value has no place there.");
+                        return;
+                    }
+                    into.Add(new SplitPart(target.Key, tag));
                 }
-                scan.Split = new Split(scan.SplitSeparator!, keys);
+                scan.Built = new Split(pending.Format, into, pending.Separator, pending.Pair, pending.Rest);
             }
         }
+
+        // what a GS1 AI's data may answer: a date only a date (or a text), a measure a number, a count a count or a number
+        private static bool Fills(Gs1Kind ai, ItemKind question) => question is ItemKind.Text or ItemKind.Scan || ai switch
+        {
+            Gs1Kind.Date => question == ItemKind.Date,
+            Gs1Kind.Decimal => question == ItemKind.Number,
+            Gs1Kind.Count => question is ItemKind.Count or ItemKind.Number,
+            _ => question is ItemKind.YesNo or ItemKind.OneOf or ItemKind.Number or ItemKind.Count,
+        };
 
         private bool Kind(ItemBuilder item, string part, int line)
         {
@@ -920,11 +1070,13 @@ public static partial class ChecklistParser
         public List<ItemBuilder> Children { get; } = [];
         public IReadOnlyList<ItemBuilder> Scope { get; set; } = [];
         public int Line { get; } = line;
-        public string? SplitSeparator { get; set; }
-        public List<string>? SplitInto { get; set; }
-        public Split? Split { get; set; }
+        public PendingSplit? Split { get; set; }
+        public Split? Built { get; set; }
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line, Repeat, Split);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built);
     }
 }
+
+// a split as written, before its questions are found
+internal sealed record PendingSplit(SplitFormat Format, IReadOnlyList<(string Name, string? Tag)> Into, string? Separator, string? Pair, bool Rest);

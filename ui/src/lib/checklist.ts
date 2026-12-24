@@ -1,3 +1,4 @@
+import { normalizeDate, readCode, type ReadError, type Split } from './codes';
 // A published checklist as the runner reads it (the run's `definition`, JSON the server's parser wrote) and what answers
 // mean for it: the same rules as the server's ChecklistAnswers (net/Workbook/Language), so the phone shows what the server
 // will decide. The server decides: it refuses an answer that doesn't fit and a run that isn't complete.
@@ -526,12 +527,7 @@ export function offered(item: Item): string[] {
     return item.kind === 'Scan' ? item.options.map((f) => formatNames[f] ?? f) : item.options;
 }
 
-/** How a scan fills other questions (Split on the server): the code cut at `separator`, the parts in `into`'s order. */
-export interface Split {
-    separator: string;
-    /** The key of the question each part answers; null for a part left out. */
-    into: (string | null)[];
-}
+export { normalizeDate, type Split, type SplitPart, type SplitFormat } from './codes';
 
 /** One answer a split scan gives. */
 export interface Filled {
@@ -541,28 +537,8 @@ export interface Filled {
     value: string;
 }
 
-/** Why a code can't be split: the number of parts, or a part its question doesn't take. */
-export type SplitError =
-    { kind: 'parts'; expected: number; got: number } | { kind: 'part'; label: string; part: string };
-
-/** A date as a code may hold it (2027-03-01, 20270301, GS1's 270301, 01.03.2027) in the API's form; null otherwise. */
-export function normalizeDate(text: string): string | null {
-    const t = text.trim();
-    let match: RegExpExecArray | null;
-    let year: number, month: number, day: number;
-    if ((match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)) ?? (match = /^(\d{4})(\d{2})(\d{2})$/.exec(t))) {
-        [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-    } else if ((match = /^(\d{2})(\d{2})(\d{2})$/.exec(t))) {
-        // GS1 (17) expiry: YYMMDD, day 00 is the month's last day
-        [year, month, day] = [2000 + Number(match[1]), Number(match[2]), Number(match[3])];
-        if (day === 0) day = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    } else if ((match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(t))) {
-        [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
-    } else return null;
-    const date = new Date(Date.UTC(year, month - 1, day));
-    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-    return date.toISOString().slice(0, 10);
-}
+/** Why a code can't be split: how the code holds its values, or a value its question doesn't take. */
+export type SplitError = ReadError | { kind: 'part'; label: string; part: string };
 
 // a part in the form its question takes, or null when it takes none
 function partValue(item: Item, part: string): string | null {
@@ -571,7 +547,7 @@ function partValue(item: Item, part: string): string | null {
         case 'Number':
             return normalizeNumber(text);
         case 'Count':
-            return /^\d+$/.test(text) ? text : null;
+            return /^\d+$/.test(text) ? text.replace(/^0+(?=\d)/, '') : null;
         case 'Date':
             return normalizeDate(text);
         case 'YesNo':
@@ -594,16 +570,15 @@ export function splitCode(
     split: Split,
     code: string,
 ): { ok: true; filled: Filled[]; left: Filled[] } | { ok: false; error: SplitError } {
-    const parts = code.split(split.separator);
-    if (parts.length !== split.into.length)
-        return { ok: false, error: { kind: 'parts', expected: split.into.length, got: parts.length } };
+    const read = readCode(split, code);
+    if (!read.ok) return read;
     const prefix = scanKey.split('.').slice(0, -1);
     const items = new Map(allItems(definition).map((i) => [i.key, i]));
     const filled: Filled[] = [];
     const left: Filled[] = [];
     for (const [index, target] of split.into.entries()) {
-        const part = parts[index] ?? '';
-        const item = target === null ? undefined : items.get(target);
+        const part = read.values[index] ?? '';
+        const item = target.key === undefined ? undefined : items.get(target.key);
         if (item === undefined || part.trim() === '') continue;
         const value = partValue(item, part);
         if (value === null || !fits(item, value))

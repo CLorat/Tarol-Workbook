@@ -87,14 +87,7 @@ After the kind, separated by commas:
   Code 93, Codabar, EAN-13, EAN-8, ITF, PDF417, UPC-A, UPC-E, Aztec. Without formats the camera reads any of them. A
   scanner that types (such as a Zebra device) always works, and the code can always be typed; a scanned code saves at once.
   A scan expects nothing, so it has no deviation and no `If` looks at it.
-* **One code, several answers**: `split by ";" into SSCC / Batch / Best before` after a scan cuts the code at each `;` and
-  answers those questions in order (a QR code holding `340123450000000017;CH-4711;270331`). Name them by their text (or
-  key), above or below; `-` leaves a part out. The separator is written in quotes, or as `comma`, `tab`, `semicolon` or
-  `pipe`. The questions must be asked in the same `For each` as the scan, and be text, scan, number, count, date, yes / no or
-  a choice of one. A date part may be `2027-03-31`, `20270331`, GS1's `270331` or `31.03.2027`. An empty part leaves its
-  question open; a part outside what its question expects is left for the worker, who adds the note a deviation needs; a
-  code with another number of parts, or a part its question can't take, saves nothing. A filled answer is changed like
-  any other, with a reason.
+* **One code, several answers**: a scan can fill other questions from the code it reads; see *One scan fills several questions* below.
 * `#key`: the question's own key. The key normally comes from the text (`Seal intact` → `seal-intact`, umlauts written out:
   `Prüfung` → `pruefung`). Answers are stored under it, so two questions can't have the same key: give one its own key, or
   keep the key when rewording a question so that answers stay comparable.
@@ -147,6 +140,58 @@ If Delivery type is frozen:
 * An unanswered question meets no condition, not even `is not`.
 * An `If` at the beginning of a line may hold `# headings`: whole sections that show only for that answer.
 * `If` can be nested. Questions it hides don't count for completing, and their answers are not printed.
+
+## One scan fills several questions
+
+A label often holds several values in one code: the SSCC, the batch and the best before. `split … into …` after a scan reads
+them and answers the questions it names, so the worker scans once:
+
+```checklist
+For each pallet, as many as needed:
+  Pallet label: scan QR code, split by ";" into SSCC / - / Best before / ...
+  GS1 label: scan Data Matrix / Code 128, split GS1 into SSCC (00) / Batch (10) / Best before (15) / Net weight (310n)
+  Odette label: scan, split DI into Part number (P) / Batch (1T) / Quantity (Q)
+  Supplier code: scan, split by ";" and "=" into SSCC (NVE) / Batch (CH)
+  SSCC: text
+  Batch: text
+  Best before: date
+  Net weight: number kg
+  Part number: text, optional
+  Quantity: count, optional
+```
+
+| Written | The code holds | Example code |
+|---|---|---|
+| `split by ";" into A / B / C` | parts in order, cut at a separator | `340123450000000017;CH-4711;270331` |
+| `split by ";" and "=" into A (NVE) / B (CH)` | named values: name, joiner, value; any order, names in any case | `NVE=340123450000000017;CH=CH-4711` |
+| `split GS1 into A (00) / B (10) / C (15)` | GS1 application identifiers (GS1-128, GS1 DataMatrix, GS1 QR) | `(00)340123450000000017(10)CH-4711(15)270331` |
+| `split DI into A (P) / B (1T) / C (Q)` | ANSI MH10.8.2 data identifiers (ISO/IEC 15434; VDA, Odette and other automotive labels) | `[)>␞06␝P4711␝1TCH-4711␝Q24␞␄` |
+| `split JSON into A (sscc) / B (lot.number)` | a JSON object's values, a nested one by its dotted path | `{"sscc":"3401…","lot":{"number":"CH-4711"}}` |
+| `split URL into A (lot) / B (exp)` | a link's parameters | `https://supplier.example/p?lot=CH-4711&exp=2027-03-31` |
+| `split by positions into A (1-18) / B (19-24) / C (25-)` | fixed positions, counted from 1; `25-` to the end | `340123450000000017CH4711P-99` |
+
+* **The questions** are named by their text (or key), above or below the scan, and must be asked in the same `For each` as the
+  scan. A split fills text, scan, number, count, date, yes / no and a choice of one.
+* **Where the value is** comes in parentheses after the question, for every format but a split by a separator.
+* **Skip what you don't need**: in a split by a separator, `-` leaves one part out and a closing `/ ...` leaves out every part
+  after the last one named (the code may then have more parts). In the other formats, a value you don't name is skipped.
+* **Separators** are written in quotes (`";"`, `"|"`), or as a word: `semicolon`, `comma`, `tab`, `pipe`, `space`, `newline`,
+  `colon`, `equals`, `gs` (the GS character). A comma has to be the word `comma` (a comma separates the spec's parts).
+* **GS1** reads the brackets form, raw data with the GS (FNC1) separator after a value of no fixed length (as camera scanning
+  and most hand scanners deliver it, with or without the symbology identifier `]d2`, `]C1`, `]Q3`; `␝` or `<GS>` also stand
+  for GS), an ISO/IEC 15434 envelope, and a GS1 Digital Link (`https://id.gs1.org/00/…/10/…?15=…`). It knows the usual AIs:
+  00 SSCC, 01 GTIN, 02 content, 10 batch, 11 production date, 13 packing date, 15 best before, 16 sell by, 17 expiry, 21 serial,
+  30 and 37 counts, 310n–336n measures (net weight in kg 310n, gross weight 330n, …), 400–427 order, location and origin,
+  7001–7023, 710–715 (national health numbers), 8001–8200 and the internal 90–99. A date AI fills a date (or text), a measure a
+  number, a count a count or a number; the measure's last digit is its decimals, so write it `310n` (or with any digit).
+* **Dates** in a code may be `2027-03-31`, `20270331`, GS1's `270331` (day 00: the month's last day) or `31.03.2027`.
+* **What the worker sees**: the scan's card says which questions the code fills. One scan saves the code and each value as an
+  answer of its own (the trail shows each). An empty or missing value leaves its question open; a value outside what its
+  question expects is left for the worker, who adds the note a deviation needs. A code that isn't in the format, holds none of
+  the values, has the wrong number of parts or a value its question can't take saves nothing and says why. Changing answers a
+  scan filled asks for one reason, as any change does.
+* A hand scanner that types (keyboard wedge) must send the GS character for raw GS1 or data identifiers, and saves at the first
+  line break; scanning with the phone's camera keeps both.
 
 ## For each: questions asked once per pallet
 

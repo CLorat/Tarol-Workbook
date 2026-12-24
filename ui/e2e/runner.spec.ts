@@ -133,6 +133,29 @@ test('one scan of a pallet label fills SSCC, batch and best before', async ({ pa
     await page.screenshot({ path: 'test-results/phone-split-scan.png', fullPage: true });
 });
 
+test('a GS1 label fills SSCC, batch and best before of its own pallet', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Find a checklist').fill('Outbound');
+    await page.getByRole('button', { name: /Outbound – loading a truck/ }).click();
+    await page.getByLabel('Delivery note or reference').fill('TO-E2E-1');
+    await page.getByLabel('Your name').fill('Sam Example');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await typeAnswer(page, 'pallets-loaded', '2');
+    const at = (key: string) => page.locator(`[id="item-pallet.2.${key}"]`);
+    // raw GS1 as a camera reads a GS1 DataMatrix: GS after the batch, which has no fixed length
+    const code = at('sscc-label').getByRole('textbox').first();
+    await code.fill('CH-4711');
+    await code.press('Enter');
+    await expect(at('sscc-label').getByText('The code is no GS1 code.')).toBeVisible();
+    await code.fill('00340123450000000024' + '10L-2026-12\u001d' + '15270600');
+    await code.press('Enter');
+    await expect(at('sscc').getByText('✓ 340123450000000024')).toBeVisible();
+    await expect(at('batch').getByText('✓ L-2026-12')).toBeVisible();
+    await expect(at('best-before').getByText('✓ 2027-06-30')).toBeVisible();
+    // pallet 1 stays open
+    await expect(page.locator('[id="item-pallet.1.sscc"]').getByText('✓')).toHaveCount(0);
+});
+
 test('a repeat asks per carton, and an answer shows a whole section with rows the worker adds', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Find a checklist').fill('Returns');

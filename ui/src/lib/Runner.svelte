@@ -118,9 +118,20 @@
     }
 
     function splitMessage(error: SplitError, split: Split): string {
-        return error.kind === 'parts'
-            ? t('run.scanParts', { got: error.got, expected: error.expected, separator: split.separator })
-            : t('run.scanPart', { part: error.part, label: error.label });
+        switch (error.kind) {
+            case 'parts':
+                return t(error.rest ? 'run.scanPartsAtLeast' : 'run.scanParts', {
+                    got: error.got,
+                    expected: error.expected,
+                    separator: split.separator ?? '',
+                });
+            case 'unreadable':
+                return t('run.scanUnreadable', { format: t(`split.${error.format}`) });
+            case 'nothing':
+                return t('run.scanNothing', { tags: split.into.flatMap((p) => (p.tag ? [p.tag] : [])).join(', ') });
+            case 'part':
+                return t('run.scanPart', { part: error.part, label: error.label });
+        }
     }
 
     // a code that fills other questions: the scan's own answer, then each part; one reason covers every saved answer it changes
@@ -170,7 +181,7 @@
     function fills(split: Split | undefined): string[] {
         if (!split) return [];
         const items = new Map(allItems(definition).map((i) => [i.key, i.label]));
-        return split.into.flatMap((k) => (k === null ? [] : [items.get(k) ?? k]));
+        return split.into.flatMap((p) => (p.key === undefined ? [] : [items.get(p.key) ?? p.key]));
     }
 
     // the run notes a photo through a reaction, a moment after the photo is stored: read the run again until it has

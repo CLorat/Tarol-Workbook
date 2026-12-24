@@ -143,16 +143,34 @@ public static class ChecklistPrinter
             if (item.Expect.Count > 0)
                 parts.Add("expect " + string.Join(" / ", item.Expect));
             if (item.Split is { } split)
-            {
-                var separator = split.Separator switch { "," => "comma", "\t" => "tab", _ => split.Separator.Contains('"', StringComparison.Ordinal) ? $"'{split.Separator}'" : $"\"{split.Separator}\"" };
-                parts.Add($"split by {separator} into " + string.Join(" / ", split.Into.Select(k => k is null ? "-" : Name(k))));
-            }
+                parts.Add(SplitText(split));
             if (item.Optional)
                 parts.Add("optional");
             if (item.Key != ChecklistParser.KeyOf(item.Label))
                 parts.Add("#" + item.Key);
             return string.Join(", ", parts);
         }
+
+        // split by ";" into SSCC / - / Batch / ..., split GS1 into SSCC (00) / Batch (10)
+        private string SplitText(Split split)
+        {
+            var how = split.Format switch
+            {
+                SplitFormat.Separated => "by " + SeparatorText(split.Separator!),
+                SplitFormat.Pairs => $"by {SeparatorText(split.Separator!)} and {SeparatorText(split.Pair!)}",
+                SplitFormat.Gs1 => "GS1",
+                SplitFormat.DataIdentifiers => "DI",
+                SplitFormat.Json => "JSON",
+                SplitFormat.Url => "URL",
+                _ => "by positions",
+            };
+            var into = split.Into.Select(p => p.Key is null ? "-" : p.Tag is null ? Name(p.Key) : $"{Name(p.Key)} ({p.Tag})");
+            return $"split {how} into {string.Join(" / ", into)}{(split.Rest ? " / ..." : "")}";
+        }
+
+        private static string SeparatorText(string separator) =>
+            ChecklistParser.Separators.FirstOrDefault(s => s.Separator == separator && s.Word is not ("semicolon" or "equals")).Word
+            ?? (separator.Contains('"', StringComparison.Ordinal) ? $"'{separator}'" : $"\"{separator}\"");
 
         // "Seal intact is no" / "Temperature is not deviation"
         private string Reference(Condition condition)

@@ -279,7 +279,7 @@ describe('split', () => {
     it('refuses a code with another number of parts, or a part its question doesn’t take', () => {
         expect(splitCode(definition, 'pallet.1.pallet-label', split, '3401;x')).toEqual({
             ok: false,
-            error: { kind: 'parts', expected: 5, got: 2 },
+            error: { kind: 'parts', expected: 5, got: 2, rest: false },
         });
         expect(splitCode(definition, 'pallet.1.pallet-label', split, '3401;x;2027-02-30;1;ok')).toEqual({
             ok: false,
@@ -295,6 +295,97 @@ describe('split', () => {
             'pallet.1.condition',
         ]);
         expect(result.ok && result.left.map((f) => [f.item.label, f.value])).toEqual([['Quantity', '100']]);
+    });
+
+    // each scan of split.json, by its key: the answers its code gives, at pallet 1
+    function scan(key: string, code: string): Record<string, string> | string {
+        const item = allItems(definition).find((i) => i.key === key);
+        if (!item?.split) throw new Error(`no split on ${key}`);
+        const result = splitCode(definition, `pallet.1.${key}`, item.split, code);
+        if (!result.ok) return result.error.kind;
+        return Object.fromEntries(
+            [...result.filled, ...result.left].map((f) => [f.key.replace('pallet.1.', ''), f.value]),
+        );
+    }
+
+    const gs1 = {
+        sscc: '340123450000000017',
+        batch: 'CH-4711',
+        'best-before': '2027-03-31',
+        weight: '12.5',
+        quantity: '24',
+    };
+    it.each([
+        ['with brackets', '(00)340123450000000017(10)CH-4711(15)270331(3101)000125(37)24'],
+        ['raw, with GS after a batch', '00340123450000000017' + '10CH-4711\u001d' + '15270331' + '3101000125' + '3724'],
+        [
+            'raw, with a symbology identifier',
+            ']C100340123450000000017' + '10CH-4711\u001d' + '152703313101000125' + '37000024',
+        ],
+        ['with ␝ for GS', ']d200340123450000000017' + '10CH-4711\u241d' + '152703313101000125' + '3724'],
+        [
+            'in an ISO/IEC 15434 envelope',
+            '[)>\u001e05\u001d00340123450000000017' + '10CH-4711\u001d' + '1527033131010001253724\u001e\u0004',
+        ],
+        ['as a Digital Link', 'https://id.gs1.org/00/340123450000000017/10/CH-4711?15=270331&3101=000125&37=24'],
+    ])('reads GS1 %s', (_, code) => {
+        expect(scan('gs1-label', code)).toEqual(gs1);
+    });
+
+    it('reads a GS1 measure with its decimals and leaves out what the code doesn’t hold', () => {
+        expect(scan('gs1-label', '(00)340123450000000017(3103)012500')).toEqual({
+            sscc: '340123450000000017',
+            weight: '12.500',
+        });
+        expect(scan('gs1-label', '(01)09506000134352(17)270331')).toBe('nothing');
+        expect(scan('gs1-label', 'CH-4711')).toBe('unreadable');
+        expect(scan('gs1-label', '(19)4711')).toBe('unreadable');
+    });
+
+    it('reads data identifiers, in an envelope or separated by GS', () => {
+        const expected = { part: '4711-A', batch: 'L2026', quantity: '24', 'best-before': '2027-03-31' };
+        expect(scan('di-label', '[)>\u001e06\u001dP4711-A\u001d1TL2026\u001dQ24\u001d14D20270331\u001e\u0004')).toEqual(
+            expected,
+        );
+        expect(scan('di-label', 'P4711-A\u001d1TL2026\u001dQ24\u001d14D20270331')).toEqual(expected);
+    });
+
+    it('reads named values in any order, names in any case', () => {
+        expect(scan('pairs', 'ch=CH-4711; NVE=340123450000000017;X=1')).toEqual({
+            sscc: '340123450000000017',
+            batch: 'CH-4711',
+        });
+    });
+
+    it('reads JSON, a nested value by its path', () => {
+        expect(scan('json-label', '{"SSCC":"340123450000000017","lot":{"number":"CH-4711"},"qty":24}')).toEqual({
+            sscc: '340123450000000017',
+            batch: 'CH-4711',
+            quantity: '24',
+        });
+        expect(scan('json-label', 'not json')).toBe('unreadable');
+    });
+
+    it('reads a link’s parameters', () => {
+        expect(scan('link', 'https://supplier.example/p?lot=CH-4711&exp=2027-03-31')).toEqual({
+            batch: 'CH-4711',
+            'best-before': '2027-03-31',
+        });
+        expect(scan('link', 'CH-4711')).toBe('unreadable');
+    });
+
+    it('reads fixed positions, the last to the end', () => {
+        expect(scan('fixed', '340123450000000017CH4711 P-99')).toEqual({
+            sscc: '340123450000000017',
+            batch: 'CH4711',
+            part: 'P-99',
+        });
+    });
+
+    it('skips the parts after ..., and refuses more parts without it', () => {
+        expect(scan('short', '340123450000000017|whatever|else')).toEqual({ sscc: '340123450000000017' });
+        expect(scan('short', '340123450000000017')).toEqual({ sscc: '340123450000000017' });
+        expect(scan('pallet-label', '340123450000000017;x;270331;1;ok;more')).toBe('parts');
     });
 
     it.each([
