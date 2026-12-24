@@ -79,8 +79,6 @@ export interface ParseResult {
     definition?: Definition;
     diagnostics: Diagnostic[];
     itemCount: number;
-    /** For a text in the first format (`- Item {kind}`): the same checklist in today's format. */
-    converted?: string;
 }
 
 /** A given answer: the value and whether a note came with it. */

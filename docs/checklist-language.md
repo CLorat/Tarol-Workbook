@@ -229,8 +229,3 @@ For each damage, as many as needed:
 
 **Complete** is offered once every required question that shows has an answer and every deviation has a note, for every
 pallet and every document. The server checks this again.
-
-## Texts in the first format
-
-Checklists written before 2026-12-22 used `- Question {kind}` and `- when no:`. They are still read; the editor offers to
-convert such a text to this format in one click, without changing the checklist.

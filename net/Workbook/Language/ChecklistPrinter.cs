@@ -4,8 +4,8 @@ using System.Text;
 namespace Workbook.Language;
 
 /// <summary>
-/// Writes a definition as text in today's format, which <see cref="ChecklistParser"/> reads back to the same definition. The
-/// editor uses it to take a text in the first format (<c>- Item {kind}</c>) over (<see cref="ParseResult.Converted"/>).
+/// Writes a definition as text, which <see cref="ChecklistParser"/> reads back to the same definition: the parser's tests use it
+/// to prove that every construct survives being written out.
 /// </summary>
 public static class ChecklistPrinter
 {

@@ -4,8 +4,7 @@
   worker will see and the mistakes by line, both from the server's parser as the admin types (POST /api/checklist-preview,
   the same parser Publish uses). Save draft keeps the text; Publish makes it the version workers fill in. Below the text:
   a cheat sheet, the language's full description with Copy for a chat AI, and, when the server has an AI configured,
-  Write with AI (POST /api/checklist-draft), whose text lands in the editor unsaved. A text in the first format gets a
-  banner that converts it.
+  Write with AI (POST /api/checklist-draft), whose text lands in the editor unsaved.
 -->
 <script lang="ts">
     import { Button, getMessages, getToasts, Spinner } from '@clorat/tarol-design';
@@ -204,20 +203,6 @@
                 </Button>
             </div>
         </header>
-        {#if preview?.converted && !retired}
-            {@const converted = preview.converted}
-            <div class="convert" role="status">
-                <p>{t('editor.oldFormat')}</p>
-                <Button
-                    variant="primary"
-                    onclick={() => {
-                        source = converted;
-                    }}
-                >
-                    {t('editor.convert')}
-                </Button>
-            </div>
-        {/if}
         {#if save.code}<p class="error" role="alert">{t(save.code)}</p>{/if}
         {#if publish.code}<p class="error" role="alert">{t(publish.code)}</p>{/if}
 
@@ -443,20 +428,6 @@
     }
     .error {
         color: #b71c1c;
-        margin: 0;
-    }
-    .convert {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        flex-wrap: wrap;
-        padding: 0.6rem 0.9rem;
-        border: 1px solid #b4500a;
-        border-radius: 8px;
-        background: #fff3e0;
-    }
-    .convert p {
         margin: 0;
     }
     .ai {

@@ -119,9 +119,6 @@ export const appEn: Readonly<Record<string, string>> = {
     'editor.copyPromptHint': 'Paste it into a chat AI, describe the checklist below it, and paste the answer here.',
     'editor.copied': 'Copied. Paste it into a chat AI and add what the checklist is for.',
     'editor.copyFailed': 'The browser did not allow copying; select the description and copy it.',
-    'editor.oldFormat':
-        'This text is in the first format (- Question {kind}). It still works; convert it to today’s format?',
-    'editor.convert': 'Convert',
     'editor.aiNew': 'Write with AI: describe the checklist',
     'editor.aiChange': 'Change with AI: say what to change',
     'editor.aiHint':
