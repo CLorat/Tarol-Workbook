@@ -34,7 +34,7 @@ GitHub Packages needs a token with `read:packages` in `NODE_AUTH_TOKEN` (npm) an
 | `net/Workbook/` | generated code (never edit), plus by hand `Workbook.Code.cs`, `Workbook.Operations.cs` (the operations' code: preview, language, AI draft, PDF) and `Language/` (parser, definition, answer rules, the AI client) |
 | `net/Workbook.Host/` | the host: sign-in, storage, the AI's settings, the other runs' answers endpoint, the PDF's layout (`Pdf/`: `RunPdf` is the `IRunReport`, `RunReportContent` says what, `RunReport` lays it out with QuestPDF) |
 | `net/Workbook.Tests/` | xUnit tests; `Workbook.Model.Tests.cs` is generated |
-| `ui/src/lib/` | `Start`, `Runner`, `ItemCard`/`ItemTree` (the phone), `Editor`, `ChecklistView`, `checklist.ts` (the rules' mirror); `tarol/` and `api.ts` are generated |
+| `ui/src/lib/` | `Start`, `Runner`, `ItemCard`/`ItemTree` (the phone), `Editor`, `ChecklistView`, `checklist.ts` (the rules' mirror), `offline.ts`/`offline.svelte.ts` (the answers that wait in tarol-client's outbox, W-35); `tarol/` and `api.ts` are generated |
 | `seed/checklists.json` | the example checklists and runs, loaded into an empty store |
 | `deploy/` | the image with PostgreSQL on your own machine; the test site is deployed by CLorat/tarol-deploy |
 

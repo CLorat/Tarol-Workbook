@@ -40,9 +40,11 @@
 | Dates from the run's day (`date today+14..`) and `same as` another answer | done; 20 shared cases decided alike by server and phone; the run's day in Europe/Berlin on both sides; e2e [verified] (W-24) |
 | Tarol 0.8.0-beta.2 (W-33): versions, lockfiles, regenerated skill; the value lists as the tenant's `perTenant` aggregate (WS-23); the grant before the input (WS-26) | done; 420 server tests, verify 129, e2e 17 [verified]; removing `skip when` fails a model test, the start form without its text and Tarol 0.8.0-beta.1 fail e2e tests [verified]; lists saved before are carried over at start (425 server tests; tried on a PostgreSQL database of `main`'s host) [verified] |
 | Host hygiene (W-34): no start without the connection string outside Development (`Workbook:InMemory` allows memory); Tarol's health endpoints, the image's health check on `/health/ready` | done; 437 server tests (the old switch fails 6), `deploy/workbook/health-check.sh` on a locally assembled image (an image that starts in memory and one that probes `/api/me` fail it), and in CI on the real image [verified]; the test site after its next deploy [unverified] |
+| Offline answers (W-35): answers, clearings and photos through tarol-client's outbox; waiting and refused shown at the question; Complete waits | done; 10 unit tests on the real client and outbox (showing a refused answer as given fails one), e2e on a Pixel 7 viewport: offline, three answers, a colleague's answer meanwhile, reconnect, the refusal shows; a reload with an answer still waiting (sending past the outbox fails both); screenshots looked at [verified]. A photo taken offline in a real browser (a Blob in IndexedDB) and a real phone in a real hall [unverified] |
 
 ## Not yet
 
+* **Opening the app without a network**: what waits is kept and a run in an open page goes on, but a closed browser needs the network to load the app (no service worker; WS-33). What waits is stored unencrypted and is not cleared, as there is no sign-out yet.
 * **Sign-in**: one shared test user behind the proxy's password; who checked is the typed name (W-8).
 * A list of deviations across runs (per customer, per week), and search in the runs by reference.
 * German texts. The interface is English (W-2).
