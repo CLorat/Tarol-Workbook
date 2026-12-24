@@ -34,6 +34,7 @@
 | Value lists (master data): an admin page, `from Carriers` / `expect from Carriers`, copied into a run at its start | done; model tests (missing list, refused answer, a list changed after the start), lists and language tests, a fixture shared with the phone, PDF, e2e with screenshots [verified]; breaking the server's check, the copy, the missing-list guard or the phone's check fails tests [verified] |
 | Tarol 0.8.0-beta.1 (W-28): versions, lockfiles, regenerated model, skill and client; WS-18 filter removed | done; 407 server tests, verify 128, e2e 9, screenshots looked at [verified] |
 | Request body limit: a 100,000-character checklist is saved, previewed and drafted (W-29) | done; e2e failed with 413 before the fix [verified], `LimitsTests` fails at 300 KB [verified] |
+| Operations: preview, language, AI draft and PDF in the model (W-30) | done; answers recorded per role before and after, PDFs' text the same [verified] |
 | Dates from the run's day (`date today+14..`) and `same as` another answer | done; 20 shared cases decided alike by server and phone; the run's day in Europe/Berlin on both sides; e2e [verified] (W-24) |
 
 ## Not yet
