@@ -38,7 +38,6 @@ public sealed class ChecklistParserTests
         var result = ChecklistParser.Parse(Inbound);
 
         Assert.Empty(result.Diagnostics);
-        Assert.Null(result.Converted);
         var definition = Assert.IsType<ChecklistDefinition>(result.Definition);
         Assert.Equal(["Arrival", "Unloading", "Incident"], definition.Sections.Select(s => s.Title));
         Assert.Equal("Check the truck before it is unloaded.", definition.Sections[0].Text);
@@ -243,7 +242,7 @@ public sealed class ChecklistParserTests
         var printed = ChecklistPrinter.Print(definition);
         Assert.Contains("Pallet label: scan QR code, split by \";\" into SSCC / - / Best before / ...", printed, StringComparison.Ordinal);
         Assert.Contains("Delivery: scan, split by comma into Note number / Pallets", printed, StringComparison.Ordinal);
-        Assert.Equal(ChecklistParserV1Tests.WithoutLines(definition), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(printed).Definition!));
+        Assert.Equal(WithoutLines(definition), WithoutLines(ChecklistParser.Parse(printed).Definition!));
         Assert.Null(ChecklistParser.Parse("Label: scan").Definition!.Find("label")!.Split);
     }
 
@@ -269,7 +268,7 @@ public sealed class ChecklistParserTests
         Assert.Equal(format, read.Format);
         Assert.Equal(tags, string.Join(' ', read.Into.Select(p => p.Tag)));
         Assert.Contains("Label: scan, " + printed + "\n", ChecklistPrinter.Print(result.Definition), StringComparison.Ordinal);
-        Assert.Equal(ChecklistParserV1Tests.WithoutLines(result.Definition), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(ChecklistPrinter.Print(result.Definition)).Definition!));
+        Assert.Equal(WithoutLines(result.Definition), WithoutLines(ChecklistParser.Parse(ChecklistPrinter.Print(result.Definition)).Definition!));
     }
 
     [Fact]
@@ -282,6 +281,10 @@ public sealed class ChecklistParserTests
         // GS1's AIs are prefix-free: reading raw data depends on it
         Assert.DoesNotContain(Gs1.All, a => Gs1.All.Any(b => b != a && b.Ai.TrimEnd('n').StartsWith(a.Ai.TrimEnd('n'), StringComparison.Ordinal) && (a.Ai.EndsWith('n') ? a.Ai.Length : a.Ai.Length) <= b.Ai.TrimEnd('n').Length && !a.Ai.EndsWith('n')));
     }
+
+    // the definition's JSON without line numbers: two texts that read the same, written on other lines
+    internal static string WithoutLines(ChecklistDefinition definition) =>
+        System.Text.RegularExpressions.Regex.Replace(definition.ToJson(), "\"line\":\\d+,?", "");
 
     [Theory]
     [InlineData("Plate: text\nPlate: text", 2, "Two questions have the key \"plate\"")]
@@ -299,6 +302,7 @@ public sealed class ChecklistParserTests
     [InlineData("# Arrival\nPlate: text\n# Unloading", 3, "has no question")]
     [InlineData("Plate: text, #Plate", 1, "A key is lowercase")]
     [InlineData("Plate: text, yes / no", 1, "is not understood here")]
+    [InlineData("# Arrival\n- Seal intact {yes/no}", 2, "without a dash in front")]
     [InlineData("Pallets: count pallets", 1, "A count has no unit")]
     [InlineData("Pallets: count 1..x", 1, "\"1..x\" is no range")]
     [InlineData("Pallets: count 0.5..2", 1, "whole numbers")]
@@ -397,12 +401,12 @@ public sealed class ChecklistParserTests
 
         var printed = ChecklistPrinter.Print(definition);
 
-        Assert.Equal(ChecklistParserV1Tests.WithoutLines(definition), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(printed).Definition!));
+        Assert.Equal(WithoutLines(definition), WithoutLines(ChecklistParser.Parse(printed).Definition!));
         Assert.Equal(Inbound + "\n", printed);
         // an option holding " or " keeps the slash, so that it reads back the same
         var odd = ChecklistParser.Parse("Answer: this or that / other / none, expect this or that / none\n  If this or that / other:\n    Why: text\n").Definition!;
         Assert.Equal(["this or that", "none"], odd.Find("answer")!.Expect);
         Assert.Contains("If this or that / other:", ChecklistPrinter.Print(odd), StringComparison.Ordinal);
-        Assert.Equal(ChecklistParserV1Tests.WithoutLines(odd), ChecklistParserV1Tests.WithoutLines(ChecklistParser.Parse(ChecklistPrinter.Print(odd)).Definition!));
+        Assert.Equal(WithoutLines(odd), WithoutLines(ChecklistParser.Parse(ChecklistPrinter.Print(odd)).Definition!));
     }
 }

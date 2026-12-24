@@ -20,7 +20,6 @@ public sealed partial class ChecklistLanguageTests
         var result = ChecklistParser.Parse(text);
 
         Assert.Empty(result.Diagnostics);
-        Assert.Null(result.Converted);
     }
 
     [Fact]

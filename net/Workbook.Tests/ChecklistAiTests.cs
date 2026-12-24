@@ -127,13 +127,14 @@ public sealed class ChecklistAiTests
     }
 
     [Fact]
-    public async Task TakesAnAnswerInTheFirstFormatConverted()
+    public async Task AnAnswerWithDashesIsSentBackAsAMistake()
     {
-        var (ai, _) = Ai(Azure, (HttpStatusCode.OK, Reply("- Seal intact {yes/no}")));
+        var (ai, fake) = Ai(Azure, (HttpStatusCode.OK, Reply("- Seal intact {yes/no}")), (HttpStatusCode.OK, Reply("Seal intact: yes / no")));
 
         var result = await ai.Draft(new DraftRequest("seal", null), TestContext.Current.CancellationToken);
 
-        Assert.Equal(("Seal intact: yes / no\n", 1), (result.Source, result.Attempts));
+        Assert.Equal(("Seal intact: yes / no\n", 2), (result.Source, result.Attempts));
+        Assert.Contains("without a dash in front", fake.Requests[1].Body["messages"]!.AsArray()[3]!["content"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
     [Theory]

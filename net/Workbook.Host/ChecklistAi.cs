@@ -150,11 +150,7 @@ public sealed class ChecklistAi(HttpClient http, AiSettings settings)
                 throw new AiException("The AI service answered without a text.");
 
             var text = ChecklistLanguage.Extract(content);
-            var result = ChecklistParser.Parse(text);
-            // an answer in the first format: take its conversion
-            if (result.Converted is { } converted)
-                (text, result) = (converted, ChecklistParser.Parse(converted));
-            return (text, result);
+            return (text, ChecklistParser.Parse(text));
         }
     }
 

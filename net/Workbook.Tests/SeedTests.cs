@@ -22,7 +22,6 @@ public sealed class SeedTests
         var result = ChecklistParser.Parse(Draft(checklist));
 
         Assert.Empty(result.Diagnostics);
-        Assert.Null(result.Converted);
     }
 
     [Fact]

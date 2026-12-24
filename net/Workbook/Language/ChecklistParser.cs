@@ -13,18 +13,13 @@ public sealed record Diagnostic(int Line, string Message);
 /// <param name="Definition">The definition, or <see langword="null"/> when there is a mistake.</param>
 /// <param name="Diagnostics">The mistakes, by line.</param>
 /// <param name="ItemCount">How many questions the text has (with the ones conditions and repeats hold, each once).</param>
-/// <param name="Converted">
-/// For a text in the first format (<c>- Item {kind}</c>): the same checklist in today's format, which the editor offers to
-/// take over; <see langword="null"/> otherwise.
-/// </param>
-public sealed record ParseResult(ChecklistDefinition? Definition, IReadOnlyList<Diagnostic> Diagnostics, int ItemCount, string? Converted = null);
+public sealed record ParseResult(ChecklistDefinition? Definition, IReadOnlyList<Diagnostic> Diagnostics, int ItemCount);
 
 /// <summary>
 /// Reads the checklist language (docs/checklist-language.md, the description in <c>language.md</c>): one question per line,
 /// <c>Question: kind</c>; <c># headings</c> start sections; <c>&gt; lines</c> are notes; indented below a question,
 /// <c>If no:</c> shows questions for its answers; <c>If Seal intact is no:</c> looks at another question's answer, anywhere;
-/// <c>For each pallet:</c> asks its questions once per pallet. Deterministic and without reflection. A text in the first format
-/// is read by <see cref="ChecklistParserV1"/> and comes back with <see cref="ParseResult.Converted"/>.
+/// <c>For each pallet:</c> asks its questions once per pallet. Deterministic and without reflection.
 /// </summary>
 public static partial class ChecklistParser
 {
@@ -40,15 +35,7 @@ public static partial class ChecklistParser
     /// <summary>Reads a checklist's text.</summary>
     /// <param name="source">The text.</param>
     /// <returns>The definition and the mistakes.</returns>
-    public static ParseResult Parse(string source)
-    {
-        if (ChecklistParserV1.IsFirstFormat(source))
-        {
-            var old = ChecklistParserV1.Parse(source);
-            return old with { Converted = old.Definition is { } definition ? ChecklistPrinter.Print(definition) : null };
-        }
-        return new Reader(source).Read();
-    }
+    public static ParseResult Parse(string source) => new Reader(source).Read();
 
     /// <summary>The key a label gives: lowercase letters and digits joined by hyphens, umlauts written out (ä → ae).</summary>
     /// <param name="label">The label.</param>
@@ -554,6 +541,11 @@ public static partial class ChecklistParser
         // Question: kind, more … / a line without a colon: a tick
         private ItemBuilder? Question(string content, int line)
         {
+            if (content.StartsWith("- ", StringComparison.Ordinal))
+            {
+                Error(line, "A question is written without a dash in front: Seal intact: yes / no.");
+                return null;
+            }
             if (content.EndsWith(':'))
             {
                 Error(line, "A line ending in a colon starts If …: or For each …:. For a question, say what is asked after the colon: Seal number: text.");

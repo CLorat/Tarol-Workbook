@@ -1,5 +1,5 @@
 // The admin's way on a laptop: a new checklist, its text written with the preview and the mistakes beside it, saved and
-// published; the worker's start page then offers it. A text in the first format converts in one click, the language's
+// published; the worker's start page then offers it. A line with a dash is a mistake, the language's
 // description is copied for a chat AI, and Write with AI (the stand-in e2e/fake-ai.ts) puts its text into the editor.
 import { expect, test } from '@playwright/test';
 
@@ -37,25 +37,20 @@ test('an admin writes, checks and publishes a checklist', async ({ page }) => {
     await expect(page.getByRole('button', { name: /Inbound – E2E Spedition/ })).toBeVisible();
 });
 
-test('a text in the first format converts, the cheat sheet is correct, and the language is copied for a chat AI', async ({
+test('a line with a dash is a mistake, the cheat sheet is correct, and the language is copied for a chat AI', async ({
     page,
     context,
 }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/#/checklists');
     await page.getByRole('button', { name: 'New checklist' }).click();
-    await page.getByRole('dialog').getByLabel('Title').fill('Inbound – E2E old format');
+    await page.getByRole('dialog').getByLabel('Title').fill('Inbound – E2E language');
     await page.getByRole('dialog').getByRole('button', { name: 'New checklist' }).click();
     await page.getByRole('link', { name: 'Edit the checklist text' }).click();
 
     const source = page.getByLabel('Checklist text');
-    await source.fill('# Arrival\n- Seal intact {yes/no, expect yes}\n  - when no:\n    - Shift lead informed\n');
-    await expect(page.getByText(/This text is in the first format/)).toBeVisible();
-    await page.getByRole('button', { name: 'Convert', exact: true }).click();
-    await expect(source).toHaveValue(
-        '# Arrival\nSeal intact: yes / no, expect yes\n  If no:\n    Shift lead informed\n',
-    );
-    await expect(page.getByText(/This text is in the first format/)).toHaveCount(0);
+    await source.fill('# Arrival\n- Seal intact {yes/no, expect yes}\n');
+    await expect(page.getByText(/without a dash in front/)).toBeVisible();
 
     // the cheat sheet itself has no mistake
     await page.getByText('How to write a checklist').click();
