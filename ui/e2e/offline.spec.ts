@@ -130,3 +130,47 @@ test('an answer the server can’t be reached for survives a reload and is sent 
     await expect(item(page, 'truck-licence-plate').getByText('✓ HH-CD 456')).toBeVisible();
     expect(await saved(request, run)).toEqual({ 'truck-licence-plate': 'HH-CD 456' });
 });
+
+test('a photo the server can’t be reached for waits with its file, survives a reload and is sent afterwards', async ({
+    page,
+    request,
+}) => {
+    await page.goto('/');
+    await page.getByLabel('Find a checklist').fill('Returns');
+    await page.getByRole('button', { name: /Returns – Nordhafen Textil/ }).click();
+    await page.getByLabel('Delivery note or reference').fill('RT-OFFLINE-1');
+    await page.getByLabel('Your name').fill('Sam Example');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await page.waitForURL(/#\/runs\/[^/]+\/fill/);
+    const run = /#\/runs\/([^/]+)\/fill/.exec(page.url())?.[1] ?? '';
+    // transport damage shows the photo question
+    const damage = item(page, 'damage-from-the-transport');
+    await damage.getByRole('button', { name: 'Yes', exact: true }).click();
+    await damage.getByLabel('Note').fill('Two cartons crushed.');
+    await damage.getByRole('button', { name: 'Save' }).click();
+    const photos = item(page, 'photos-of-the-damage');
+    await expect(photos.getByText('0 taken, 1 to 10 needed')).toBeVisible();
+
+    await page.route('**/api/run-photos', (route) => route.abort('connectionfailed'));
+    const chooser = page.waitForEvent('filechooser');
+    await photos.getByRole('button', { name: 'Choose photo' }).click();
+    await (await chooser).setFiles('e2e/fixtures/damage-1.jpg');
+    const waiting = photos.locator('xpath=..').getByText('Photos kept on this phone, waiting to send: 1');
+    await expect(waiting).toBeVisible();
+    await expect(page.getByText('Waiting to send: 1', { exact: true })).toBeVisible();
+
+    // the browser is closed and opened again: the photo's file was kept with it (a Blob in IndexedDB)
+    await page.reload();
+    await expect(waiting).toBeVisible();
+    const before = await request.get(`http://127.0.0.1:5080/api/runs/${run}`);
+    expect(((await before.json()) as { photos: unknown[] }).photos).toEqual([]);
+
+    await page.unroute('**/api/run-photos');
+    await expect(page.getByText('Waiting to send: 1', { exact: true })).toHaveCount(0, { timeout: 15_000 });
+    await expect(waiting).toHaveCount(0);
+    // the server has the picture itself: it shows through its signed link, scaled as the phone scaled it
+    await expect(photos.getByText('1 taken, 1 to 10 needed')).toBeVisible();
+    const shown = photos.getByRole('img', { name: /Photos of the damage, photo 1/ });
+    await expect(shown).toBeVisible();
+    await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(640);
+});
