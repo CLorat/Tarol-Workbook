@@ -10,6 +10,12 @@ public static partial class WorkbookRules
     /// <summary>Whether the item is a photo question that takes one more photo (ChecklistLanguage).</summary>
     public static partial bool TakesPhoto(string definition, ItemKey item, IReadOnlyList<PhotoOf> photos);
 
+    /// <summary>
+    /// Whether the delivery's reference looks as the checklist says (Reference is like "LS-99999"); any does when it says nothing
+    /// (ChecklistAnswers).
+    /// </summary>
+    public static partial bool ReferenceFits(string definition, Reference reference);
+
     /// <summary>Whether the checklist has the item (ChecklistLanguage).</summary>
     public static partial bool HasItem(string definition, ItemKey item);
 

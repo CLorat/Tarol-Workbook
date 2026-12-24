@@ -43,6 +43,7 @@ public partial class Run : AggregateRoot<Run>
     public static Result<Run> StartRun(Id<Checklist> checklist, Reference reference, PersonName performedBy, Checklist checklistAggregate, string actor, DateTimeOffset now)
     {
         if (checklistAggregate.State != ChecklistState.Published) return Error.Conflict(RunErrors.ChecklistNotPublished);
+        if (!WorkbookRules.ReferenceFits(checklistAggregate.Definition, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
         var run = new Run(Id<Run>.New(now));
         run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.CurrentVersion, checklistAggregate.Definition, reference, performedBy, actor, now));
         return run;

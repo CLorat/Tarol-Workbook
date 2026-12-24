@@ -15,6 +15,8 @@ public static class ChecklistPrinter
     public static string Print(ChecklistDefinition definition)
     {
         var writer = new Writer(definition);
+        if (definition.Reference is { } reference)
+            writer.StartReference(reference);
         foreach (var section in definition.Sections)
             writer.Section(section);
         return writer.ToString();
@@ -26,6 +28,13 @@ public static class ChecklistPrinter
         private readonly List<Item> all = definition.AllItems().ToList();
 
         public override string ToString() => text.ToString().TrimEnd('\n') + "\n";
+
+        // Reference is like "LS-99999": a plain text's kind goes without saying
+        public void StartReference(Item reference)
+        {
+            var spec = Spec(reference);
+            Line(0, "Reference is " + (spec.StartsWith("text, ", StringComparison.Ordinal) ? spec[6..] : spec));
+        }
 
         public void Section(Section section)
         {

@@ -8,7 +8,9 @@ namespace Workbook.Language;
 /// (<see cref="ToJson"/>, <see cref="FromJson"/>), so it reads the same whatever the checklist becomes.
 /// </summary>
 /// <param name="Sections">The sections, in order.</param>
-public sealed record ChecklistDefinition(IReadOnlyList<Section> Sections)
+/// <param name="Reference">What the delivery's reference on the start form looks like (<c>Reference is like "LS-99999"</c>):
+/// a text or a scan with its checks; <see langword="null"/>: any reference.</param>
+public sealed record ChecklistDefinition(IReadOnlyList<Section> Sections, Item? Reference = null)
 {
     /// <summary>The definition as JSON (camelCase), as a run stores it.</summary>
     /// <returns>The JSON.</returns>

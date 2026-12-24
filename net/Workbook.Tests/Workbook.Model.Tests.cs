@@ -55,6 +55,40 @@ public sealed class WorkbookModelTests
     }
 
     [Fact]
+    public async Task AReferenceThatDoesntLookAsTheChecklistSaysIsRefused()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
+        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Reference is like \"LS-9999\"\nPlate: text\n")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, new Reference("4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.TryGetValue(out Violation? violation4), "expected the error ReferenceInvalid");
+        Assert.Contains(Assert.IsType<Invalid>(violation4).Errors, error => error.Code == RunErrors.ReferenceInvalid);
+    }
+
+    [Fact]
+    public async Task AReferenceThatLooksAsTheChecklistSaysStartsTheRun()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
+        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Reference is like \"LS-9999\"\nPlate: text\n")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, new Reference("ls-4711"), new PersonName("Kim")), Actor.User("kim"));
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        Assert.Equal(RunState.InProgress, test.Load(run).State);
+    }
+
+    [Fact]
     public async Task PublishingNumbersTheVersions()
     {
         var tenant = Id<ITenant>.New();

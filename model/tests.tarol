@@ -17,6 +17,22 @@ test OnlyAPublishedChecklistIsFilledIn {
   then error ChecklistNotPublished
 }
 
+test AReferenceThatDoesntLookAsTheChecklistSaysIsRefused {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given SaveDraft { draft <- "Reference is like \"LS-9999\"\nPlate: text\n" } on inbound by ada
+  given PublishChecklist on inbound by ada
+  when StartRun { checklist <- inbound  reference <- "4711"  performedBy <- "Kim" } by kim
+  then error ReferenceInvalid
+}
+
+test AReferenceThatLooksAsTheChecklistSaysStartsTheRun {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given SaveDraft { draft <- "Reference is like \"LS-9999\"\nPlate: text\n" } on inbound by ada
+  given PublishChecklist on inbound by ada
+  when StartRun { checklist <- inbound  reference <- "ls-4711"  performedBy <- "Kim" } by kim
+  then state InProgress
+}
+
 test PublishingNumbersTheVersions {
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada

@@ -433,7 +433,7 @@ export type SaveDraftCode = "Auth.Forbidden" | "Checklist.ChecklistRetired" | "C
 export type SaveDraftInput = { readonly checklist: ChecklistId } & SaveDraft;
 
 /** The codes StartRun answers with, as the backend declares them (x-tarol-errors). */
-export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.ChecklistNotPublished" | "Stream.VersionConflict";
+export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.ChecklistNotPublished" | "Run.ReferenceInvalid" | "Stream.VersionConflict";
 
 /** The input of StartRun. */
 export type StartRunInput = StartRun;
@@ -1232,7 +1232,7 @@ export const errors = {
   runPhotos: ["Auth.Forbidden", "Projection.Building"],
   runs: ["Auth.Forbidden", "Projection.Building"],
   saveDraft: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
-  startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Stream.VersionConflict"],
+  startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Run.ReferenceInvalid", "Stream.VersionConflict"],
   tarolMe: ["Auth.Tenant", "Auth.Required"],
 } as const;
 

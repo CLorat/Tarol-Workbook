@@ -114,6 +114,9 @@ public static partial class ChecklistParser
     [GeneratedRegex(@"^(?<from>today(?:[+-]\d{1,4})?|\d{4}-\d{2}-\d{2})?\.\.(?<to>today(?:[+-]\d{1,4})?|\d{4}-\d{2}-\d{2})?$", RegexOptions.IgnoreCase)]
     private static partial Regex DayRange();
 
+    [GeneratedRegex(@"^reference\s+is\s+(?<spec>.+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex ReferenceLine();
+
     [GeneratedRegex(@"^\d{0,3}[A-Z]$")]
     private static partial Regex Identifier();
 
@@ -145,6 +148,7 @@ public static partial class ChecklistParser
         private readonly List<ItemBuilder> questions = [];
         private readonly List<Node> blocks = [];
         private SectionBuilder? section;
+        private ItemBuilder? reference;
         private int count;
 
         public ParseResult Read()
@@ -199,6 +203,12 @@ public static partial class ChecklistParser
                     continue;
                 }
 
+                if (ReferenceLine().Match(line) is { Success: true } referenceLine)
+                {
+                    StartReference(referenceLine.Groups["spec"].Value.Trim(), indent, parent, number);
+                    continue;
+                }
+
                 if (parent is { Question: not null })
                 {
                     Error(number, "A line indented below a question starts with If …: (questions for some answers) or > (a note).");
@@ -227,12 +237,39 @@ public static partial class ChecklistParser
 
             var ordered = diagnostics.OrderBy(d => d.Line).ToList();
             var definition = ordered.Count == 0
-                ? new ChecklistDefinition(sections.Select(s => new Section(s.Title, s.Text, s.Items.Select(b => b.Build()).ToList(), s.When)).ToList())
+                ? new ChecklistDefinition(sections.Select(s => new Section(s.Title, s.Text, s.Items.Select(b => b.Build()).ToList(), s.When)).ToList(),
+                    reference?.Build())
                 : null;
             return new ParseResult(definition, ordered, count);
         }
 
         private void Error(int line, string message) => diagnostics.Add(new Diagnostic(line, message));
+
+        // Reference is like "LS-99999": what the start form's reference looks like, once, not indented
+        private void StartReference(string spec, int indent, Node? parent, int line)
+        {
+            if (indent > 0 || parent is not null)
+            {
+                Error(line, "Reference is …: stands on its own line, not indented: Reference is like \"LS-99999\".");
+                return;
+            }
+            if (reference is not null)
+            {
+                Error(line, $"The reference is described once already, on line {reference.Line}.");
+                return;
+            }
+            var builder = new ItemBuilder("Reference", line) { Key = "reference" };
+            var first = spec.Split([' ', ','], 2)[0].ToLowerInvariant();
+            if (!Spec(builder, first is "text" or "scan" ? spec : "text, " + spec, line))
+                return;
+            if (builder.Kind is not (ItemKind.Text or ItemKind.Scan) || builder.Optional || builder.Unique || builder.Split is not null
+                || builder.SameAsName is not null || builder.Key != "reference" || builder.Format is { Expected: true })
+            {
+                Error(line, "The reference takes what a text takes: like, pattern, a length (text 6..12), check …, digits, capitals; it is refused otherwise, so nothing is only expected.");
+                return;
+            }
+            reference = builder;
+        }
 
         // > a note: below a heading the section's text, indented below a question its hint
         private void Note(string text, int indent, List<Node> stack, int line)
