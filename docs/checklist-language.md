@@ -95,6 +95,12 @@ After the kind, separated by commas:
   an earlier instance gave already is a deviation: the phone says which (“Pallet 2 has this answer already”), and the worker
   scans again or keeps it with a note; the PDF says “the same as in pallet 2”. Text compares without case and surrounding
   spaces, a number by its value. For a text, a scan, a number, a count or a date.
+* `unique across runs`: no other run of the checklist gave this answer (an SSCC that left the dock already, a delivery
+  note checked before). The server searches the checklist's other runs, cancelled ones left out; the phone warns while the
+  worker types or scans (“Run TO-2026-0815 (2026-12-20, Kim) has this answer already”) and asks for a note, and the PDF
+  names the run (“ALSO IN RUN …”). In a `For each` the run's own pallets differ too, as with `unique`. Unlike the other
+  checks the server can't refuse such an answer without a note (other runs are read after the answer is stored), so it is
+  not counted as a deviation.
 * **How many photos**: `photo` takes at least one, `photo 2..5` two to five, `photo ..3` up to three; with `optional`, none
   are needed. The worker takes or picks them on the phone, one after another; the completed checklist and its PDF show them.
   A photo question has no deviation and no `If` looks at it.

@@ -46,7 +46,7 @@ public static class RunPdf
                 var details = RunDetails.From(loaded);
                 // ?trail=true: the audit trail at the end (GxP); ?changes=true is its earlier name, kept for links already given
                 var trail = http.Request.Query["trail"] == "true" || http.Request.Query["changes"] == "true";
-                var bytes = RunReport.Write(details, zone, await Photos(http, tarol, details), trail);
+                var bytes = RunReport.Write(details, zone, await Photos(http, tarol, details), trail, await RunsElsewhere.Of(http, details));
                 http.Response.ContentType = "application/pdf";
                 http.Response.Headers.ContentDisposition = $"attachment; filename=\"{FileName(details, trail)}\"";
                 await http.Response.Body.WriteAsync(bytes, http.RequestAborted);

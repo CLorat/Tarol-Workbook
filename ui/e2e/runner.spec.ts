@@ -181,9 +181,9 @@ test('a GS1 label fills SSCC, batch and best before of its own pallet', async ({
     await code.fill('CH-4711');
     await code.press('Enter');
     await expect(at('sscc-label').getByText('The code is no GS1 code.')).toBeVisible();
-    await code.fill('00340123450000000024' + '10L-2026-12\u001d' + '15270600');
+    await code.fill('00340123450000000031' + '10L-2026-12\u001d' + '15270600');
     await code.press('Enter');
-    await expect(at('sscc').getByText('✓ 340123450000000024')).toBeVisible();
+    await expect(at('sscc').getByText('✓ 340123450000000031')).toBeVisible();
     await expect(at('batch').getByText('✓ L-2026-12')).toBeVisible();
     await expect(at('best-before').getByText('✓ 2027-06-30')).toBeVisible();
     // pallet 1 stays open
@@ -196,14 +196,23 @@ test('a GS1 label fills SSCC, batch and best before of its own pallet', async ({
     await first.getByRole('button', { name: 'Save' }).click();
     await expect(first.getByRole('alert')).toHaveText('The check digit is wrong. Scan or type it again.');
     await first.screenshot({ path: 'test-results/phone-check-digit.png' });
+    // unique across runs: the seed's run TO-2026-0815 loaded this SSCC already; the server finds it, the phone asks for a note
+    await first.getByRole('textbox').first().fill('340123450000000017');
+    await expect(
+        first.getByText(/^Run TO-2026-0815 \(\d{4}-\d{2}-\d{2}, .+\) has this answer already\./),
+    ).toBeVisible();
+    await expect(first.getByRole('button', { name: 'Save' })).toBeDisabled();
+    // the refusal of the mistyped digit went away with the typing
+    await expect(first.getByRole('alert')).toHaveCount(0);
+    await first.screenshot({ path: 'test-results/phone-other-run.png' });
     // the warning shows while it is typed, and only a note saves it
-    await first.getByRole('textbox').first().fill('340123450000000024');
+    await first.getByRole('textbox').first().fill('340123450000000031');
     await expect(first.getByText('Pallet 2 has this answer already.', { exact: false })).toBeVisible();
     await expect(first.getByRole('button', { name: 'Save' })).toBeDisabled();
     await first.screenshot({ path: 'test-results/phone-duplicate-warning.png' });
     await first.getByLabel('Note').fill('Two labels with one SSCC; supplier told');
     await first.getByRole('button', { name: 'Save' }).click();
-    await expect(first.getByText('✓ 340123450000000024')).toBeVisible();
+    await expect(first.getByText('✓ 340123450000000031')).toBeVisible();
     await page.screenshot({ path: 'test-results/phone-duplicate-sscc.png', fullPage: true });
 });
 

@@ -67,6 +67,8 @@ export interface Item {
     to?: string;
     /** The key of the question whose answer this one is expected to be. */
     sameAs?: string;
+    /** No other run of the checklist may have given this answer (`unique across runs`): the server finds them (W-26). */
+    acrossRuns?: boolean;
 }
 
 /** A text's format: masks (`like "AA-9999"`) or a pattern, whole and case ignored. */

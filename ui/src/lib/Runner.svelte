@@ -153,6 +153,9 @@
         // a deviation (out of range, a unique question's earlier answer, not the same as its pair) needs a note: the worker
         // answers it
         const twins = result.filled.filter((f) => deviatesAt(definition, answers, f.key, f.item, f.value, day));
+        for (const f of result.filled)
+            if (f.item.acrossRuns && !twins.includes(f) && (await elsewhereOf(f.key, f.value)) !== undefined)
+                twins.push(f);
         result.left.push(...twins);
         const filled = result.filled.filter((f) => !twins.includes(f));
         const writes = [{ key, item, value: code }, ...filled].filter(
@@ -199,6 +202,25 @@
         if (first === undefined) return undefined;
         const asked = visible.find((a) => a.key === first);
         return asked ? asked.instances.map((i) => i.label).join(' · ') : first;
+    }
+
+    // the earliest other run of the checklist that gave a unique-across-runs answer, asked of the server: "Run TO-1 (2026-12-20, Kim)"
+    async function elsewhereOf(key: string, value: string): Promise<string | undefined> {
+        try {
+            const response = await fetch(
+                `/api/runs/${encodeURIComponent(id)}/elsewhere?item=${encodeURIComponent(key)}&value=${encodeURIComponent(value)}`,
+                { credentials: 'same-origin', headers: { accept: 'application/json' } },
+            );
+            if (!response.ok) return undefined;
+            const others = (await response.json()) as { reference: string; performedBy: string; startedAt: string }[];
+            const first = others[0];
+            return first
+                ? t('run.otherRun', { reference: first.reference, day: dayOf(first.startedAt), who: first.performedBy })
+                : undefined;
+        } catch {
+            // offline or refused: the PDF still names the other run
+            return undefined;
+        }
     }
 
     // the other answer of a same-as pair this one differs from: "SSCC (340123450000000017)"
@@ -424,6 +446,9 @@
                                                 ? (value: string) => twinOf(key, value)
                                                 : undefined}
                                             differs={(value: string) => otherOf(key, value)}
+                                            elsewhere={row.asked.item.acrossRuns
+                                                ? (value: string) => elsewhereOf(key, value)
+                                                : undefined}
                                             {day}
                                             onanswer={(value: string, note: string | null) =>
                                                 save(key, row.asked.item, value, note)}

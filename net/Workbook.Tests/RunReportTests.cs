@@ -39,7 +39,7 @@ public sealed class RunReportTests
             """).Definition!.ToJson();
         var at = new DateTimeOffset(2026, 3, 2, 9, 30, 0, TimeSpan.Zero);
         return new RunDetails(Guid.Empty, ChecklistTitle.Create("Inbound – Müller GmbH").GetValueOrThrow(),
-            CustomerName.Create("Müller GmbH").GetValueOrThrow(), 3, Reference.Create("MÜ-88213").GetValueOrThrow(),
+            CustomerName.Create("Müller GmbH").GetValueOrThrow(), (Tarol.StronglyTypedId.Id<Checklist>)Guid.Empty, 3, Reference.Create("MÜ-88213").GetValueOrThrow(),
             PersonName.Create("Deniz Aydin").GetValueOrThrow(), "dev", at, at.AddMinutes(20), "dev", Option.None, Option.None, Option.None,
             answers.Length, answers.Count(a => a.Deviation), RunState.Completed,
             answers.Select(a => new Answer(ItemKey.Create(a.Item).GetValueOrThrow(), AnswerValue.Create(a.Value).GetValueOrThrow(),
@@ -82,6 +82,21 @@ public sealed class RunReportTests
         var labels = RunReportContent.From(run, Berlin).Sections[1].Items.Where(i => i.Label == "Label").ToList();
 
         Assert.Equal([null, "DEVIATION (the same as in pallet 1)"], labels.Select(i => i.Deviation));
+    }
+
+    [Fact]
+    public void AnAnswerAnotherRunGaveNamesThatRun()
+    {
+        var run = Run(("pallets", "2", null, false), ("pallet.1.label", "C-1", "Label reused, told the supplier", false), ("pallet.2.label", "C-2", null, false));
+        var elsewhere = new Dictionary<string, IReadOnlyList<OtherRun>>(StringComparer.Ordinal)
+        {
+            ["pallet.1.label"] = [new OtherRun("MÜ-80001", "Kim", new DateTimeOffset(2026, 2, 27, 7, 0, 0, TimeSpan.Zero), "pallet.3.label")],
+        };
+
+        var labels = RunReportContent.From(run, Berlin, elsewhere: elsewhere).Sections[1].Items.Where(i => i.Label == "Label").ToList();
+
+        Assert.Equal(["ALSO IN RUN MÜ-80001 (2026-02-27, Kim)", null], labels.Select(i => i.Deviation));
+        Assert.Equal("Label reused, told the supplier", labels[0].Note);
     }
 
     [Fact]

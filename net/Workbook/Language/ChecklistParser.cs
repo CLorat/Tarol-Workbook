@@ -226,7 +226,10 @@ public static partial class ChecklistParser
                 Error(1, "A checklist needs at least one question: Delivery note number: text.");
             Splits();
             SameAs();
-            foreach (var single in questions.Where(q => q.Unique && q.Scope.Count == 0))
+            // unique across runs: in a For each, the pallets of the run differ too
+            foreach (var across in questions.Where(q => q.AcrossRuns && q.Scope.Count > 0))
+                across.Unique = true;
+            foreach (var single in questions.Where(q => q.Unique && !q.AcrossRuns && q.Scope.Count == 0))
                 Error(single.Line, $"\"{single.Label}\" is asked once, so it is unique anyway: unique belongs to a question in a For each (each pallet's SSCC).");
             foreach (var empty in sections.Where(s => s.Items.Count == 0 && s.Text is null && s.Title.Length > 0))
                 Error(empty.Line, $"The section \"{empty.Title}\" has no question.");
@@ -654,6 +657,11 @@ public static partial class ChecklistParser
                     item.Unique = true;
                     continue;
                 }
+                if (Regex.IsMatch(lower, @"^unique\s+across\s+runs$"))
+                {
+                    item.AcrossRuns = true;
+                    continue;
+                }
                 if (lower is "digits" or "capitals")
                 {
                     if (lower == "digits")
@@ -740,7 +748,12 @@ public static partial class ChecklistParser
             // a scan that fills other questions is a helper: those questions are required, the code itself only when it says so
             if (item.Split is not null && !required)
                 item.Optional = true;
-            if (item.Unique && item.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
+            if (item.AcrossRuns && item.Unique)
+            {
+                Error(line, "unique across runs says unique already: write one of them.");
+                return false;
+            }
+            if ((item.Unique || item.AcrossRuns) && item.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
             {
                 Error(line, "Only a text, a scan, a number, a count or a date is unique: SSCC: scan, unique.");
                 return false;
@@ -1347,6 +1360,7 @@ public static partial class ChecklistParser
         public int Line { get; } = line;
         public PendingSplit? Split { get; set; }
         public bool Unique { get; set; }
+        public bool AcrossRuns { get; set; }
         public Format? Format { get; set; }
         public string? Check { get; set; }
         public bool Digits { get; set; }
@@ -1358,7 +1372,7 @@ public static partial class ChecklistParser
         public Split? Built { get; set; }
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs, AcrossRuns);
     }
 }
 

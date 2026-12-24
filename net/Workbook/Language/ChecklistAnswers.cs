@@ -160,7 +160,12 @@ public static class ChecklistAnswers
         return null;
     }
 
-    private static bool Same(Item item, string a, string b) =>
+    /// <summary>Whether two answers to an item are the same: text without case and surrounding spaces, a number by its value.</summary>
+    /// <param name="item">The item.</param>
+    /// <param name="a">One answer.</param>
+    /// <param name="b">The other.</param>
+    /// <returns>Whether they are the same.</returns>
+    public static bool Same(Item item, string a, string b) =>
         item.Kind is ItemKind.Number or ItemKind.Count && Decimal(a) is { } x && Decimal(b) is { } y
             ? x == y
             : string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
