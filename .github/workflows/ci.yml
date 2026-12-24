@@ -199,6 +199,13 @@ jobs:
           WORKBOOK_MASTER_KEY: unused
           WORKBOOK_LINK_KEY: unused
         run: docker compose logs --no-color > /tmp/compose.log; tail -200 /tmp/compose.log
+      - name: Without its connection string the image doesn't start; in Production, signed in or not, it is healthy
+        working-directory: deploy/workbook
+        env:
+          WORKBOOK_DB_PASSWORD: ci-only
+          WORKBOOK_MASTER_KEY: Y2ktb25seS1tYXN0ZXIta2V5LW9mLTMyLWJ5dGVzISE=
+          WORKBOOK_LINK_KEY: ci-only-link-key-of-at-least-32-characters
+        run: ./health-check.sh tarol-workbook 8080
       - name: Keep the tested image for publishing
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: docker save tarol-workbook | gzip -1 > workbook-image.tar.gz
