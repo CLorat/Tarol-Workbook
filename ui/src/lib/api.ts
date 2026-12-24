@@ -144,6 +144,7 @@ export interface RunDetails {
   id: string;
   title: ChecklistTitle;
   customer: CustomerName | null;
+  checklist: IdOfChecklist;
   checklistVersion: number;
   reference: Reference;
   performedBy: PersonName;
@@ -793,6 +794,10 @@ export const shapes = {
         customer: {
           type: "text",
           nullable: true,
+        },
+        checklist: {
+          type: "id",
+          id: "Checklist",
         },
         checklistVersion: {
           type: "integer",
