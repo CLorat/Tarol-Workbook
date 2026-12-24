@@ -1,0 +1,48 @@
+context Workbook
+
+// The editor's and the download's entries that change nothing (decision W-30): reading a text with the checklist language, the
+// language's description, asking an AI for a checklist, and a run as a PDF. Their code is in Workbook.Operations.cs.
+
+/// What an admin asks the AI for: what the checklist is for, or what to change.
+value AiRequest: Text (length 1..4000) en "What to write"
+
+/// What the parser read: the definition, or the mistakes by line (ChecklistParser).
+extern record ParseResult
+/// The language's description and the prompt for a chat AI, and whether the server has an AI (ChecklistLanguage).
+extern record LanguageInfo
+/// What the AI wrote, as the parser read it, and how many times it was asked (ChecklistAi).
+extern record DraftResult
+
+error AiUnavailable unavailable en "The AI service does not answer."
+error RequestEmpty invalid en "Describe the checklist: what it is for, or what to change."
+
+/// Reads a checklist's text as publishing would, without storing it: the editor's live preview.
+operation PreviewChecklist implemented in code {
+  route POST "/api/checklist-preview"
+  source: ChecklistSource
+  returns ParseResult
+}
+
+/// The checklist language's description and the prompt for a chat AI.
+operation DescribeChecklistLanguage implemented in code {
+  route GET "/api/checklist-language"
+  returns LanguageInfo
+}
+
+/// Has the AI write a checklist, or change the editor's text; the text lands in the editor, unsaved.
+operation DraftChecklist implemented in code {
+  route POST "/api/checklist-draft"
+  request: AiRequest
+  source: ChecklistSource?
+  returns DraftResult
+  raises AiUnavailable, RequestEmpty
+}
+
+/// A filled-in checklist as a PDF; with trail, its audit trail at the end (W-19).
+operation PrintRun implemented in code {
+  route GET "/api/runs/{run}/pdf"
+  run: Run
+  trail: Bool = false
+  reads Run at input.run
+  returns File "application/pdf"
+}

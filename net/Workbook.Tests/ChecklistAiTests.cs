@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Configuration;
-using Workbook.Hosting;
+using Workbook.Language;
 
 namespace Workbook.Tests;
 
@@ -68,7 +68,7 @@ public sealed class ChecklistAiTests
     {
         var (ai, fake) = Ai(Azure, (HttpStatusCode.OK, Reply("Here you are:\n```checklist\n# Arrival\nSeal intact: yes / no, expect yes\n```")));
 
-        var result = await ai.Draft(new DraftRequest("Check the seal of each truck", null), TestContext.Current.CancellationToken);
+        var result = await ai.Draft("Check the seal of each truck", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(new DraftResult("# Arrival\nSeal intact: yes / no, expect yes\n", [], 1), result with { Diagnostics = [] });
         Assert.Empty(result.Diagnostics);
@@ -88,7 +88,7 @@ public sealed class ChecklistAiTests
     {
         var (ai, fake) = Ai(new AiSettings(new Uri("https://api.example.com/v1"), "m", "k2"), (HttpStatusCode.OK, Reply("Plate: text\nSeal: yes / no")));
 
-        await ai.Draft(new DraftRequest("add a seal question", "Plate: text\n"), TestContext.Current.CancellationToken);
+        await ai.Draft("add a seal question", "Plate: text\n", TestContext.Current.CancellationToken);
 
         var (request, body) = Assert.Single(fake.Requests);
         Assert.Equal(("Bearer", "k2"), (request.Headers.Authorization!.Scheme, request.Headers.Authorization.Parameter));
@@ -104,7 +104,7 @@ public sealed class ChecklistAiTests
             (HttpStatusCode.OK, Reply("```checklist\nTemperature: numbr\n```")),
             (HttpStatusCode.OK, Reply("```checklist\nTemperature: number °C\n```")));
 
-        var result = await ai.Draft(new DraftRequest("temperature", null), TestContext.Current.CancellationToken);
+        var result = await ai.Draft("temperature", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(("Temperature: number °C\n", 2), (result.Source, result.Attempts));
         Assert.Empty(result.Diagnostics);
@@ -119,7 +119,7 @@ public sealed class ChecklistAiTests
     {
         var (ai, fake) = Ai(Azure, (HttpStatusCode.OK, Reply("Temperature: numbr")), (HttpStatusCode.OK, Reply("Temperature: nmbr")));
 
-        var result = await ai.Draft(new DraftRequest("temperature", null), TestContext.Current.CancellationToken);
+        var result = await ai.Draft("temperature", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(("Temperature: nmbr\n", 2), (result.Source, result.Attempts));
         Assert.Single(result.Diagnostics);
@@ -131,7 +131,7 @@ public sealed class ChecklistAiTests
     {
         var (ai, fake) = Ai(Azure, (HttpStatusCode.OK, Reply("- Seal intact {yes/no}")), (HttpStatusCode.OK, Reply("Seal intact: yes / no")));
 
-        var result = await ai.Draft(new DraftRequest("seal", null), TestContext.Current.CancellationToken);
+        var result = await ai.Draft("seal", null, TestContext.Current.CancellationToken);
 
         Assert.Equal(("Seal intact: yes / no\n", 2), (result.Source, result.Attempts));
         Assert.Contains("without a dash in front", fake.Requests[1].Body["messages"]!.AsArray()[3]!["content"]!.GetValue<string>(), StringComparison.Ordinal);
@@ -145,7 +145,7 @@ public sealed class ChecklistAiTests
     {
         var (ai, _) = Ai(Azure, (status, body));
 
-        var error = await Assert.ThrowsAsync<AiException>(() => ai.Draft(new DraftRequest("x", null), TestContext.Current.CancellationToken));
+        var error = await Assert.ThrowsAsync<AiException>(() => ai.Draft("x", null, TestContext.Current.CancellationToken));
 
         Assert.Contains(message, error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret-key", error.Message, StringComparison.Ordinal);

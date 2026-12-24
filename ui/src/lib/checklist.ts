@@ -100,9 +100,9 @@ export interface Diagnostic {
     message: string;
 }
 
-/** What the preview answers (POST /api/checklist-preview). */
+/** What the preview answers (the operation PreviewChecklist); no definition, null, when the text has mistakes. */
 export interface ParseResult {
-    definition?: Definition;
+    definition: Definition | null;
     diagnostics: Diagnostic[];
     itemCount: number;
 }
@@ -117,6 +117,16 @@ export interface Given {
 export const done = 'done';
 
 /** Reads a run's definition; an empty text is an empty checklist. */
+/**
+ * A definition as the operations answer it (the preview): Tarol writes an absent member as null (W-30), the stored definition
+ * leaves it out, and these rules ask `!== undefined`. Read with the nulls left out, both are the same.
+ */
+export function toDefinition(value: unknown): Definition {
+    return JSON.parse(
+        JSON.stringify(value, (_key, member: unknown) => (member === null ? undefined : member)),
+    ) as Definition;
+}
+
 export function parseDefinition(json: string): Definition {
     if (json.trim() === '') return { sections: [] };
     return JSON.parse(json) as Definition;

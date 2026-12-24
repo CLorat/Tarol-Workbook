@@ -9,11 +9,12 @@
     import { ScreenApp } from '@clorat/tarol-components';
     import { getMessages } from '@clorat/tarol-design';
     import { query, setTarol } from '@clorat/tarol-svelte';
-    import { requests, rules, shapes, type Answer } from './lib/api';
+    import { requests, rules, shapes, type Answer, type RunId } from './lib/api';
     import ChecklistView from './lib/ChecklistView.svelte';
     import Editor from './lib/Editor.svelte';
     import NavIcon from './lib/NavIcon.svelte';
     import Runner from './lib/Runner.svelte';
+    import RunPdfLink from './lib/RunPdfLink.svelte';
     import Start from './lib/Start.svelte';
     import ValueListsEditor from './lib/ValueListsEditor.svelte';
     import { parseDefinition } from './lib/checklist';
@@ -72,10 +73,8 @@
         {#if view['state'] === 'InProgress' && worker}
             <a class="link primary" href={`#/runs/${id}/fill`}>{t('detail.fill')}</a>
         {/if}
-        <a class="link" href={`/api/runs/${encodeURIComponent(id)}/pdf`} download>{t('detail.pdf')}</a>
-        <a class="link" href={`/api/runs/${encodeURIComponent(id)}/pdf?trail=true`} download>
-            {t('detail.pdfChanges')}
-        </a>
+        <RunPdfLink class="link" run={id as RunId} label={t('detail.pdf')} />
+        <RunPdfLink class="link" run={id as RunId} trail label={t('detail.pdfChanges')} />
     </div>
 {/snippet}
 {#snippet checklistAside(view: Readonly<Record<string, unknown>>)}
@@ -157,7 +156,8 @@
         gap: 0.5rem;
         margin-bottom: 1rem;
     }
-    .link {
+    /* :global: the PDF links are RunPdfLink's anchors */
+    .aside :global(.link) {
         display: inline-flex;
         justify-content: center;
         align-items: center;
@@ -169,7 +169,7 @@
         text-decoration: none;
         font-weight: 600;
     }
-    .link.primary {
+    .aside :global(.link.primary) {
         background: var(--t-color-accent, #b4500a);
         color: #fff;
     }
