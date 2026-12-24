@@ -68,7 +68,7 @@ with `If` or `For each`.
 | `count [range]` | a whole number from 0 | `Pallets: count 1..40` |
 | `text [length]` | a line of text; a length in characters: `6..10`, `18`, `..35` | `Licence plate: text`, `Seal number: text 6..12` |
 | `scan [formats]` | a code: typed, typed by a hand scanner, or read with the phone's camera; it can fill other questions (`split by`, below) | `SSCC: scan`, `Pallet label: scan Code 128 / QR code` |
-| `date` | a date | `Best before: date` |
+| `date [days]` | a date; the days it is expected in, counted from the run's day | `Best before: date`, `Best before: date today+14..` |
 | `photo [range]` | photos taken with the phone: at least 1, or as many as the range says (at most 20) | `Photo of the damage: photo`, `Photos of the load: photo 2..5` |
 | `a / b / c` | one of the options (`one of a / b` works too) | `Condition: ok / damaged / rejected` |
 | `many of a / b / c` | one or more of the options | `Documents: many of CMR / delivery note` |
@@ -77,6 +77,16 @@ After the kind, separated by commas:
 
 * **A range** for a number or a count: `from..to`, `from..` or `..to`. Numbers use a decimal point (`-25.5..-18`), never a
   comma. An answer outside the range is a deviation. A count has no unit: say what is counted in the question.
+* **Days** for a date: `today+14..` (at least 14 days after the run's day: minimum shelf life), `..today` (not after it: a
+  production date), `today-1..today` (yesterday or today), or days as written (`2026-01-01..2026-12-31`), also mixed. The
+  run's day is the day it was started, in the warehouse's time zone (Europe/Berlin). A date outside is a deviation; the
+  phone and the PDF say which days were expected ("2027-01-07 or later").
+* `same as Question`: the answer is expected to be the other question's answer (in the same pallet when both are in a
+  `For each`; the other question may also be outside it). `Pallets received: count, same as Pallets as per delivery note`,
+  `SSCC on the paper: text, same as SSCC`. Whichever of the two is answered second is the deviation when they differ: the
+  phone says “Not the same as SSCC (340…)”, the worker checks again or keeps it with a note, and the PDF says what the other
+  answer was. Text compares without case and surrounding spaces, a number by its value. For a text, a scan, a number, a count
+  or a date.
 * `expect x` (or `expect x / y`, `expect x or y`): the expected answers of a yes / no or a one-of question. Any other answer
   is a deviation.
 * `optional`: the question may stay unanswered. Every question is required otherwise, except a scan that fills other
@@ -127,7 +137,8 @@ saves.
 
 ## Deviations
 
-A deviation is an answer outside the range, the expected answers or the expected format. The phone asks for a note before it saves one, and
+A deviation is an answer outside the range, the expected answers, the expected days or the expected format, a unique
+question's answer another pallet gave, or an answer that is not the same as its pair. The phone asks for a note before it saves one, and
 the server refuses a deviation without a note. Deviations are counted, marked in the list of runs and highlighted in the
 PDF with their note.
 

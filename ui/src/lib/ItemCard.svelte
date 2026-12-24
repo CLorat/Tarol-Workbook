@@ -30,6 +30,8 @@
         notice,
         fills = [],
         duplicate,
+        differs,
+        day,
         onanswer,
         onclear,
     }: {
@@ -46,6 +48,10 @@
         fills?: readonly string[];
         /** For a unique question: where an earlier instance gave this answer already ("Pallet 1"), or undefined. */
         duplicate?: ((value: string) => string | undefined) | undefined;
+        /** For a `same as` pair: the other answer given earlier that this one differs from ("SSCC: 3401…"), or undefined. */
+        differs?: ((value: string) => string | undefined) | undefined;
+        /** The run's day (yyyy-mm-dd), from which a date's range counts. */
+        day?: string | undefined;
         /** Saves the answer: whether it was saved (not when no reason was given for a change, or the server refused). */
         onanswer: (value: string, note: string | null) => boolean | Promise<boolean>;
         onclear: () => void;
@@ -70,7 +76,7 @@
         }
     });
 
-    const range = $derived(expected(item));
+    const range = $derived(expected(item, day));
     const rules = $derived(textRules(item));
     // the value the draft stands for, in the API's form, or null when it is none yet
     const value = $derived.by((): string | null => {
@@ -84,10 +90,14 @@
     });
     // a deviation: outside what the item expects, or (unique) an earlier instance's answer
     function deviating(chosen: string): boolean {
-        return fits(item, chosen) && (deviates(item, chosen) || duplicate?.(chosen) !== undefined);
+        return (
+            fits(item, chosen) &&
+            (deviates(item, chosen, day) || duplicate?.(chosen) !== undefined || differs?.(chosen) !== undefined)
+        );
     }
     const deviation = $derived(value !== null && deviating(value));
     const twin = $derived(value === null ? undefined : duplicate?.(value));
+    const other = $derived(value === null ? undefined : differs?.(value));
     const changed = $derived(value !== (answer?.value ?? null) || (note.trim() || null) !== (answer?.note ?? null));
     const answered = $derived(answer !== undefined);
 
@@ -289,7 +299,11 @@
     {#if deviation}
         <div class="note">
             <p class="warning" role="status">
-                {twin ? t('run.duplicate', { where: twin }) : t('run.deviation', { range: range ?? '' })}
+                {twin
+                    ? t('run.duplicate', { where: twin })
+                    : other
+                      ? t('run.differs', { other })
+                      : t('run.deviation', { range: range ?? '' })}
             </p>
             <label for={`note-${answerKey}`}>{t('run.note')}</label>
             <textarea id={`note-${answerKey}`} bind:value={note} rows="2" placeholder={t('run.noteHint')} {disabled}

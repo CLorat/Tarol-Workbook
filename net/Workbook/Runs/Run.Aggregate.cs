@@ -54,11 +54,11 @@ public partial class Run : AggregateRoot<Run>
         if (WorkbookRules.Repeats(Answers, item, value, note)) return Result.Success();
         if (!WorkbookRules.HasItem(Definition, item)) return Invalid.Field("item", RunErrors.UnknownItem);
         if (!WorkbookRules.Fits(Definition, item, value)) return Invalid.Field("value", RunErrors.AnswerInvalid);
-        if (!(!WorkbookRules.Deviates(Definition, Answers, item, value) || note.IsSome)) return Invalid.Field("note", RunErrors.NoteRequired);
+        if (!(!WorkbookRules.Deviates(Definition, Answers, StartedAt, item, value) || note.IsSome)) return Invalid.Field("note", RunErrors.NoteRequired);
         if (!(!WorkbookRules.Overwrites(Definition, Answers, item, value, note) || reason.IsSome)) return Invalid.Field("reason", RunErrors.ReasonRequired);
         if (WorkbookRules.Overwrites(Definition, Answers, item, value, note) && reason.IsSome) Raise(new AnswerWithdrawn(item, reason.GetValueOrThrow(), now, actor));
         if (Answers.Any(a => a.Item == item)) Raise(new Cleared(item));
-        return Raise(new Answered(item, value, note, WorkbookRules.Deviates(Definition, Answers, item, value), now, actor));
+        return Raise(new Answered(item, value, note, WorkbookRules.Deviates(Definition, Answers, StartedAt, item, value), now, actor));
     }
 
     public Result ClearAnswer(ItemKey item, Option<Reason> reason, string actor, DateTimeOffset now)
@@ -74,7 +74,7 @@ public partial class Run : AggregateRoot<Run>
     {
         if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
         if (State.RequireTransitionTo(RunState.Completed).TryGetValue(out Violation? notAllowed)) return notAllowed;
-        if (!WorkbookRules.IsComplete(Definition, Answers, Photos)) return Error.Conflict(RunErrors.Incomplete);
+        if (!WorkbookRules.IsComplete(Definition, Answers, Photos, StartedAt)) return Error.Conflict(RunErrors.Incomplete);
         return Raise(new Completed(now, actor));
     }
 

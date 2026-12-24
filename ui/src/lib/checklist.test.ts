@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import repeatsJson from './fixtures/repeats.json';
 import splitJson from './fixtures/split.json';
 import textChecksJson from './fixtures/text-checks.json';
+import datesSameJson from './fixtures/dates-same.json';
 import {
     allItems,
+    dayOf,
     deviates,
+    deviatesAt,
     duplicateOf,
     keyOf,
     rows,
@@ -453,4 +456,32 @@ describe('text checks', () => {
             expect([fits(c.item, c.value), deviates(c.item, c.value)]).toEqual([c.fits, c.deviates]);
         },
     );
+});
+
+describe('dates and same as', () => {
+    // the server writes these cases with its own verdicts (DatesAndSameAsTests.ThePhonesTestsDecideTheSameCases)
+    const cases = datesSameJson as unknown as {
+        definition: unknown;
+        answers: [string, string][];
+        day: string;
+        key: string;
+        value: string;
+        deviates: boolean;
+    }[];
+
+    it.each(cases.map((c) => [c.key, c.value, c] as const))('%s = %s decides as the server does', (_key, _value, c) => {
+        const definition = parseDefinition(JSON.stringify(c.definition));
+        const answers = new Map(c.answers.map(([k, v]) => [k, { value: v, note: null }]));
+        const item = allItems(definition).find((i) => i.key === c.key.split('.').pop())!;
+        expect(deviatesAt(definition, answers, c.key, item, c.value, c.day)).toBe(c.deviates);
+    });
+
+    it.each([
+        ['2026-12-24T22:59:59Z', '2026-12-24'],
+        ['2026-12-24T23:00:00Z', '2026-12-25'],
+        ['2026-07-01T21:59:00Z', '2026-07-01'],
+        ['2026-07-01T22:00:00Z', '2026-07-02'],
+    ])('a run started at %s is on %s in the warehouse', (startedAt, day) => {
+        expect(dayOf(startedAt)).toBe(day);
+    });
 });

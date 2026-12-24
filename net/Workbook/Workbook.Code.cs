@@ -13,13 +13,13 @@ public static partial class WorkbookRules
     public static partial bool Fits(string definition, ItemKey item, AnswerValue value) =>
         ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is { } found && ChecklistAnswers.Fits(found, value.Value);
 
-    public static partial bool Deviates(string definition, IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value) =>
+    public static partial bool Deviates(string definition, IReadOnlyList<Answer> answers, DateTimeOffset startedAt, ItemKey item, AnswerValue value) =>
         ChecklistAnswers.Deviates(ChecklistDefinition.FromJson(definition), answers.Select(a => KeyValuePair.Create(a.Item.Value, a.Value.Value)),
-            item.Value, value.Value);
+            item.Value, value.Value, ChecklistAnswers.DayOf(startedAt));
 
-    public static partial bool IsComplete(string definition, IReadOnlyList<Answer> answers, IReadOnlyList<PhotoOf> photos) =>
+    public static partial bool IsComplete(string definition, IReadOnlyList<Answer> answers, IReadOnlyList<PhotoOf> photos, DateTimeOffset startedAt) =>
         ChecklistAnswers.IsComplete(ChecklistDefinition.FromJson(definition),
-            answers.Select(a => (a.Item.Value, a.Value.Value, a.Note.IsSome)), photos.Select(p => p.Item.Value));
+            answers.Select(a => (a.Item.Value, a.Value.Value, a.Note.IsSome)), photos.Select(p => p.Item.Value), ChecklistAnswers.DayOf(startedAt));
 
     // the same value and note at that key again: a retry
     public static partial bool Repeats(IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value, Option<Note> note) =>

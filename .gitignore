@@ -413,3 +413,6 @@ ui/playwright-report/
 ui/.e2e/
 # never commit secrets: a compose file's .env holds the database password
 .env
+
+# what a fixture test writes on a mismatch, to compare and take over
+*.received

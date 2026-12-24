@@ -35,8 +35,10 @@ public static class ChecklistAnswers
     /// <summary>Whether a fitting answer is outside what the item expects: out of range, or not an expected choice.</summary>
     /// <param name="item">The item.</param>
     /// <param name="value">The answer.</param>
+    /// <param name="day">The run's day (<see cref="DayOf"/>), which <c>today</c> in a date's range means; without it a relative
+    /// bound expects nothing.</param>
     /// <returns>Whether it deviates; an answer that doesn't fit never does.</returns>
-    public static bool Deviates(Item item, string value)
+    public static bool Deviates(Item item, string value, DateOnly? day = null)
     {
         if (!Fits(item, value))
             return false;
@@ -49,9 +51,88 @@ public static class ChecklistAnswers
                 return item.Expect.Count > 0 && !item.Expect.Contains(value, StringComparer.Ordinal);
             case ItemKind.Text or ItemKind.Scan:
                 return item.Format is { Expected: true } format && !TextChecks.Matches(format, value);
+            case ItemKind.Date:
+                var date = DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                return (Bound(item.From, day) is { } from && date < from) || (Bound(item.To, day) is { } to && date > to);
             default:
                 return false;
         }
+    }
+
+    private static DateOnly? Bound(string? written, DateOnly? day) =>
+        written is null ? null : written.StartsWith('t') ? (day is { } d ? DayBound(written, d) : null) : DayBound(written, DateOnly.MinValue);
+
+    /// <summary>A date range's bound as a day: <c>today</c>, <c>today+14</c>, <c>today-1</c> from the run's day, or a day as written.</summary>
+    /// <param name="written">The bound as the definition has it.</param>
+    /// <param name="day">The run's day.</param>
+    /// <returns>The day, or <see langword="null"/> when it is none.</returns>
+    public static DateOnly? DayBound(string written, DateOnly day)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+        if (written.StartsWith("today", StringComparison.OrdinalIgnoreCase))
+        {
+            if (written.Length == 5)
+                return day;
+            return int.TryParse(written[5..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var days)
+                && day.DayNumber + days >= DateOnly.MinValue.DayNumber && day.DayNumber + days <= DateOnly.MaxValue.DayNumber
+                ? day.AddDays(days) : null;
+        }
+        return DateOnly.TryParseExact(written, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+    }
+
+    /// <summary>The warehouse's time zone, in which a run's day is counted (decision W-24); the phone counts in the same.</summary>
+    public const string Zone = "Europe/Berlin";
+
+    private static readonly TimeZoneInfo WarehouseZone = TimeZoneInfo.FindSystemTimeZoneById(Zone);
+
+    /// <summary>The run's day: the day it was started on, in the warehouse's time zone.</summary>
+    /// <param name="startedAt">When the run was started.</param>
+    /// <returns>The day.</returns>
+    public static DateOnly DayOf(DateTimeOffset startedAt) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(startedAt, WarehouseZone).DateTime);
+
+    /// <summary>
+    /// The answer key of the question a <c>same as</c> question is compared with: in the same instances as far as that question
+    /// is in them (<c>pallet.2.sscc-on-paper</c> → <c>pallet.2.sscc</c>), or <see langword="null"/>.
+    /// </summary>
+    /// <param name="definition">The definition.</param>
+    /// <param name="answerKey">The answer key of the <c>same as</c> question.</param>
+    /// <returns>The other answer key.</returns>
+    public static string? SameAsKey(ChecklistDefinition definition, string answerKey)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        if (Resolve(definition, answerKey) is not { SameAs: { } same })
+            return null;
+        var depth = definition.Scopes()[same].Count;
+        var parts = answerKey.Split('.');
+        return string.Join('.', parts.Take(depth * 2).Append(same));
+    }
+
+    /// <summary>
+    /// The answer key of the other answer of a <c>same as</c> pair that was given earlier and differs, or <see langword="null"/>:
+    /// the pair's second answer is the deviation, whichever of the two comes second (as with <see cref="DuplicateOf"/>, only
+    /// earlier answers count, so the deviation a saved answer has stays).
+    /// </summary>
+    /// <param name="definition">The definition.</param>
+    /// <param name="answers">The answers by answer key, in the order they were given.</param>
+    /// <param name="answerKey">The answer key.</param>
+    /// <param name="value">The answer.</param>
+    /// <returns>The other answer's key, or <see langword="null"/>.</returns>
+    public static string? DiffersFrom(ChecklistDefinition definition, IEnumerable<KeyValuePair<string, string>> answers, string answerKey, string value)
+    {
+        ArgumentNullException.ThrowIfNull(answers);
+        if (Resolve(definition, answerKey) is not { } item)
+            return null;
+        var mine = SameAsKey(definition, answerKey);
+        foreach (var (key, given) in answers)
+        {
+            if (key == answerKey)
+                return null;
+            // this one is the same as an earlier answer, or an earlier answer is the same as this one
+            if ((key == mine || SameAsKey(definition, key) == answerKey) && !Same(item, given, value))
+                return key;
+        }
+        return null;
     }
 
     /// <summary>
@@ -90,8 +171,19 @@ public static class ChecklistAnswers
     /// <param name="answerKey">The answer's key.</param>
     /// <param name="value">The answer.</param>
     /// <returns>Whether it deviates.</returns>
-    public static bool Deviates(ChecklistDefinition definition, IEnumerable<KeyValuePair<string, string>> answers, string answerKey, string value) =>
-        Resolve(definition, answerKey) is { } item && (Deviates(item, value) || (Fits(item, value) && DuplicateOf(definition, answers, answerKey, value) is not null));
+    /// <param name="day">The run's day, for a date's range.</param>
+    public static bool Deviates(ChecklistDefinition definition, IEnumerable<KeyValuePair<string, string>> answers, string answerKey, string value,
+        DateOnly? day = null)
+    {
+        if (Resolve(definition, answerKey) is not { } item)
+            return false;
+        if (Deviates(item, value, day))
+            return true;
+        if (!Fits(item, value))
+            return false;
+        var list = answers as IReadOnlyCollection<KeyValuePair<string, string>> ?? answers.ToList();
+        return DuplicateOf(definition, list, answerKey, value) is not null || DiffersFrom(definition, list, answerKey, value) is not null;
+    }
 
     /// <summary>The most instances a repeat has: a larger count or more rows ask no more.</summary>
     public const int MaxInstances = 100;
@@ -178,8 +270,9 @@ public static class ChecklistAnswers
     /// <param name="answers">The answers: the answer key, the value, and whether it has a note.</param>
     /// <param name="photos">The answer key of each photo the run holds; none when left out.</param>
     /// <returns>Whether the run can be completed.</returns>
+    /// <param name="day">The run's day, for a date's range.</param>
     public static bool IsComplete(ChecklistDefinition definition, IEnumerable<(string Item, string Value, bool Noted)> answers,
-        IEnumerable<string>? photos = null)
+        IEnumerable<string>? photos = null, DateOnly? day = null)
     {
         var list = answers.ToList();
         var given = list.ToDictionary(a => a.Item, a => a, StringComparer.Ordinal);
@@ -203,7 +296,7 @@ public static class ChecklistAnswers
                     return false;
                 continue;
             }
-            if (Deviates(definition, order, asked.Key, answer.Value) && !answer.Noted)
+            if (Deviates(definition, order, asked.Key, answer.Value, day) && !answer.Noted)
                 return false;
         }
         return true;
