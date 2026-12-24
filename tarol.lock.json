@@ -432,6 +432,10 @@
           "pii": false
         }
       ]
+    },
+    "Workbook/value_lists.started": {
+      "version": 1,
+      "fields": []
     }
   },
   "lists": {
@@ -564,31 +568,6 @@
         {
           "name": "state",
           "type": "RunState",
-          "pii": false
-        }
-      ]
-    },
-    "Workbook/ValueListsIndex": {
-      "version": 1,
-      "columns": [
-        {
-          "name": "names",
-          "type": "String",
-          "pii": false
-        },
-        {
-          "name": "listCount",
-          "type": "Int",
-          "pii": false
-        },
-        {
-          "name": "valueCount",
-          "type": "Int",
-          "pii": false
-        },
-        {
-          "name": "savedAt",
-          "type": "DateTime?",
           "pii": false
         }
       ]

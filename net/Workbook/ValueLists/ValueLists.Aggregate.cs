@@ -5,10 +5,11 @@ namespace Workbook;
 /// The warehouse's value lists (master data): carriers, article numbers, docks. A question takes its answers from one
 /// (`Carrier: text, from Carriers`). Written as text: `# Carriers` starts a list, every line after it is one value
 /// (ValueListsText). A run copies the values its checklist needs when it starts, so it reads the same however a list changes
-/// later (decision W-27). There is one per tenant, created by the seed (a per-tenant aggregate can't be read by a command
-/// with model tests yet: WS-23), so the start form sends its id.
+/// later (decision W-27). The tenant has one: it starts with the first save (the seed's, or an admin's), and StartRun reads it
+/// without an id (W-33).
 /// </summary>
-public partial class ValueLists : AggregateRoot<ValueLists>
+[PerTenant]
+public partial class ValueLists : AggregateRoot<ValueLists>, IStartable<ValueLists>
 {
     public ValueListsSource Source { get; private set; }
     /// <summary>The lists' names, as the start form and the index show them: "Carriers, Docks".</summary>
@@ -19,15 +20,15 @@ public partial class ValueLists : AggregateRoot<ValueLists>
     public Option<string> SavedBy { get; private set; }
     public ValueListsState State { get; private set; }
 
-    public static Result<ValueLists> CreateValueLists(ValueListsSource source, string actor, DateTimeOffset now)
+    /// <summary>Starts the tenant's ValueLists before its first change.</summary>
+    public static ValueLists Start(Id<ValueLists> id, ChangeContext context)
     {
-        var text = WorkbookRules.ReadLists(source);
-        if (!text.Valid) return Error.UnprocessableEntity(ValueListsErrors.ListsInvalid);
-        var valueLists = new ValueLists(Id<ValueLists>.New(now));
-        valueLists.Raise(new ListsCreated(source, text.Names, text.ListCount, text.ValueCount, now, actor));
+        var valueLists = new ValueLists(id);
+        valueLists.Raise(new Started());
         return valueLists;
     }
 
+    /// <summary>Saves the tenant's lists; the first save starts them.</summary>
     public Result SaveValueLists(ValueListsSource source, string actor, DateTimeOffset now)
     {
         if (Source == source) return Result.Success();

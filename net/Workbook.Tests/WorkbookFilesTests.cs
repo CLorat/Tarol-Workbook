@@ -26,26 +26,27 @@ public sealed class WorkbookFilesTests
         if (link)
             settings["Tarol:Files:Links:Keys:0"] = Link;
 
-        var refused = Assert.Throws<InvalidOperationException>(() => Builder().UseWorkbookFiles(Database, Configuration(settings)));
+        var refused = Assert.Throws<InvalidOperationException>(() => Builder(Database).UseWorkbookFiles(Configuration(settings)));
         Assert.StartsWith(named, refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void ADeploymentWithItsKeysAndMemoryWithoutThemStart()
     {
-        Builder().UseWorkbookFiles(Database, Configuration(new() { [WorkbookFiles.MasterKey] = Master, ["Tarol:Files:Links:Keys:0"] = Link }));
+        Builder(Database).UseWorkbookFiles(Configuration(new() { [WorkbookFiles.MasterKey] = Master, ["Tarol:Files:Links:Keys:0"] = Link }));
 
-        var memory = Builder();
-        memory.UseWorkbookFiles(null, Configuration([]));
+        var memory = Builder(null);
+        memory.UseWorkbookFiles(Configuration([]));
         using var provider = memory.Services.BuildServiceProvider();
         Assert.NotNull(provider.GetRequiredService<IFileStore>());
     }
 
-    private static TarolBuilder Builder()
+    private static TarolBuilder Builder(string? database)
     {
         var services = new ServiceCollection();
         services.AddSingleton(TimeProvider.System);
-        return services.AddTarol(Workbook.GeneratedModule.Module).UseWorkbookStore(null);
+        return services.AddTarol(Workbook.GeneratedModule.Module).UseWorkbookStore(
+            Configuration(new() { ["ConnectionStrings:Workbook"] = database }), new WorkbookStorageTests.Environment("Development"));
     }
 
     private static IConfiguration Configuration(Dictionary<string, string?> settings) =>

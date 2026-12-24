@@ -20,7 +20,7 @@
     <NuGetAuditMode>all</NuGetAuditMode>
 
     <!-- The Tarol-Net release Workbook builds on; @clorat/tarol (package.json) has the same version. -->
-    <TarolVersion>0.8.0-beta.1</TarolVersion>
+    <TarolVersion>0.8.0-beta.2</TarolVersion>
     <Product>Tarol Workbook</Product>
   </PropertyGroup>
 

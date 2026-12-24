@@ -2,7 +2,7 @@ context Workbook
 
 /// Writes checklists and reads every run.
 role Admin claim "admin" en "Admin" {
-  can execute CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, SaveDraft, PublishChecklist, RetireChecklist, ReactivateChecklist, CreateValueLists, SaveValueLists
+  can execute CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, SaveDraft, PublishChecklist, RetireChecklist, ReactivateChecklist, SaveValueLists
   // the editor's preview, the language, the AI; a run's PDF (as the hand-written endpoints granted them: W-30)
   can execute PreviewChecklist, DescribeChecklistLanguage, DraftChecklist, PrintRun
   can read Checklist, Run, RunPhoto, ValueLists

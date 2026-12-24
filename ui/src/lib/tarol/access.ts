@@ -30,9 +30,6 @@ export const access = {
   createChecklist: {
     admin: "always"
   },
-  createValueLists: {
-    admin: "always"
-  },
   describeChecklist: {
     admin: "always"
   },
@@ -91,10 +88,6 @@ export const access = {
     admin: "always"
   },
   startRun: {
-    worker: "always"
-  },
-  valueListsIndex: {
-    admin: "always",
     worker: "always"
   },
   valueListsView: {

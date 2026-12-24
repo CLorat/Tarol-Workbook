@@ -323,47 +323,12 @@
             "additionalProperties": false
           },
           {
-            "type": "object",
-            "properties": {
-              "CreateValueLists": {
-                "type": "object",
-                "properties": {
-                  "source": {
-                    "type": "string",
-                    "minLength": 0,
-                    "maxLength": 200000
-                  }
-                },
-                "additionalProperties": false,
-                "required": [
-                  "source"
-                ]
-              },
-              "as": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A name for the ValueLists, for later steps to refer to it by."
-              },
-              "$comment": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "CreateValueLists"
-            ],
-            "additionalProperties": false
-          },
-          {
+            "description": "Saves the tenant's lists; the first save starts them.",
             "type": "object",
             "properties": {
               "SaveValueLists": {
                 "type": "object",
                 "properties": {
-                  "valueLists": {
-                    "description": "The name of a ValueLists an earlier step created.",
-                    "type": "string",
-                    "minLength": 1
-                  },
                   "source": {
                     "type": "string",
                     "minLength": 0,
@@ -372,7 +337,6 @@
                 },
                 "additionalProperties": false,
                 "required": [
-                  "valueLists",
                   "source"
                 ]
               },
@@ -564,19 +528,13 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
-                  },
-                  "lists": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "The name of a ValueLists an earlier step created."
                   }
                 },
                 "additionalProperties": false,
                 "required": [
                   "checklist",
                   "reference",
-                  "performedBy",
-                  "lists"
+                  "performedBy"
                 ]
               },
               "as": {

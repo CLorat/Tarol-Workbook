@@ -241,16 +241,6 @@
         "checklist": "Checklist"
       }
     },
-    "valueListsIndex": {
-      "kind": "list",
-      "aggregate": "ValueLists",
-      "columns": [
-        "names",
-        "listCount",
-        "valueCount",
-        "savedAt"
-      ]
-    },
     "valueListsView": {
       "kind": "view",
       "aggregate": "ValueLists",
@@ -271,10 +261,6 @@
     "RunPhoto": {
       "list": "runPhotos",
       "label": "item"
-    },
-    "ValueLists": {
-      "list": "valueListsIndex",
-      "label": "names"
     }
   },
   "hints": {
@@ -291,9 +277,6 @@
     },
     "createChecklist": {
       "description": "multiline"
-    },
-    "createValueLists": {
-      "source": "multiline"
     },
     "describeChecklist": {
       "description": "multiline"
@@ -347,9 +330,6 @@
       "admin": "always"
     },
     "createChecklist": {
-      "admin": "always"
-    },
-    "createValueLists": {
       "admin": "always"
     },
     "describeChecklist": {
@@ -410,10 +390,6 @@
       "admin": "always"
     },
     "startRun": {
-      "worker": "always"
-    },
-    "valueListsIndex": {
-      "admin": "always",
       "worker": "always"
     },
     "valueListsView": {

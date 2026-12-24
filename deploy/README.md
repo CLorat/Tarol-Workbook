@@ -2,7 +2,7 @@
 
 | Folder | For |
 |---|---|
-| `workbook/` | the image with PostgreSQL on your own machine; CI runs it to prove the data outlives a container |
+| `workbook/` | the image with PostgreSQL on your own machine; CI runs it to prove the data outlives a container, that the image refuses to start without its database and that it is healthy without a sign-in |
 
 ## The test site
 
@@ -27,3 +27,12 @@ docker compose -f deploy/workbook/compose.yml up -d                             
 ```
 
 Workbook refuses to start with PostgreSQL without both keys (W-18). On the test site tarol-deploy generates them on the VM.
+
+Without `ConnectionStrings__Workbook` the image doesn't start either (W-34): a deployment whose connection string is missing
+or misspelt would answer as healthy and lose what was entered at its next restart. To try the image without a database, say
+so: `Workbook__InMemory=true` keeps the data in memory (every start begins with the seed; a warning at start, and
+`/health/tarol` reports `tarol-store` as Degraded). `dotnet run` in Development needs neither.
+
+The image's health check asks `/health/ready` (Tarol's readiness: 200 once the seed is in and the store answers), which
+needs no sign-in; `/health/live` and `/health/tarol` (the backlogs, as JSON) are there too. `workbook/health-check.sh` proves
+the refusal and the health check on a built image; CI runs it.

@@ -3,9 +3,9 @@ context Workbook
 /// The warehouse's value lists (master data): carriers, article numbers, docks. A question takes its answers from one
 /// (`Carrier: text, from Carriers`). Written as text: `# Carriers` starts a list, every line after it is one value
 /// (ValueListsText). A run copies the values its checklist needs when it starts, so it reads the same however a list changes
-/// later (decision W-27). There is one per tenant, created by the seed (a per-tenant aggregate can't be read by a command
-/// with model tests yet: WS-23), so the start form sends its id.
-aggregate ValueLists {
+/// later (decision W-27). The tenant has one: it starts with the first save (the seed's, or an admin's), and StartRun reads it
+/// without an id (W-33).
+aggregate ValueLists perTenant {
   source: ValueListsSource
   /// The lists' names, as the start form and the index show them: "Carriers, Docks".
   names: String = ""
@@ -15,24 +15,15 @@ aggregate ValueLists {
   savedBy: User?
   states Kept initial
 
+  /// How the lists began while they were an aggregate with an id of its own (until W-33). Stored, so kept: nothing raises it.
   event ListsCreated en "Lists created" { source: ValueListsSource  names: String  listCount: Int  valueCount: Int  savedAt: DateTime?  savedBy: User?  -> Kept }
   event ListsSaved en "Lists saved" { source: ValueListsSource  names: String  listCount: Int  valueCount: Int  savedAt: DateTime?  savedBy: User? }
 
   error ListsInvalid unprocessable en "The lists have mistakes: a value before the first list, a list twice, or an empty list."
 }
 
-command CreateValueLists creates ValueLists {
-  source: ValueListsSource
-  label en "Create the value lists"
-  let text = readLists(input.source)
-  guard valid: text.valid raises ListsInvalid
-  emits ListsCreated {
-    source <- input.source  names <- text.names  listCount <- text.listCount  valueCount <- text.valueCount
-    savedAt <- now  savedBy <- currentUser
-  }
-}
-
-command SaveValueLists on ValueLists {
+/// Saves the tenant's lists; the first save starts them.
+command SaveValueLists on ValueLists orStart {
   source: ValueListsSource
   label en "Save lists"
   skip when source == input.source
@@ -53,9 +44,4 @@ rule readLists(source: ValueListsSource) -> ListsRead implemented in code
 
 view ValueListsView of ValueLists {
   shows source, names, listCount, valueCount, savedAt, savedBy
-}
-
-/// The tenant's value lists: one row, from which the start form and the admin page take its id.
-list ValueListsIndex of ValueLists version 1 {
-  columns names sort default, listCount, valueCount, savedAt
 }

@@ -118,11 +118,10 @@ command StartRun creates Run {
   checklist: Checklist
   reference: Reference
   performedBy: PersonName
-  lists: ValueLists en "Value lists"
   label en "Start checklist"
   reads Checklist at input.checklist
-  // the tenant's value lists (W-27); one, created by the seed
-  reads ValueLists at input.lists
+  // the tenant's value lists (W-27, W-33); they must have been saved once (ValueLists.NotFound otherwise)
+  reads ValueLists
   // the published definition with the values of its lists, as the run keeps it
   let withValues = withLists(Checklist.definition, ValueLists.source)
   guard isPublished: Checklist.state == Published raises ChecklistNotPublished
