@@ -81,6 +81,9 @@
             <a class="link primary" href={`#/runs/${id}/fill`}>{t('detail.fill')}</a>
         {/if}
         <a class="link" href={`/api/runs/${encodeURIComponent(id)}/pdf`} download>{t('detail.pdf')}</a>
+        <a class="link" href={`/api/runs/${encodeURIComponent(id)}/pdf?changes=true`} download>
+            {t('detail.pdfChanges')}
+        </a>
     </div>
 {/snippet}
 {#snippet checklistAside(view: Readonly<Record<string, unknown>>)}

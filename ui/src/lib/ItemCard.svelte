@@ -25,7 +25,8 @@
         disabled?: boolean;
         pending?: boolean;
         error?: string | undefined;
-        onanswer: (value: string, note: string | null) => void;
+        /** Saves the answer: whether it was saved (not when no reason was given for a change, or the server refused). */
+        onanswer: (value: string, note: string | null) => boolean | Promise<boolean>;
         onclear: () => void;
     } = $props();
     const t = getMessages();
@@ -77,7 +78,13 @@
             draft = chosen;
             return;
         }
-        onanswer(chosen, explained);
+        // not saved (no reason for the change, a refusal): show the saved answer again
+        void Promise.resolve(onanswer(chosen, explained)).then((saved) => {
+            if (!saved) {
+                draft = answer?.value ?? '';
+                note = answer?.note ?? '';
+            }
+        });
     }
 
     function choose(option: string): void {
@@ -127,6 +134,7 @@
         {/if}
     </header>
     {#if item.hint}<p class="hint">{item.hint}</p>{/if}
+    {#if answered && !disabled}<p class="locked">{t('run.locked')}</p>{/if}
     {#if range && !deviation}<p class="expected">{t('run.expected', { range })}</p>{/if}
 
     {#if item.kind === 'Check'}
@@ -282,6 +290,11 @@
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
+    }
+    .locked {
+        margin: 0.1rem 0 0.3rem;
+        font-size: 0.8rem;
+        color: var(--t-color-muted, #5f6b7a);
     }
     .item.answered {
         border-left-color: #2e7d32;

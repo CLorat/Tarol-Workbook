@@ -3,20 +3,24 @@
   A checklist being filled in, made for a phone: the sections and their questions one below the other, each answer saved as
   it is given (the server keeps it, so a closed browser loses nothing), what is still open at the bottom, and Complete once
   nothing is. Questions an answer shows appear indented below it; a repeat's questions come once per instance, below a
-  heading ("Pallet 2"); for rows the worker adds, buttons add and remove one. A completed run shows its answers and the PDF.
+  heading ("Pallet 2"); for rows the worker adds, buttons add and remove one. Changing or clearing a saved answer, taking a
+  row away and removing a photo ask for a reason first (decision W-19). A completed run shows its answers, the PDF (also
+  with the changes) and the audit trail.
 -->
 <script lang="ts">
-    import { Button, getMessages, Spinner } from '@clorat/tarol-design';
+    import { Button, Dialog, getMessages, Spinner, TextField } from '@clorat/tarol-design';
     import { action, query } from '@clorat/tarol-svelte';
     import { requests, type RunDetails, type RunId, type RunPhotoId } from './api';
     import ChecklistView from './ChecklistView.svelte';
     import ItemCard from './ItemCard.svelte';
     import PhotoCard from './PhotoCard.svelte';
+    import TrailView from './TrailView.svelte';
     import {
         answered,
         enoughPhotos,
         maxInstances,
         open,
+        overwrites,
         parseDefinition,
         photosByKey,
         rows,
@@ -60,16 +64,50 @@
     const closed = $derived(run.value !== undefined && run.value.state !== 'InProgress');
     const pdf = $derived(`/api/runs/${encodeURIComponent(id)}/pdf`);
 
+    // the reason for a change: asked in a dialog, which answers the waiting promise with the text, or null when cancelled
+    let asking = $state<{ what: string; answer: (reason: string | null) => void } | null>(null);
+    let reasonOpen = $state(false);
+    let reasonText = $state('');
+    let reasonMissing = $state(false);
+
+    function askReason(what: string): Promise<string | null> {
+        return new Promise((resolve) => {
+            reasonText = '';
+            reasonMissing = false;
+            asking = { what, answer: resolve };
+            reasonOpen = true;
+        });
+    }
+
+    function giveReason(reason: string | null): void {
+        if (reason !== null && reason.trim() === '') {
+            reasonMissing = true;
+            return;
+        }
+        const waiting = asking;
+        asking = null;
+        reasonOpen = false;
+        waiting?.answer(reason === null ? null : reason.trim());
+    }
+
     let pending = $state<string | null>(null);
     let errors = $state<Record<string, string>>({});
 
-    // key: the answer key (pallet.3.label)
-    async function save(key: string, value: string, note: string | null): Promise<void> {
+    // key: the answer key (pallet.3.label); false when it wasn't saved (the worker gave no reason, the server refused)
+    async function save(key: string, item: Item, value: string, note: string | null): Promise<boolean> {
+        let reason: string | null = null;
+        if (overwrites(item, answers.get(key), value, note)) {
+            reason = await askReason(
+                item.kind === 'Repeat' ? t('run.rows', { noun: capitalized(noun(item)), count: value }) : item.label,
+            );
+            if (reason === null) return false;
+        }
         pending = key;
-        const result = await answer.run({ run: id as RunId, item: key, value, note });
+        const result = await answer.run({ run: id as RunId, item: key, value, note, reason });
         pending = null;
         const others = Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key));
         errors = result && !result.ok ? { ...others, [key]: t(answer.code ?? 'Unexpected') } : others;
+        return result?.ok === true;
     }
 
     // the run notes a photo through a reaction, a moment after the photo is stored: read the run again until it has
@@ -92,17 +130,21 @@
         pending = null;
     }
 
-    async function dropPhoto(key: string, photo: RunPhotoId): Promise<void> {
+    async function dropPhoto(key: string, item: Item, photo: RunPhotoId): Promise<void> {
+        const reason = await askReason(item.label);
+        if (reason === null) return;
         pending = key;
         const before = photos.get(key)?.length ?? 0;
-        const result = await removePhoto.run({ runPhoto: photo, run: id as RunId });
+        const result = await removePhoto.run({ runPhoto: photo, run: id as RunId, reason });
         if (result?.ok) await settled(key, before - 1);
         pending = null;
     }
 
-    async function remove(key: string): Promise<void> {
+    async function remove(key: string, item: Item): Promise<void> {
+        const reason = await askReason(item.label);
+        if (reason === null) return;
         pending = key;
-        await clear.run({ run: id as RunId, item: key });
+        await clear.run({ run: id as RunId, item: key, reason });
         pending = null;
     }
 
@@ -133,6 +175,41 @@
     const total = $derived(visible.length);
 </script>
 
+<Dialog
+    bind:open={reasonOpen}
+    title={t('run.reasonTitle')}
+    onclose={() => {
+        // Escape or the backdrop: cancelled
+        if (asking) giveReason(null);
+    }}
+>
+    <p class="intro">{t('run.reasonIntro', { what: asking?.what ?? '' })}</p>
+    <TextField
+        label={t('run.reason')}
+        multiline
+        required
+        bind:value={reasonText}
+        error={reasonMissing ? t('run.reasonMissing') : undefined}
+    />
+    {#snippet footer()}
+        <Button
+            onclick={() => {
+                giveReason(null);
+            }}
+        >
+            {t('run.reasonCancel')}
+        </Button>
+        <Button
+            variant="primary"
+            onclick={() => {
+                giveReason(reasonText);
+            }}
+        >
+            {t('run.reasonSave')}
+        </Button>
+    {/snippet}
+</Dialog>
+
 {#if run.value}
     {@const r = run.value}
     <section class="runner">
@@ -161,6 +238,7 @@
                 <p>{t('run.completed')}</p>
                 <div class="actions">
                     <a class="button primary" href={pdf} download>{t('run.pdf')}</a>
+                    <a class="button" href={`${pdf}?changes=true`} download>{t('run.pdfChanges')}</a>
                     <a class="button" href="#/start">{t('run.another')}</a>
                 </div>
             </div>
@@ -170,6 +248,7 @@
 
         {#if closed}
             <ChecklistView {definition} answers={r.answers} photos={r.photos} />
+            <TrailView {definition} trail={r.trail} />
         {:else}
             {#each definition.sections as section, index (index)}
                 {@const asked = showingIn(definition, section, answers)}
@@ -191,7 +270,8 @@
                                         </span>
                                         <Button
                                             disabled={pending !== null || count >= maxInstances}
-                                            onclick={() => void save(row.asked.key, String(count + 1), null)}
+                                            onclick={() =>
+                                                void save(row.asked.key, row.asked.item, String(count + 1), null)}
                                         >
                                             {t('run.addRow', { noun: noun(row.asked.item) })}
                                         </Button>
@@ -200,7 +280,8 @@
                                                 type="button"
                                                 class="link"
                                                 disabled={pending !== null}
-                                                onclick={() => void save(row.asked.key, String(count - 1), null)}
+                                                onclick={() =>
+                                                    void save(row.asked.key, row.asked.item, String(count - 1), null)}
                                             >
                                                 {t('run.removeRow', { noun: noun(row.asked.item) })}
                                             </button>
@@ -217,7 +298,7 @@
                                             pending={pending === key}
                                             error={errors[key]}
                                             onadd={(photo: Blob) => takePhoto(key, photo)}
-                                            onremove={(photo: RunPhotoId) => void dropPhoto(key, photo)}
+                                            onremove={(photo: RunPhotoId) => void dropPhoto(key, row.asked.item, photo)}
                                         />
                                     </li>
                                 {:else if answered(row.asked.item)}
@@ -231,8 +312,8 @@
                                             pending={pending === key}
                                             error={errors[key]}
                                             onanswer={(value: string, note: string | null) =>
-                                                void save(key, value, note)}
-                                            onclear={() => void remove(key)}
+                                                save(key, row.asked.item, value, note)}
+                                            onclear={() => void remove(key, row.asked.item)}
                                         />
                                     </li>
                                 {/if}

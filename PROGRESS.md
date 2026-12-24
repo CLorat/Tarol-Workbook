@@ -22,6 +22,7 @@
 | Write with AI (Azure AI Foundry or any OpenAI-compatible endpoint), one fix-up round with the parser's mistakes | done; tests against a fake handler, e2e against a stand-in [verified]; against a real Azure deployment [unverified]: needs the settings in tarol-deploy (W-16) |
 | Codes: the kind `scan` (typed, a hand scanner, the camera), with barcode formats; Tarol 0.1.0-preview.35 | done; parser, printer and rule tests on both sides, e2e with a typed scan [verified]; the camera on a real phone [unverified] (W-17) |
 | Photos: the question `photo [range]`, several per question, kept encrypted in PostgreSQL, on the phone, in the completed view and the PDF | done; language and rule tests on both sides, PDF tests, e2e (take two, remove one, the image loads, complete, PDF) [verified]; on a real phone's camera [unverified] (W-18) |
+| GxP: a changed or cleared answer, a row taken away or a photo removed needs a reason; the audit trail on the phone and in the PDF with changes (earlier answers struck through); who and when on every answer in the PDF | done; model tests (reason, retry, upcast), rule tests on both sides, report tests, e2e (cancel keeps the answer, a reason saves it, the trail, both PDFs) [verified] (W-19) |
 
 ## Not yet
 
