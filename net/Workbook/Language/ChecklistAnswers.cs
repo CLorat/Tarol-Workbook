@@ -22,7 +22,7 @@ public static class ChecklistAnswers
         ItemKind.YesNo => value is "yes" or "no",
         ItemKind.Number => Decimal(value) is not null,
         ItemKind.Count => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _),
-        ItemKind.Text or ItemKind.Scan => value.Trim().Length > 0,
+        ItemKind.Text or ItemKind.Scan => value.Trim().Length > 0 && TextChecks.Problems(item, value).Count == 0,
         ItemKind.Date => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
         ItemKind.OneOf => item.Options.Contains(value, StringComparer.Ordinal),
         ItemKind.Repeat => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var rows) && rows <= MaxInstances,
@@ -47,6 +47,8 @@ public static class ChecklistAnswers
                 return (item.Min is { } min && number < min) || (item.Max is { } max && number > max);
             case ItemKind.YesNo or ItemKind.OneOf:
                 return item.Expect.Count > 0 && !item.Expect.Contains(value, StringComparer.Ordinal);
+            case ItemKind.Text or ItemKind.Scan:
+                return item.Format is { Expected: true } format && !TextChecks.Matches(format, value);
             default:
                 return false;
         }

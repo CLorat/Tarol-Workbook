@@ -6,7 +6,19 @@
 -->
 <script lang="ts">
     import { Button, getMessages, ScanInput } from '@clorat/tarol-design';
-    import { deviates, done, expected, fits, many, normalizeNumber, shown, type Given, type Item } from './checklist';
+    import {
+        deviates,
+        done,
+        expected,
+        fits,
+        many,
+        normalizeNumber,
+        shown,
+        type Given,
+        type Item,
+        problems,
+        textRules,
+    } from './checklist';
 
     const {
         item,
@@ -59,11 +71,15 @@
     });
 
     const range = $derived(expected(item));
+    const rules = $derived(textRules(item));
     // the value the draft stands for, in the API's form, or null when it is none yet
     const value = $derived.by((): string | null => {
         if (item.kind === 'Number') return normalizeNumber(draft);
         if (item.kind === 'Count') return /^\s*\d+\s*$/.test(draft) ? draft.trim() : null;
-        if (item.kind === 'Text' || item.kind === 'Scan') return draft.trim() === '' ? null : draft.trim();
+        if (item.kind === 'Text' || item.kind === 'Scan') {
+            const text = item.capitals ? draft.trim().toUpperCase() : draft.trim();
+            return text === '' ? null : text;
+        }
         return draft === '' ? null : draft;
     });
     // a deviation: outside what the item expects, or (unique) an earlier instance's answer
@@ -83,7 +99,11 @@
                     ? t('run.invalidNumber')
                     : item.kind === 'Count'
                       ? t('run.invalidCount')
-                      : t('run.empty');
+                      : chosen !== null && problems(item, chosen).includes('check')
+                        ? t('run.invalidCheck')
+                        : chosen !== null && rules.length > 0
+                          ? t('run.invalidText', { rules: rules.join(', ') })
+                          : t('run.empty');
             return;
         }
         const explained = note.trim() === '' ? null : note.trim();
@@ -155,6 +175,7 @@
     {/if}
     {#if answered && !disabled}<p class="locked">{t('run.locked')}</p>{/if}
     {#if range && !deviation}<p class="expected">{t('run.expected', { range })}</p>{/if}
+    {#if rules.length > 0 && !invalid}<p class="expected">{t('run.rules', { rules: rules.join(', ') })}</p>{/if}
 
     {#if item.kind === 'Check'}
         <button
@@ -227,13 +248,21 @@
                         bind:value={draft}
                         {disabled}
                         onscan={(code) => {
-                            save(code.trim());
+                            save(item.capitals ? code.trim().toUpperCase() : code.trim());
                         }}
                     />
                 </div>
             {:else if item.kind === 'Text'}
                 <label class="visually-hidden" for={`input-${answerKey}`}>{item.label}</label>
-                <input id={`input-${answerKey}`} type="text" bind:value={draft} {disabled} autocomplete="off" />
+                <input
+                    id={`input-${answerKey}`}
+                    type="text"
+                    bind:value={draft}
+                    {disabled}
+                    autocomplete="off"
+                    autocapitalize={item.capitals ? 'characters' : undefined}
+                    inputmode={item.digits ? 'numeric' : undefined}
+                />
             {:else if item.kind === 'Date'}
                 <label class="visually-hidden" for={`input-${answerKey}`}>{item.label}</label>
                 <input id={`input-${answerKey}`} type="date" bind:value={draft} {disabled} />

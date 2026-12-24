@@ -66,7 +66,7 @@ with `If` or `For each`.
 | `yes / no` | Yes or No | `Seal intact: yes / no, expect yes` |
 | `number [unit] [range]` | a number with a decimal point | `Temperature: number °C 2..7`, `Weight: number kg ..1200` |
 | `count [range]` | a whole number from 0 | `Pallets: count 1..40` |
-| `text` | a line of text | `Licence plate: text` |
+| `text [length]` | a line of text; a length in characters: `6..10`, `18`, `..35` | `Licence plate: text`, `Seal number: text 6..12` |
 | `scan [formats]` | a code: typed, typed by a hand scanner, or read with the phone's camera; it can fill other questions (`split by`, below) | `SSCC: scan`, `Pallet label: scan Code 128 / QR code` |
 | `date` | a date | `Best before: date` |
 | `photo [range]` | photos taken with the phone: at least 1, or as many as the range says (at most 20) | `Photo of the damage: photo`, `Photos of the load: photo 2..5` |
@@ -92,14 +92,42 @@ After the kind, separated by commas:
   Code 93, Codabar, EAN-13, EAN-8, ITF, PDF417, UPC-A, UPC-E, Aztec. Without formats the camera reads any of them. A
   scanner that types (such as a Zebra device) always works, and the code can always be typed; a scanned code saves at once.
   A scan expects nothing, so it has no deviation and no `If` looks at it.
+* **Checks of a text or a scan**: see *What a text looks like* below: `like "AA-9999"`, `pattern "…"`, `check GS1`,
+  `digits`, `capitals`.
 * **One code, several answers**: a scan can fill other questions from the code it reads; see *One scan fills several questions* below.
 * `#key`: the question's own key. The key normally comes from the text (`Seal intact` → `seal-intact`, umlauts written out:
   `Prüfung` → `pruefung`). Answers are stored under it, so two questions can't have the same key: give one its own key, or
   keep the key when rewording a question so that answers stay comparable.
 
+## What a text looks like
+
+A text or a scan can say what its answer looks like. The server checks every answer; the phone says the same before it
+saves.
+
+| Write | The answer | Example |
+|---|---|---|
+| `like "AA-9999"` | has this shape; several shapes with `/` | `Trailer number: text, like "AA-9999" / "AAA-999"` |
+| `pattern "…" (what it means)` | matches the regular expression; the worker reads what is in brackets | `Delivery note: text, pattern "LS-[0-9]{4}-[0-9]{5}" (LS-, the year and five digits)` |
+| `text 6..10` | has 6 to 10 characters (`text 18`: exactly 18, `text ..35`: at most 35) | `Seal number: text 6..12` |
+| `check GS1` | carries a right check digit: `GS1` (SSCC, GTIN, GLN), `ISO 6346` (container numbers), `IBAN` | `SSCC: scan, check GS1` |
+| `digits` | is digits only; the phone shows a number keyboard | `Order number: text, digits` |
+| `capitals` | is in capitals; the phone writes it so | `Seal number: text, capitals` |
+
+* **Allowed or expected.** `like` and `pattern` refuse another answer: the worker has to fix it (a typo in a trailer number).
+  `expect like` and `expect pattern` take it as a deviation with a note (a foreign trailer, another supplier's format):
+  `Truck licence plate: text, expect pattern "\p{L}{1,3}-\p{L}{1,2} [0-9]{1,4}" (a German plate)`. Length, check digits,
+  `digits` and `capitals` always refuse.
+* **Masks**: `A` is a letter, `9` a digit, `#` either, `*` anything (also nothing), a space one or more spaces; `\` before
+  a character means that character (`"\A9"`: an A and a digit). Everything else stands for itself.
+* **Patterns** match the whole answer, without its surrounding spaces; capitals don't matter (with `capitals` they are
+  written for the worker). Write digits as `[0-9]`; `\d`, `\w`, `\s`, `\b`, `\p{L}`, groups `(…)` and `(?:…)`, `|`, `?`,
+  `*`, `+` and `{2,5}` work. A pattern can't look ahead or back or refer to a group (`\1`), so it can't hang the server;
+  escape only special characters (`\.`, `\(`), never letters or `-`.
+* A comma inside the quotes or the brackets belongs to the pattern or its meaning.
+
 ## Deviations
 
-A deviation is an answer outside the range or the expected answers. The phone asks for a note before it saves one, and
+A deviation is an answer outside the range, the expected answers or the expected format. The phone asks for a note before it saves one, and
 the server refuses a deviation without a note. Deviations are counted, marked in the list of runs and highlighted in the
 PDF with their note.
 

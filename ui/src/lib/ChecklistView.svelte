@@ -22,6 +22,7 @@
         type Definition,
         type Given,
         type Item,
+        textRules,
     } from './checklist';
 
     const {
@@ -68,6 +69,7 @@
 
 {#snippet itemRow(item: Item)}
     {@const range = expected(item)}
+    {@const rules = textRules(item)}
     <li>
         {#if item.when}<span class="when">{condition(item.when)}</span>{/if}
         {#if item.kind === 'Group'}
@@ -89,6 +91,7 @@
                 </span>
             </div>
             {#if range}<span class="hint">{t('run.expected', { range })}</span>{/if}
+            {#if rules.length > 0}<span class="hint">{t('run.rules', { rules: rules.join(', ') })}</span>{/if}
             {#if item.hint}<span class="hint">{item.hint}</span>{/if}
             {#if item.children.length > 0}
                 <ul>

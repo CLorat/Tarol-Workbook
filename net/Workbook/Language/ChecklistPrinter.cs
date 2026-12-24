@@ -122,7 +122,8 @@ public static class ChecklistPrinter
                     parts.Add(string.Join(' ', measure));
                     break;
                 case ItemKind.Text:
-                    parts.Add("text");
+                    parts.Add(item.Min is null && item.Max is null ? "text"
+                        : item.Min == item.Max ? $"text {Format(item.Min)}" : $"text {Format(item.Min)}..{Format(item.Max)}");
                     break;
                 case ItemKind.Scan:
                     parts.Add(item.Options.Count == 0 ? "scan" : "scan " + string.Join(" / ", item.Options.Select(ScanFormats.Name)));
@@ -144,6 +145,16 @@ public static class ChecklistPrinter
                 parts.Add("expect " + string.Join(" / ", item.Expect));
             if (item.Split is { } split)
                 parts.Add(SplitText(split));
+            if (item.Format is { } format)
+                parts.Add((format.Expected ? "expect " : "") + (format.Kind == FormatKind.Like
+                    ? "like " + string.Join(" / ", format.Written.Select(m => $"\"{m}\""))
+                    : $"pattern \"{format.Pattern}\"" + (format.Description is { } description ? $" ({description})" : "")));
+            if (item.Check is { } check)
+                parts.Add("check " + TextChecks.CheckDigits.First(c => c.Check == check).Name);
+            if (item.Digits)
+                parts.Add("digits");
+            if (item.Capitals)
+                parts.Add("capitals");
             if (item.Unique)
                 parts.Add("unique");
             // a split scan is optional unless it says required
