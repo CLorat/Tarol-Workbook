@@ -52,6 +52,45 @@ public static class ChecklistAnswers
         }
     }
 
+    /// <summary>
+    /// The answer key of an earlier instance that gave a unique question's answer already (<c>pallet.2.sscc</c>), or
+    /// <see langword="null"/>. Earlier: before the key in <paramref name="answers"/>' order (the order they were given), or any
+    /// for an answer not given yet. Text compares without case and surrounding spaces, a number by its value.
+    /// </summary>
+    /// <param name="definition">The definition.</param>
+    /// <param name="answers">The answers by answer key, in the order they were given.</param>
+    /// <param name="answerKey">The answer's key.</param>
+    /// <param name="value">The answer.</param>
+    /// <returns>The earlier key, or <see langword="null"/>.</returns>
+    public static string? DuplicateOf(ChecklistDefinition definition, IEnumerable<KeyValuePair<string, string>> answers, string answerKey, string value)
+    {
+        ArgumentNullException.ThrowIfNull(answers);
+        if (Resolve(definition, answerKey) is not { Unique: true } item)
+            return null;
+        foreach (var (key, given) in answers)
+        {
+            if (key == answerKey)
+                return null;
+            if (key.EndsWith("." + item.Key, StringComparison.Ordinal) && Same(item, given, value) && Resolve(definition, key) == item)
+                return key;
+        }
+        return null;
+    }
+
+    private static bool Same(Item item, string a, string b) =>
+        item.Kind is ItemKind.Number or ItemKind.Count && Decimal(a) is { } x && Decimal(b) is { } y
+            ? x == y
+            : string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether an answer deviates: from what its item expects, or as a unique question's earlier answer (<see cref="DuplicateOf"/>).</summary>
+    /// <param name="definition">The definition.</param>
+    /// <param name="answers">The answers by answer key, in the order they were given.</param>
+    /// <param name="answerKey">The answer's key.</param>
+    /// <param name="value">The answer.</param>
+    /// <returns>Whether it deviates.</returns>
+    public static bool Deviates(ChecklistDefinition definition, IEnumerable<KeyValuePair<string, string>> answers, string answerKey, string value) =>
+        Resolve(definition, answerKey) is { } item && (Deviates(item, value) || (Fits(item, value) && DuplicateOf(definition, answers, answerKey, value) is not null));
+
     /// <summary>The most instances a repeat has: a larger count or more rows ask no more.</summary>
     public const int MaxInstances = 100;
 
@@ -140,7 +179,9 @@ public static class ChecklistAnswers
     public static bool IsComplete(ChecklistDefinition definition, IEnumerable<(string Item, string Value, bool Noted)> answers,
         IEnumerable<string>? photos = null)
     {
-        var given = answers.ToDictionary(a => a.Item, a => a, StringComparer.Ordinal);
+        var list = answers.ToList();
+        var given = list.ToDictionary(a => a.Item, a => a, StringComparer.Ordinal);
+        var order = list.Select(a => KeyValuePair.Create(a.Item, a.Value)).ToList();
         var values = given.ToDictionary(a => a.Key, a => a.Value.Value, StringComparer.Ordinal);
         var taken = (photos ?? []).CountBy(p => p, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
         foreach (var asked in Showing(definition, values))
@@ -160,7 +201,7 @@ public static class ChecklistAnswers
                     return false;
                 continue;
             }
-            if (Deviates(asked.Item, answer.Value) && !answer.Noted)
+            if (Deviates(definition, order, asked.Key, answer.Value) && !answer.Noted)
                 return false;
         }
         return true;

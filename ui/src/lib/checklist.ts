@@ -54,6 +54,8 @@ export interface Item {
     repeat?: Repeat;
     /** A scan's split: the questions its code fills. */
     split?: Split;
+    /** Whether its answer differs in every instance of its repeats (written only when true). */
+    unique?: boolean;
 }
 
 export interface Section {
@@ -463,11 +465,48 @@ export function open(
         const answer = answers.get(asked.key);
         if (!answer) {
             if (!asked.item.optional) missing.push(asked);
-        } else if (deviates(asked.item, answer.value) && !answer.note) {
+        } else if (deviatesAt(definition, answers, asked.key, asked.item, answer.value) && !answer.note) {
             unexplained.push(asked);
         }
     }
     return { missing, unexplained };
+}
+
+/**
+ * The answer key of an earlier instance that gave a unique question's answer already (pallet.2.sscc), or undefined
+ * (ChecklistAnswers.DuplicateOf): earlier is before the key in the answers' order, or any for an answer not given yet. Text
+ * compares without case and surrounding spaces, a number by its value.
+ */
+export function duplicateOf(
+    definition: Definition,
+    answers: ReadonlyMap<string, Given>,
+    key: string,
+    value: string,
+): string | undefined {
+    const parts = key.split('.');
+    const item = allItems(definition).find((i) => i.key === parts[parts.length - 1]);
+    if (!item?.unique || parts.length === 1) return undefined;
+    const same = (a: string, b: string): boolean =>
+        (item.kind === 'Number' || item.kind === 'Count') && decimal.test(a.trim()) && decimal.test(b.trim())
+            ? Number(a) === Number(b)
+            : a.trim().toLowerCase() === b.trim().toLowerCase();
+    for (const [other, given] of answers) {
+        if (other === key) return undefined;
+        if (other.split('.').length === parts.length && other.endsWith(`.${item.key}`) && same(given.value, value))
+            return other;
+    }
+    return undefined;
+}
+
+/** Whether an answer deviates: from what its item expects, or as a unique question's earlier answer. */
+export function deviatesAt(
+    definition: Definition,
+    answers: ReadonlyMap<string, Given>,
+    key: string,
+    item: Item,
+    value: string,
+): boolean {
+    return deviates(item, value) || (fits(item, value) && duplicateOf(definition, answers, key, value) !== undefined);
 }
 
 /** The range an item expects, as text ("2 to 8 °C"), or null. */

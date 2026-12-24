@@ -144,6 +144,8 @@ public static class ChecklistPrinter
                 parts.Add("expect " + string.Join(" / ", item.Expect));
             if (item.Split is { } split)
                 parts.Add(SplitText(split));
+            if (item.Unique)
+                parts.Add("unique");
             if (item.Optional)
                 parts.Add("optional");
             if (item.Key != ChecklistParser.KeyOf(item.Label))

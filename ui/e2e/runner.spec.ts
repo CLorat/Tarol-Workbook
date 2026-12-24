@@ -50,7 +50,10 @@ test('a worker fills in a checklist on a phone and downloads the PDF', async ({ 
     await expect(page.getByRole('link', { name: /MÜ-88213/ })).toBeVisible();
     await page.getByLabel('Find a checklist').fill('standard');
     await page.getByRole('button', { name: /Inbound – standard/ }).click();
+    // a hand scanner types the reference and Enter: the Enter moves on to the name instead of starting half filled
     await page.getByLabel('Delivery note or reference').fill('LS-E2E-1');
+    await page.getByLabel('Delivery note or reference').press('Enter');
+    await expect(page.getByLabel('Your name')).toBeFocused();
     await page.getByLabel('Your name').fill('Sam Example');
     await page.getByRole('button', { name: 'Start' }).click();
 
@@ -154,6 +157,17 @@ test('a GS1 label fills SSCC, batch and best before of its own pallet', async ({
     await expect(at('best-before').getByText('✓ 2027-06-30')).toBeVisible();
     // pallet 1 stays open
     await expect(page.locator('[id="item-pallet.1.sscc"]').getByText('✓')).toHaveCount(0);
+    // the SSCC is unique: pallet 1 with pallet 2's SSCC is a deviation that needs a note
+    const first = page.locator('[id="item-pallet.1.sscc"]');
+    // the warning shows while it is typed, and only a note saves it
+    await first.getByRole('textbox').first().fill('340123450000000024');
+    await expect(first.getByText('Pallet 2 has this answer already.', { exact: false })).toBeVisible();
+    await expect(first.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await first.screenshot({ path: 'test-results/phone-duplicate-warning.png' });
+    await first.getByLabel('Note').fill('Two labels with one SSCC; supplier told');
+    await first.getByRole('button', { name: 'Save' }).click();
+    await expect(first.getByText('✓ 340123450000000024')).toBeVisible();
+    await page.screenshot({ path: 'test-results/phone-duplicate-sscc.png', fullPage: true });
 });
 
 test('a repeat asks per carton, and an answer shows a whole section with rows the worker adds', async ({ page }) => {

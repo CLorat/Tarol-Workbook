@@ -136,7 +136,7 @@ command AnswerItem on Run {
   skip when repeats(answers, input.item, input.value, input.note)
   guard known: hasItem(definition, input.item) raises UnknownItem at item
   guard fits: fits(definition, input.item, input.value) raises AnswerInvalid at value
-  guard explained: not deviates(definition, input.item, input.value) or input.note != null raises NoteRequired at note
+  guard explained: not deviates(definition, answers, input.item, input.value) or input.note != null raises NoteRequired at note
   guard reasoned: not overwrites(definition, answers, input.item, input.value, input.note) or input.reason != null raises ReasonRequired at reason
   // a changed answer replaces the earlier one: the trail keeps both, and why it changed
   emits AnswerWithdrawn when overwrites(definition, answers, input.item, input.value, input.note) and input.reason != null {
@@ -144,7 +144,7 @@ command AnswerItem on Run {
   }
   emits Cleared when any(answers, a => a.item == input.item) { item <- input.item }
   emits Answered {
-    item <- input.item  value <- input.value  note <- input.note  deviation <- deviates(definition, input.item, input.value)
+    item <- input.item  value <- input.value  note <- input.note  deviation <- deviates(definition, answers, input.item, input.value)
     at <- now  by <- currentUser
   }
 }
@@ -177,8 +177,8 @@ command CancelRun on Run {
 rule hasItem(definition: Text, item: ItemKey) -> Bool implemented in code
 /// Whether the value is an answer the item takes: a number for a number, one of the options for a choice (ChecklistLanguage).
 rule fits(definition: Text, item: ItemKey, value: AnswerValue) -> Bool implemented in code
-/// Whether the answer is outside what the item expects (ChecklistLanguage).
-rule deviates(definition: Text, item: ItemKey, value: AnswerValue) -> Bool implemented in code
+/// Whether the answer is outside what the item expects, or a unique question's answer an earlier instance gave (ChecklistAnswers).
+rule deviates(definition: Text, answers: List<Answer>, item: ItemKey, value: AnswerValue) -> Bool implemented in code
 /// Whether the answer is the one saved already, note and all (ChecklistAnswers).
 rule repeats(answers: List<Answer>, item: ItemKey, value: AnswerValue, note: Note?) -> Bool implemented in code
 /// Whether the answer replaces a saved one that differs (its value or its note), so it needs a reason; a repeat's rows

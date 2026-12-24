@@ -17,6 +17,7 @@
         error,
         notice,
         fills = [],
+        duplicate,
         onanswer,
         onclear,
     }: {
@@ -31,6 +32,8 @@
         notice?: string | undefined;
         /** The questions a scan's code fills (its split), by label. */
         fills?: readonly string[];
+        /** For a unique question: where an earlier instance gave this answer already ("Pallet 1"), or undefined. */
+        duplicate?: ((value: string) => string | undefined) | undefined;
         /** Saves the answer: whether it was saved (not when no reason was given for a change, or the server refused). */
         onanswer: (value: string, note: string | null) => boolean | Promise<boolean>;
         onclear: () => void;
@@ -63,7 +66,12 @@
         if (item.kind === 'Text' || item.kind === 'Scan') return draft.trim() === '' ? null : draft.trim();
         return draft === '' ? null : draft;
     });
-    const deviation = $derived(value !== null && fits(item, value) && deviates(item, value));
+    // a deviation: outside what the item expects, or (unique) an earlier instance's answer
+    function deviating(chosen: string): boolean {
+        return fits(item, chosen) && (deviates(item, chosen) || duplicate?.(chosen) !== undefined);
+    }
+    const deviation = $derived(value !== null && deviating(value));
+    const twin = $derived(value === null ? undefined : duplicate?.(value));
     const changed = $derived(value !== (answer?.value ?? null) || (note.trim() || null) !== (answer?.note ?? null));
     const answered = $derived(answer !== undefined);
 
@@ -80,7 +88,7 @@
         }
         const explained = note.trim() === '' ? null : note.trim();
         // a deviation waits for its note; the note field shows below
-        if (deviates(item, chosen) && explained === null) {
+        if (deviating(chosen) && explained === null) {
             draft = chosen;
             return;
         }
@@ -95,7 +103,7 @@
 
     function choose(option: string): void {
         draft = option;
-        if (!deviates(item, option)) note = '';
+        if (!deviating(option)) note = '';
         save(option);
     }
 
@@ -126,7 +134,7 @@
 <article
     class="item"
     class:answered
-    class:deviation={answer !== undefined && deviates(item, answer.value)}
+    class:deviation={answer !== undefined && deviating(answer.value)}
     id={`item-${answerKey}`}
     aria-busy={pending}
 >
@@ -247,7 +255,9 @@
 
     {#if deviation}
         <div class="note">
-            <p class="warning" role="status">{t('run.deviation', { range: range ?? '' })}</p>
+            <p class="warning" role="status">
+                {twin ? t('run.duplicate', { where: twin }) : t('run.deviation', { range: range ?? '' })}
+            </p>
             <label for={`note-${answerKey}`}>{t('run.note')}</label>
             <textarea id={`note-${answerKey}`} bind:value={note} rows="2" placeholder={t('run.noteHint')} {disabled}
             ></textarea>

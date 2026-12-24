@@ -29,7 +29,7 @@ public sealed class RunReportTests
             # Unloading
             Pallets: count
             For each pallet:
-              Label: text
+              Label: text, unique
             For each damage, as many as needed:
               What: text, optional
 
@@ -72,6 +72,16 @@ public sealed class RunReportTests
         Assert.Equal(("Yes", (string?)null), (items[1].Answer, items[1].Deviation));
         Assert.Equal(("—", false, "not answered (optional)"), (items[2].Answer, items[2].Answered, items[2].Stamp));
         Assert.Equal("Inbound – Müller GmbH · MÜ-88213 · times in Europe/Berlin", content.Footer);
+    }
+
+    [Fact]
+    public void ADuplicateSaysWhichInstanceGaveTheAnswerFirst()
+    {
+        var run = Run(("pallets", "2", null, false), ("pallet.1.label", "C-1", null, false), ("pallet.2.label", "C-1", "Relabelled", true));
+
+        var labels = RunReportContent.From(run, Berlin).Sections[1].Items.Where(i => i.Label == "Label").ToList();
+
+        Assert.Equal([null, "DEVIATION (the same as in pallet 1)"], labels.Select(i => i.Deviation));
     }
 
     [Fact]

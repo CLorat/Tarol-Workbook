@@ -18,6 +18,7 @@
     import {
         allItems,
         answered,
+        duplicateOf,
         enoughPhotos,
         maxInstances,
         open,
@@ -101,7 +102,7 @@
 
     // key: the answer key (pallet.3.label); false when it wasn't saved (the worker gave no reason, the server refused)
     async function save(key: string, item: Item, value: string, note: string | null): Promise<boolean> {
-        if (item.kind === 'Scan' && item.split) return scanned(key, item, item.split, value);
+        if (item.kind === 'Scan' && item.split) return scanned(key, item, item.split, value, note);
         let reason: string | null = null;
         if (overwrites(item, answers.get(key), value, note)) {
             reason = await askReason(
@@ -135,7 +136,7 @@
     }
 
     // a code that fills other questions: the scan's own answer, then each part; one reason covers every saved answer it changes
-    async function scanned(key: string, item: Item, split: Split, code: string): Promise<boolean> {
+    async function scanned(key: string, item: Item, split: Split, code: string, note: string | null): Promise<boolean> {
         const others = Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key));
         notices = Object.fromEntries(Object.entries(notices).filter(([k]) => k !== key));
         const result = splitCode(definition, key, split, code);
@@ -143,10 +144,18 @@
             errors = { ...others, [key]: splitMessage(result.error, split) };
             return false;
         }
-        const writes = [{ key, item, value: code }, ...result.filled].filter(
-            (w) => answers.get(w.key)?.value !== w.value || answers.get(w.key)?.note != null,
+        // a unique question's earlier answer is a deviation: the worker answers it with a note
+        const twins = result.filled.filter((f) => f.item.unique && duplicateOf(definition, answers, f.key, f.value));
+        result.left.push(...twins);
+        const filled = result.filled.filter((f) => !twins.includes(f));
+        const writes = [{ key, item, value: code }, ...filled].filter(
+            (w) =>
+                answers.get(w.key)?.value !== w.value ||
+                (answers.get(w.key)?.note ?? null) !== (w.key === key ? note : null),
         );
-        const changing = writes.filter((w) => overwrites(w.item, answers.get(w.key), w.value, null));
+        const changing = writes.filter((w) =>
+            overwrites(w.item, answers.get(w.key), w.value, w.key === key ? note : null),
+        );
         let reason: string | null = null;
         if (changing.length > 0) {
             reason = await askReason(changing.map((w) => w.item.label).join(', '));
@@ -159,7 +168,7 @@
                 run: id as RunId,
                 item: w.key,
                 value: w.value,
-                note: null,
+                note: w.key === key ? note : null,
                 reason: changing.includes(w) ? reason : null,
             });
             if (!saved?.ok) {
@@ -175,6 +184,14 @@
                 [key]: t('run.scanLeft', { questions: result.left.map((l) => l.item.label).join(', ') }),
             };
         return true;
+    }
+
+    // where an earlier instance gave a unique question's answer already: "Pallet 1"
+    function twinOf(key: string, value: string): string | undefined {
+        const first = duplicateOf(definition, answers, key, value);
+        if (first === undefined) return undefined;
+        const asked = visible.find((a) => a.key === first);
+        return asked ? asked.instances.map((i) => i.label).join(' · ') : first;
     }
 
     // the labels of the questions a split fills
@@ -387,6 +404,9 @@
                                             error={errors[key]}
                                             notice={notices[key]}
                                             fills={fills(row.asked.item.split)}
+                                            duplicate={row.asked.item.unique
+                                                ? (value: string) => twinOf(key, value)
+                                                : undefined}
                                             onanswer={(value: string, note: string | null) =>
                                                 save(key, row.asked.item, value, note)}
                                             onclear={() => void remove(key, row.asked.item)}
