@@ -233,10 +233,17 @@ test('a repeat asks per carton, and an answer shows a whole section with rows th
     await expect(page.getByRole('heading', { name: 'Carton 2', level: 3 })).toBeVisible();
     // the carton label is a scan: a hand scanner (Zebra DataWedge) types the code and Enter, which saves it at once
     const label = item(page, 'carton\\.1\\.carton-label');
-    await label.getByRole('textbox', { name: 'Code' }).click();
+    const answers: string[] = [];
+    page.on('request', (request) => {
+        if (request.method() === 'POST' && request.url().endsWith('/answer-item'))
+            answers.push(request.postData() ?? '');
+    });
+    await label.getByRole('textbox', { name: 'Carton label' }).click();
     await page.keyboard.type('C-1');
     await page.keyboard.press('Enter');
     await expect(label.getByText('✓ C-1')).toBeVisible();
+    // one scan, one answer: the Enter that ends it saves once
+    expect(answers.filter((body) => body.includes('"C-1"'))).toHaveLength(1);
     await typeAnswer(page, 'carton\\.2\\.carton-label', 'C-2');
     await choose(page, 'carton\\.1\\.condition-of-the-goods', 'as new');
     // a used carton deviates: a note, then the questions below it for that carton only
@@ -258,6 +265,7 @@ test('a repeat asks per carton, and an answer shows a whole section with rows th
     // photos: the question takes 1 to 10; the run can't complete without one
     const photos = item(page, 'photos-of-the-damage');
     await expect(photos.getByText('0 taken, 1 to 10 needed')).toBeVisible();
+    await photos.screenshot({ path: 'test-results/phone-photo-card.png' });
     for (const [index, file] of ['damage-1.jpg', 'damage-2.jpg'].entries()) {
         const chooser = page.waitForEvent('filechooser');
         await photos.getByRole('button', { name: 'Choose photo' }).click();

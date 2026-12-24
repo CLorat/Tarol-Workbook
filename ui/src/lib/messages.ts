@@ -96,7 +96,6 @@ export const appEn: Readonly<Record<string, string>> = {
     'run.rules': 'Answer with: {rules}',
     'run.invalidText': 'This doesn’t fit: {rules}.',
     'run.invalidCheck': 'The check digit is wrong. Scan or type it again.',
-    'run.code': 'Code',
     'run.rows': '{noun}: {count} added',
     'run.addRow': 'Add {noun}',
     'run.removeRow': 'Remove the last {noun}',
