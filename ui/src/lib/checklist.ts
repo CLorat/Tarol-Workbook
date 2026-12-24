@@ -1,3 +1,4 @@
+import { normalizeDate, readCode, type ReadError, type Split } from './codes';
 // A published checklist as the runner reads it (the run's `definition`, JSON the server's parser wrote) and what answers
 // mean for it: the same rules as the server's ChecklistAnswers (net/Workbook/Language), so the phone shows what the server
 // will decide. The server decides: it refuses an answer that doesn't fit and a run that isn't complete.
@@ -51,6 +52,8 @@ export interface Item {
     children: Item[];
     line: number;
     repeat?: Repeat;
+    /** A scan's split: the questions its code fills. */
+    split?: Split;
 }
 
 export interface Section {
@@ -522,4 +525,67 @@ const formatNames: Record<string, string> = {
 /** What a question offers, as the preview lists it: a choice's options, or a scan's barcode formats by their names. */
 export function offered(item: Item): string[] {
     return item.kind === 'Scan' ? item.options.map((f) => formatNames[f] ?? f) : item.options;
+}
+
+export { normalizeDate, type Split, type SplitPart, type SplitFormat } from './codes';
+
+/** One answer a split scan gives. */
+export interface Filled {
+    /** The answer key, in the scan's own instance (pallet.3.sscc). */
+    key: string;
+    item: Item;
+    value: string;
+}
+
+/** Why a code can't be split: how the code holds its values, or a value its question doesn't take. */
+export type SplitError = ReadError | { kind: 'part'; label: string; part: string };
+
+// a part in the form its question takes, or null when it takes none
+function partValue(item: Item, part: string): string | null {
+    const text = part.trim();
+    switch (item.kind) {
+        case 'Number':
+            return normalizeNumber(text);
+        case 'Count':
+            return /^\d+$/.test(text) ? text.replace(/^0+(?=\d)/, '') : null;
+        case 'Date':
+            return normalizeDate(text);
+        case 'YesNo':
+            return /^(yes|no)$/i.test(text) ? text.toLowerCase() : null;
+        case 'OneOf':
+            return item.options.find((o) => o.toLowerCase() === text.toLowerCase()) ?? null;
+        default:
+            return text;
+    }
+}
+
+/**
+ * The answers a scanned code gives its split's questions, in the scan's own instance of a repeat: an empty part leaves its
+ * question unanswered, and a part outside what its question expects is left for the worker (`left`), as a deviation needs
+ * a note. The server checks each answer as it checks any other.
+ */
+export function splitCode(
+    definition: Definition,
+    scanKey: string,
+    split: Split,
+    code: string,
+): { ok: true; filled: Filled[]; left: Filled[] } | { ok: false; error: SplitError } {
+    const read = readCode(split, code);
+    if (!read.ok) return read;
+    const prefix = scanKey.split('.').slice(0, -1);
+    const items = new Map(allItems(definition).map((i) => [i.key, i]));
+    const filled: Filled[] = [];
+    const left: Filled[] = [];
+    for (const [index, target] of split.into.entries()) {
+        const part = read.values[index] ?? '';
+        const item = target.key === undefined ? undefined : items.get(target.key);
+        if (item === undefined || part.trim() === '') continue;
+        const value = partValue(item, part);
+        if (value === null || !fits(item, value))
+            return { ok: false, error: { kind: 'part', label: item.label, part } };
+        const answer = { key: [...prefix, item.key].join('.'), item, value };
+        if (deviates(item, value)) left.push(answer);
+        else filled.push(answer);
+    }
+    return { ok: true, filled, left };
 }

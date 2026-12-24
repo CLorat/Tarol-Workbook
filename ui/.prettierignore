@@ -9,3 +9,5 @@ src/lib/api.ts
 src/lib/tarol
 # written by the server's parser (ChecklistAnswersTests keeps it byte for byte)
 src/lib/fixtures/
+# written by the server (ChecklistAnswersTests.ThePhoneReadsTheSameGs1Table)
+src/lib/gs1.json

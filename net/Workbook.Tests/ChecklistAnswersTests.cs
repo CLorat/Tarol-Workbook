@@ -134,16 +134,53 @@ public sealed class ChecklistAnswersTests
     public void ReplacingASavedAnswerNeedsAReason(string key, string? saved, string? savedNote, string value, string? note, bool overwrites) =>
         Assert.Equal(overwrites, ChecklistAnswers.Overwrites(Repeats, saved is null ? null : (saved, savedNote), key, value, note));
 
-    [Fact]
-    public void ThePhonesTestsReadTheSameChecklist()
+    // scans split into other questions, one per format, for checklist.test.ts' "split"
+    internal const string SplitSource = """
+        For each pallet, as many as needed:
+          Pallet label: scan QR code, split by ";" into SSCC / - / Best before / Quantity / Condition
+          GS1 label: scan, split GS1 into SSCC (00) / Batch (10) / Best before (15) / Weight (310n) / Quantity (37)
+          DI label: scan, split DI into Part (P) / Batch (1T) / Quantity (Q) / Best before (14D)
+          Pairs: scan, split by ";" and "=" into SSCC (NVE) / Batch (CH)
+          JSON label: scan, split JSON into SSCC (sscc) / Batch (lot.number) / Quantity (qty)
+          Link: scan, split URL into Batch (lot) / Best before (exp)
+          Fixed: scan, split by positions into SSCC (1-18) / Batch (19-24) / Part (25-)
+          Short: scan, split by "|" into SSCC / ...
+          SSCC: text
+          Batch: text
+          Part: text
+          Best before: date
+          Weight: number kg
+          Quantity: count 1..99
+          Condition: ok / damaged
+        """;
+
+    [Theory]
+    [InlineData("repeats.json", RepeatsSource)]
+    [InlineData("split.json", SplitSource)]
+    public void ThePhonesTestsReadTheSameChecklist(string file, string source)
     {
-        var path = Path.Combine(Root(), "ui", "src", "lib", "fixtures", "repeats.json");
-        var json = Repeats.ToJson() + "\n";
+        var path = Path.Combine(Root(), "ui", "src", "lib", "fixtures", file);
+        var json = ChecklistParser.Parse(source).Definition!.ToJson() + "\n";
 
         if (!File.Exists(path) || File.ReadAllText(path) != json)
         {
             File.WriteAllText(path + ".received", json);
             Assert.Fail($"{path} is not what the parser writes; compare it with {path}.received and take that over.");
+        }
+    }
+
+    [Fact]
+    public void ThePhoneReadsTheSameGs1Table()
+    {
+        var path = Path.Combine(Root(), "ui", "src", "lib", "gs1.json");
+        var rows = Gs1.All.Select(a =>
+            $"""  {"{"}"ai": "{a.Ai}", "title": "{a.Title}", "kind": "{a.Kind}", "length": {a.Length}, "fixed": {(a.Fixed ? "true" : "false")}{"}"}""");
+        var json = "[\n" + string.Join(",\n", rows) + "\n]\n";
+
+        if (!File.Exists(path) || File.ReadAllText(path) != json)
+        {
+            File.WriteAllText(path + ".received", json);
+            Assert.Fail($"{path} is not the server's GS1 table; compare it with {path}.received and take that over.");
         }
     }
 

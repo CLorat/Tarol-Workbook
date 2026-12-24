@@ -16,6 +16,7 @@
     import PhotoCard from './PhotoCard.svelte';
     import TrailView from './TrailView.svelte';
     import {
+        allItems,
         answered,
         enoughPhotos,
         maxInstances,
@@ -26,6 +27,9 @@
         rows,
         showing,
         showingIn,
+        splitCode,
+        type Split,
+        type SplitError,
         type Asked,
         type Given,
         type Item,
@@ -92,9 +96,12 @@
 
     let pending = $state<string | null>(null);
     let errors = $state<Record<string, string>>({});
+    // what a split scan left for the worker, at the scan's key
+    let notices = $state<Record<string, string>>({});
 
     // key: the answer key (pallet.3.label); false when it wasn't saved (the worker gave no reason, the server refused)
     async function save(key: string, item: Item, value: string, note: string | null): Promise<boolean> {
+        if (item.kind === 'Scan' && item.split) return scanned(key, item, item.split, value);
         let reason: string | null = null;
         if (overwrites(item, answers.get(key), value, note)) {
             reason = await askReason(
@@ -108,6 +115,73 @@
         const others = Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key));
         errors = result && !result.ok ? { ...others, [key]: t(answer.code ?? 'Unexpected') } : others;
         return result?.ok === true;
+    }
+
+    function splitMessage(error: SplitError, split: Split): string {
+        switch (error.kind) {
+            case 'parts':
+                return t(error.rest ? 'run.scanPartsAtLeast' : 'run.scanParts', {
+                    got: error.got,
+                    expected: error.expected,
+                    separator: split.separator ?? '',
+                });
+            case 'unreadable':
+                return t('run.scanUnreadable', { format: t(`split.${error.format}`) });
+            case 'nothing':
+                return t('run.scanNothing', { tags: split.into.flatMap((p) => (p.tag ? [p.tag] : [])).join(', ') });
+            case 'part':
+                return t('run.scanPart', { part: error.part, label: error.label });
+        }
+    }
+
+    // a code that fills other questions: the scan's own answer, then each part; one reason covers every saved answer it changes
+    async function scanned(key: string, item: Item, split: Split, code: string): Promise<boolean> {
+        const others = Object.fromEntries(Object.entries(errors).filter(([k]) => k !== key));
+        notices = Object.fromEntries(Object.entries(notices).filter(([k]) => k !== key));
+        const result = splitCode(definition, key, split, code);
+        if (!result.ok) {
+            errors = { ...others, [key]: splitMessage(result.error, split) };
+            return false;
+        }
+        const writes = [{ key, item, value: code }, ...result.filled].filter(
+            (w) => answers.get(w.key)?.value !== w.value || answers.get(w.key)?.note != null,
+        );
+        const changing = writes.filter((w) => overwrites(w.item, answers.get(w.key), w.value, null));
+        let reason: string | null = null;
+        if (changing.length > 0) {
+            reason = await askReason(changing.map((w) => w.item.label).join(', '));
+            if (reason === null) return false;
+        }
+        pending = key;
+        errors = others;
+        for (const w of writes) {
+            const saved = await answer.run({
+                run: id as RunId,
+                item: w.key,
+                value: w.value,
+                note: null,
+                reason: changing.includes(w) ? reason : null,
+            });
+            if (!saved?.ok) {
+                errors = { ...others, [key]: `${w.item.label}: ${t(answer.code ?? 'Unexpected')}` };
+                pending = null;
+                return w.key !== key;
+            }
+        }
+        pending = null;
+        if (result.left.length > 0)
+            notices = {
+                ...notices,
+                [key]: t('run.scanLeft', { questions: result.left.map((l) => l.item.label).join(', ') }),
+            };
+        return true;
+    }
+
+    // the labels of the questions a split fills
+    function fills(split: Split | undefined): string[] {
+        if (!split) return [];
+        const items = new Map(allItems(definition).map((i) => [i.key, i.label]));
+        return split.into.flatMap((p) => (p.key === undefined ? [] : [items.get(p.key) ?? p.key]));
     }
 
     // the run notes a photo through a reaction, a moment after the photo is stored: read the run again until it has
@@ -311,6 +385,8 @@
                                             disabled={pending !== null}
                                             pending={pending === key}
                                             error={errors[key]}
+                                            notice={notices[key]}
+                                            fills={fills(row.asked.item.split)}
                                             onanswer={(value: string, note: string | null) =>
                                                 save(key, row.asked.item, value, note)}
                                             onclear={() => void remove(key, row.asked.item)}
