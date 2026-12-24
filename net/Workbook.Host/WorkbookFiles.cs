@@ -12,7 +12,7 @@ namespace Workbook.Hosting;
 /// Where the photos are kept: with the data (<see cref="WorkbookStorage"/>). In PostgreSQL every photo is encrypted with a
 /// tenant key, which the master key <c>Tarol:DataProtection:MasterKey</c> (base64, 32 bytes) wraps, and a photo is shown
 /// through a link signed with <c>Tarol:Files:Links:Keys:0</c> (at least 32 characters); both are secrets of the deployment and a
-/// start without them fails. In memory (development, the end-to-end tests) both keys are made at start, as the data is.
+/// start without them fails. In memory (development, the end-to-end tests, <c>Workbook:InMemory</c>) both keys are made at start, as the data is.
 /// </summary>
 public static class WorkbookFiles
 {
@@ -24,16 +24,15 @@ public static class WorkbookFiles
 
     /// <summary>The key store, the file store and the signed links, beside the store <see cref="WorkbookStorage"/> chose.</summary>
     /// <param name="tarol">The Tarol builder (after <c>UseWorkbookStore</c>).</param>
-    /// <param name="connectionString">The PostgreSQL connection string, or <see langword="null"/> for memory.</param>
     /// <param name="configuration">The configuration with the keys.</param>
     /// <returns>The builder.</returns>
-    public static TarolBuilder UseWorkbookFiles(this TarolBuilder tarol, string? connectionString, IConfiguration configuration)
+    public static TarolBuilder UseWorkbookFiles(this TarolBuilder tarol, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(tarol);
         ArgumentNullException.ThrowIfNull(configuration);
         var services = tarol.Services;
         services.Configure<FileLinkOptions>(configuration.GetSection(Links));
-        if (string.IsNullOrEmpty(connectionString))
+        if (tarol.UsesInMemoryStore)
         {
             services.TryAddSingleton<IKeyEncryptionKey>(new ConfiguredKeyEncryptionKey("memory", RandomNumberGenerator.GetBytes(32)));
             services.TryAddSingleton<IKeyStore>(p => new InMemoryKeyStore(p.GetRequiredService<IKeyEncryptionKey>(), p.GetRequiredService<TimeProvider>()));

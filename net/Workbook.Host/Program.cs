@@ -4,30 +4,33 @@ using Workbook.Language;
 using Tarol.Changes;
 using Tarol.Changes.AspNetCore;
 using Tarol.Kernel;
+using Tarol.Operations;
 using Tarol.Queries;
 using Tarol.Sagas;
 using Tarol.Security;
 using Tarol.StronglyTypedId;
 
-// Workbook's host (hand-written). With ConnectionStrings:Workbook the data is kept in PostgreSQL, else in memory
-// (WorkbookStorage); the seed (seed/checklists.json, through the generated WorkbookSeed) is loaded when Workbook:Seed names a
-// file and the store is still empty. Development signs every request in as Workbook:Dev and Staging as the fixed test user
-// Workbook:TestUser (WorkbookSignIn); other environments refuse every call. With Workbook:Ai (ChecklistAi, WorkbookAi), the editor can
-// have an AI write a checklist. The built app, when it is in wwwroot (the
-// container image), is served from the same origin.
+// Workbook's host (hand-written). With ConnectionStrings:Workbook the data is kept in PostgreSQL; without it in memory in
+// Development, and elsewhere the host doesn't start unless Workbook:InMemory allows it (WorkbookStorage, W-34); the seed
+// (seed/checklists.json, through the generated WorkbookSeed) is loaded when Workbook:Seed names a file and the store is still
+// empty. Development signs every request in as Workbook:Dev and Staging as the fixed test user Workbook:TestUser
+// (WorkbookSignIn); other environments refuse every call. With Workbook:Ai (ChecklistAi, WorkbookAi), the editor can have an
+// AI write a checklist. The built app, when it is in wwwroot (the container image), is served from the same origin.
 var builder = WebApplication.CreateSlimBuilder(args);
-var database = builder.Configuration.GetConnectionString(WorkbookStorage.ConnectionName);
 var tarol = builder.Services.AddTarol(Workbook.GeneratedModule.Module.With(new SecurityModule(WorkbookSecurity.Map)))
     // a photo is noted on its run by a reaction (RunPhoto.PhotoAdded -> NotePhoto): the store writes the outbox, the worker runs it
     .WithReactions(Workbook.GeneratedReactions.Set)
-    .UseWorkbookStore(database)
-    .UseWorkbookFiles(database, builder.Configuration)
+    // writing the OpenAPI document keeps no data: that run needs no database and no permission
+    .UseWorkbookStore(builder.Configuration, builder.Environment, allowInMemory: args is ["openapi", _])
+    .UseWorkbookFiles(builder.Configuration)
     .AddReactionWorker()
     .AddProjections(p => p.AddModules())
     .AddSecurity(roles => { })
     // a checklist holds 100,000 characters (ChecklistSource): 6 bytes each at worst in JSON (a control character as \u0001),
     // so 1 MiB carries the longest; Tarol's default of 64 KiB refused a long checklist's draft with 413 (e2e/limits.spec.ts)
-    .AddEndpoints(o => o.MaxBody = WorkbookLimits.MaxBody);
+    .AddEndpoints(o => o.MaxBody = WorkbookLimits.MaxBody)
+    // /health/live, /health/ready and /health/tarol (MapTarolHealth), after the store and the other parts, as it reads them
+    .AddOperations();
 builder.Services.AddWorkbookSignIn(builder.Environment, builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddChecklistAi(builder.Configuration);
@@ -48,6 +51,9 @@ app.UseAuthorization();
 app.MapOpenApi();
 app.MapModules();
 app.MapTarolMe("/api/me");
+// anonymous whatever the sign-in, so the image's health check passes in Production too (W-34); the host listens only once
+// the seed is in
+app.MapTarolHealth();
 // the preview, the language, the AI draft and the PDF are operations, mapped by MapModules (model/operations.tarol)
 app.MapRunsElsewhere();
 
@@ -66,7 +72,7 @@ if (args is ["openapi", var file])
 
 if (app.Configuration["Workbook:Seed"] is { Length: > 0 } seed)
 {
-    // before the host listens, so /api/me answering means the data is in; into an empty store only, so a restart or a new
+    // before the host listens, so /health/ready (and /api/me) answering means the data is in; into an empty store only, so a restart or a new
     // image keeps what was entered
     if (!await WorkbookSeed.RunIfEmpty(app.Services, seed, (Id<ITenant>)WorkbookSignIn.SeedTenant(app.Services), app.Lifetime.ApplicationStopping))
         app.Logger.LogInformation("The store holds data; the seed {Seed} is not loaded", seed);
