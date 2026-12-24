@@ -50,8 +50,17 @@ test('a worker fills in a checklist on a phone and downloads the PDF', async ({ 
     await expect(page.getByRole('link', { name: /MÜ-88213/ })).toBeVisible();
     await page.getByLabel('Find a checklist').fill('standard');
     await page.getByRole('button', { name: /Inbound – standard/ }).click();
-    // a hand scanner types the reference and Enter: the Enter moves on to the name instead of starting half filled
+    // the checklist says what its reference looks like: the form shows it and refuses another
+    await expect(
+        page.getByText('Scan it from the delivery note or type it: LS-, the year and five digits.'),
+    ).toBeVisible();
     await page.getByLabel('Delivery note or reference').fill('LS-E2E-1');
+    await page.getByLabel('Your name').fill('Kim');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('alert')).toHaveText('This doesn’t fit: LS-, the year and five digits.');
+    await page.screenshot({ path: 'test-results/phone-reference-refused.png' });
+    // a hand scanner types the reference and Enter: the Enter moves on to the name instead of starting half filled
+    await page.getByLabel('Delivery note or reference').fill('LS-2026-00001');
     await page.getByLabel('Delivery note or reference').press('Enter');
     await expect(page.getByLabel('Your name')).toBeFocused();
     await page.getByLabel('Your name').fill('Sam Example');
@@ -109,7 +118,7 @@ test('a worker fills in a checklist on a phone and downloads the PDF', async ({ 
     const download = page.waitForEvent('download');
     await page.getByRole('link', { name: 'Download PDF' }).click();
     const pdf = await download;
-    expect(pdf.suggestedFilename()).toMatch(/^ls-e2e-1.*\.pdf$/);
+    expect(pdf.suggestedFilename()).toMatch(/^ls-2026-00001.*\.pdf$/);
 });
 
 test('a changed answer needs a reason, replaces the earlier one and survives a reload', async ({ page }) => {

@@ -6,8 +6,9 @@
 -->
 <script lang="ts">
     import { Button, getMessages, ScanInput, Spinner, TextField } from '@clorat/tarol-design';
-    import { action, list } from '@clorat/tarol-svelte';
-    import { requests, type ChecklistId, type ChecklistsRow, type RunsRow } from './api';
+    import { action, list, query } from '@clorat/tarol-svelte';
+    import { requests, type ChecklistDetails, type ChecklistId, type ChecklistsRow, type RunsRow } from './api';
+    import { fits, parseDefinition, problems, textRules } from './checklist';
 
     const t = getMessages();
     const nameKey = 'workbook.name';
@@ -20,6 +21,18 @@
     let chosen = $state<ChecklistsRow | null>(null);
     let reference = $state('');
     let performedBy = $state(readName());
+    let wrong = $state<string | null>(null);
+
+    // what the chosen checklist says its reference looks like (Reference is like "LS-99999"): the server refuses another
+    const details = query<ChecklistDetails>(() =>
+        chosen ? requests.checklistDetails({ checklist: chosen.id as ChecklistId }) : null,
+    );
+    const wanted = $derived(
+        details.value?.definition ? parseDefinition(details.value.definition).reference : undefined,
+    );
+    const rules = $derived(wanted ? textRules(wanted) : []);
+    // the reference as it is sent: in capitals when the checklist says so
+    const sent = $derived(wanted?.capitals ? reference.trim().toUpperCase() : reference.trim());
 
     const shown = $derived.by(() => {
         const words = filter.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -40,6 +53,7 @@
     function choose(row: ChecklistsRow): void {
         chosen = row;
         reference = '';
+        wrong = null;
         start.reset();
         scrollTo({ top: 0 });
     }
@@ -47,9 +61,16 @@
     async function go(event: SubmitEvent): Promise<void> {
         event.preventDefault();
         if (!chosen) return;
+        wrong = null;
+        if (wanted && !fits(wanted, sent)) {
+            wrong = problems(wanted, sent).includes('check')
+                ? t('run.invalidCheck')
+                : t('run.invalidText', { rules: rules.join(', ') });
+            return;
+        }
         const result = await start.run({
             checklist: chosen.id as ChecklistId,
-            reference: reference.trim(),
+            reference: sent,
             performedBy: performedBy.trim(),
         });
         if (result?.ok) {
@@ -78,7 +99,9 @@
             <ScanInput
                 id="start-reference"
                 label={t('start.reference')}
-                hint={t('start.referenceHint')}
+                hint={rules.length > 0
+                    ? t('start.referenceRules', { rules: rules.join(', ') })
+                    : t('start.referenceHint')}
                 bind:value={reference}
                 required
                 autocomplete="off"
@@ -91,7 +114,8 @@
                 required
                 autocomplete="name"
             />
-            {#if start.code}<p class="error" role="alert">{t(start.code)}</p>{/if}
+            {#if wrong}<p class="error" role="alert">{wrong}</p>
+            {:else if start.code}<p class="error" role="alert">{t(start.code)}</p>{/if}
             <div class="buttons">
                 <Button type="submit" loading={start.pending} disabled={!reference.trim() || !performedBy.trim()}>
                     {t('start.go')}

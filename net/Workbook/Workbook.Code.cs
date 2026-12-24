@@ -7,6 +7,11 @@ namespace Workbook;
 public static partial class WorkbookRules
 {
     // an item's answer key: its key, with the repeats' instances before it (pallet.3.label; ChecklistAnswers.Resolve)
+    // a checklist that says nothing (or was never published) takes any reference
+    public static partial bool ReferenceFits(string definition, Reference reference) =>
+        definition.Length == 0 || ChecklistDefinition.FromJson(definition).Reference is not { } wanted
+        || ChecklistAnswers.Fits(wanted, reference.Value);
+
     public static partial bool HasItem(string definition, ItemKey item) =>
         ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is not null;
 

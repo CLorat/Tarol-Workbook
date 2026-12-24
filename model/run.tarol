@@ -75,6 +75,7 @@ aggregate Run {
   error ChecklistNotPublished conflict en "Only a published checklist can be filled in."
   error UnknownItem invalid en "The checklist has no such item."
   error AnswerInvalid invalid en "This answer doesn't fit the item."
+  error ReferenceInvalid invalid en "This reference doesn't look as the checklist says."
   error NoteRequired invalid en "The answer is a deviation: say what happened in a note."
   error ReasonRequired invalid en "The answer was saved already: say why it changes."
   error Incomplete conflict en "Some required items are not answered yet, or a deviation has no note."
@@ -119,6 +120,7 @@ command StartRun creates Run {
   label en "Start checklist"
   reads Checklist at input.checklist
   guard isPublished: Checklist.state == Published raises ChecklistNotPublished
+  guard referenceFits: referenceFits(Checklist.definition, input.reference) raises ReferenceInvalid at reference
   emits Started {
     checklist <- input.checklist  title <- Checklist.title  customer <- Checklist.customer  checklistVersion <- Checklist.currentVersion
     definition <- Checklist.definition  reference <- input.reference  performedBy <- input.performedBy
@@ -173,6 +175,9 @@ command CancelRun on Run {
   emits Cancelled { cancelReason <- input.reason  cancelledBy <- currentUser  cancelledAt <- now }
 }
 
+/// Whether the delivery's reference looks as the checklist says (Reference is like "LS-99999"); any does when it says nothing
+/// (ChecklistAnswers).
+rule referenceFits(definition: Text, reference: Reference) -> Bool implemented in code
 /// Whether the checklist has the item (ChecklistLanguage).
 rule hasItem(definition: Text, item: ItemKey) -> Bool implemented in code
 /// Whether the value is an answer the item takes: a number for a number, one of the options for a choice (ChecklistLanguage).

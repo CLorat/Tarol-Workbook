@@ -135,6 +135,21 @@ saves.
   escape only special characters (`\.`, `\(`), never letters or `-`.
 * A comma inside the quotes or the brackets belongs to the pattern or its meaning.
 
+## The reference on the start form
+
+Before a run starts, the worker types or scans the delivery's reference. A line of its own, not indented, says what it looks
+like:
+
+```
+Reference is pattern "LS-[0-9]{4}-[0-9]{5}" (LS-, the year and five digits)
+```
+
+It takes what a text takes (*What a text looks like*): `like "MÜ-99999"`, `pattern "…" (what it means)`, a length
+(`Reference is text 6..12`), `check GS1`, `digits`, `capitals`, or `scan Code 128` for the camera. The start form shows the
+rule and refuses another reference, and so does the server; nothing is only expected, as a run without its reference can't
+start. Once per checklist; without the line any reference goes. A question called Reference (`Reference: text`) stays a
+question.
+
 ## Deviations
 
 A deviation is an answer outside the range, the expected answers, the expected days or the expected format, a unique

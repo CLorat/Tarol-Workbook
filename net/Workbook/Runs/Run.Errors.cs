@@ -16,6 +16,9 @@ public static class RunErrors
     /// <summary>This answer doesn't fit the item.</summary>
     public const string AnswerInvalid = "Run.AnswerInvalid";
 
+    /// <summary>This reference doesn't look as the checklist says.</summary>
+    public const string ReferenceInvalid = "Run.ReferenceInvalid";
+
     /// <summary>The answer is a deviation: say what happened in a note.</summary>
     public const string NoteRequired = "Run.NoteRequired";
 

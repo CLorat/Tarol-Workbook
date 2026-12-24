@@ -106,6 +106,7 @@ export const en: Readonly<Record<string, string>> = {
   "Run.Incomplete": "Some required items are not answered yet, or a deviation has no note.",
   "Run.NoteRequired": "The answer is a deviation: say what happened in a note.",
   "Run.ReasonRequired": "The answer was saved already: say why it changes.",
+  "Run.ReferenceInvalid": "This reference doesn't look as the checklist says.",
   "Run.RunClosed": "The checklist is completed or cancelled and can't be changed.",
   "Run.UnknownItem": "The checklist has no such item.",
   "RunPhoto.NotAPhotoQuestion": "The checklist asks no photo here, or it has all the photos it takes.",

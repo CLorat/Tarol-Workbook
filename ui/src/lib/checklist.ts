@@ -87,6 +87,8 @@ export interface Section {
 
 export interface Definition {
     sections: Section[];
+    /** What the delivery's reference on the start form looks like (`Reference is like "LS-99999"`); none: any. */
+    reference?: Item;
 }
 
 export interface Diagnostic {
