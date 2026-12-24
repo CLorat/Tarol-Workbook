@@ -13,8 +13,6 @@
         type ChecklistId,
         type ChecklistsRow,
         type RunsRow,
-        type ValueListsId,
-        type ValueListsIndexRow,
         type ValueListsView,
     } from './api';
     import { fits, parseDefinition, problems, readLists, textRules, withValues } from './checklist';
@@ -25,10 +23,8 @@
     const checklists = list<ChecklistsRow>(() => requests.checklists({ state: 'Published', limit: 200 }));
     const open = list<RunsRow>(() => requests.runs({ state: 'InProgress', limit: 50 }));
     const start = action(requests.startRun);
-    // the warehouse's value lists (W-27): a run copies the values it needs when it starts; the seed creates them
-    const valueLists = list<ValueListsIndexRow>(() => requests.valueListsIndex({ limit: 1 }));
-    const listsId = $derived(valueLists.items[0]?.id as ValueListsId | undefined);
-    const listsView = query<ValueListsView>(() => (listsId ? requests.valueListsView({ valueLists: listsId }) : null));
+    // the tenant's value lists (W-27, W-33): a run copies the values it needs when it starts, and the server reads them itself
+    const listsView = query<ValueListsView>(() => requests.valueListsView());
     const named = $derived(readLists(listsView.value?.source ?? '').lists);
 
     let filter = $state('');
@@ -77,10 +73,6 @@
         event.preventDefault();
         if (!chosen) return;
         wrong = null;
-        if (!listsId) {
-            wrong = t('start.noLists');
-            return;
-        }
         if (wanted && !fits(wanted, sent)) {
             const found = problems(wanted, sent);
             wrong = found.includes('check')
@@ -94,7 +86,6 @@
             checklist: chosen.id as ChecklistId,
             reference: sent,
             performedBy: performedBy.trim(),
-            lists: listsId,
         });
         if (result?.ok) {
             try {
@@ -138,7 +129,12 @@
                 autocomplete="name"
             />
             {#if wrong}<p class="error" role="alert">{wrong}</p>
-            {:else if start.code}<p class="error" role="alert">{t(start.code)}</p>{/if}
+            {:else if start.code}
+                <!-- no value lists yet: the server's ValueLists.NotFound, in the app's words -->
+                <p class="error" role="alert">
+                    {start.code === 'ValueLists.NotFound' ? t('start.noLists') : t(start.code)}
+                </p>
+            {/if}
             <div class="buttons">
                 <Button type="submit" loading={start.pending} disabled={!reference.trim() || !performedBy.trim()}>
                     {t('start.go')}

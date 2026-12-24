@@ -2,10 +2,9 @@
   "$schema": "../net/Workbook/Workbook.seed.schema.json",
   "steps": [
     {
-      "CreateValueLists": {
+      "SaveValueLists": {
         "source": "# Carriers\nDHL Freight\nDB Schenker\nDachser\nKühne + Nagel\nRhenus\n\n# Docks\nDock 1\nDock 2\nDock 3\nDock 4\n"
-      },
-      "as": "lists"
+      }
     },
     {
       "CreateChecklist": {
@@ -133,8 +132,7 @@
       "StartRun": {
         "checklist": "standard",
         "reference": "LS-2026-04711",
-        "performedBy": "Kim Berger",
-        "lists": "lists"
+        "performedBy": "Kim Berger"
       },
       "as": "run1"
     },
@@ -233,8 +231,7 @@
       "StartRun": {
         "checklist": "chilled",
         "reference": "MÜ-88213",
-        "performedBy": "Deniz Aydin",
-        "lists": "lists"
+        "performedBy": "Deniz Aydin"
       },
       "as": "run2"
     },
@@ -256,8 +253,7 @@
       "StartRun": {
         "checklist": "returns",
         "reference": "RN-2026-118",
-        "performedBy": "Kim Berger",
-        "lists": "lists"
+        "performedBy": "Kim Berger"
       },
       "as": "run3"
     },
@@ -362,8 +358,7 @@
       "StartRun": {
         "checklist": "outbound",
         "reference": "TO-2026-0815",
-        "performedBy": "Deniz Aydin",
-        "lists": "lists"
+        "performedBy": "Deniz Aydin"
       },
       "as": "run4"
     },

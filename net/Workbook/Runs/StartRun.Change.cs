@@ -2,7 +2,8 @@
 namespace Workbook;
 
 [Endpoint("POST /api/runs")]
-public sealed partial record StartRun([Read] Id<Checklist> Checklist, [Read] Id<ValueLists> Lists, Reference Reference, PersonName PerformedBy) : ICreation<Run>, IValidatable
+[Reads<ValueLists>]
+public sealed partial record StartRun([Read] Id<Checklist> Checklist, Reference Reference, PersonName PerformedBy) : ICreation<Run>, IValidatable
 {
     public Result<Run> Execute(ChangeContext context) => Run.StartRun(Checklist, Reference, PerformedBy, context.Read<Checklist>(), context.Read<ValueLists>(), context.Operation.Actor.Id, context.Now);
 }

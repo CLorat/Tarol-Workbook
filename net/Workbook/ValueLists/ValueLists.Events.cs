@@ -3,6 +3,14 @@ namespace Workbook;
 
 public partial class ValueLists
 {
+    /// <summary>The tenant's instance was started (its first event).</summary>
+    public sealed record Started : Event;
+    private void On(Started e)
+    {
+        // changes no state: the event is the record of what happened
+    }
+
+    /// <summary>How the lists began while they were an aggregate with an id of its own (until W-33). Stored, so kept: nothing raises it.</summary>
     public sealed record ListsCreated(ValueListsSource Source, string Names, int ListCount, int ValueCount, Option<DateTimeOffset> SavedAt, Option<string> SavedBy) : Event;
     private void On(ListsCreated e)
     {

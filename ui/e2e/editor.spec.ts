@@ -124,3 +124,32 @@ test('an admin keeps the value lists, and a run takes its carrier from them', as
     await expect(dock.getByText('Deviation: expected a value of Docks. Say what happened.')).toBeVisible();
     await dock.screenshot({ path: 'test-results/phone-expected-list.png' });
 });
+
+test('without value lists the start form says who adds them', async ({ page }) => {
+    // the answer of a host whose tenant never saved its lists (recorded from an unseeded host); the seeded one has them
+    await page.route('**/api/runs', (route) =>
+        route.request().method() === 'POST'
+            ? route.fulfill({
+                  status: 422,
+                  contentType: 'application/problem+json',
+                  body: JSON.stringify({
+                      type: 'https://tools.ietf.org/html/rfc9110#section-15.5.23',
+                      status: 422,
+                      title: 'ValueLists.NotFound',
+                      code: 'ValueLists.NotFound',
+                      detail: 'ValueLists',
+                  }),
+              })
+            : route.continue(),
+    );
+    await page.goto('/#/start');
+    await page.getByLabel('Find a checklist').fill('Outbound');
+    await page.getByRole('button', { name: /Outbound – loading a truck/ }).click();
+    await page.getByLabel('Delivery note or reference').fill('TO-E2E-NONE');
+    await page.getByLabel('Your name').fill('Sam Example');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+        'The value lists are missing; an admin saves them under Value lists.',
+    );
+    await page.screenshot({ path: 'test-results/start-no-lists.png', fullPage: true });
+});
