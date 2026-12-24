@@ -1856,8 +1856,12 @@
         "x-tarol-kind": "change",
         "x-tarol-errors": [
           "Auth.Forbidden",
+          "Checklist.ChecklistRetired",
+          "Checklist.DraftInvalid",
           "Checklist.NotFound",
+          "Checklist.NothingToPublish",
           "Checklist.TitleTaken",
+          "ChecklistState.NotAllowed",
           "Idempotency.DuplicateKey",
           "Idempotency.KeyReused",
           "Stream.VersionConflict"

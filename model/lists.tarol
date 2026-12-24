@@ -24,9 +24,10 @@ aggregate ValueLists {
 command CreateValueLists creates ValueLists {
   source: ValueListsSource
   label en "Create the value lists"
-  guard valid: listsValid(input.source) raises ListsInvalid
+  let text = readLists(input.source)
+  guard valid: text.valid raises ListsInvalid
   emits ListsCreated {
-    source <- input.source  names <- listNames(input.source)  listCount <- listCount(input.source)  valueCount <- valueCount(input.source)
+    source <- input.source  names <- text.names  listCount <- text.listCount  valueCount <- text.valueCount
     savedAt <- now  savedBy <- currentUser
   }
 }
@@ -35,21 +36,20 @@ command SaveValueLists on ValueLists {
   source: ValueListsSource
   label en "Save lists"
   skip when source == input.source
-  guard valid: listsValid(input.source) raises ListsInvalid
+  let text = readLists(input.source)
+  guard valid: text.valid raises ListsInvalid
   emits ListsSaved {
-    source <- input.source  names <- listNames(input.source)  listCount <- listCount(input.source)  valueCount <- valueCount(input.source)
+    source <- input.source  names <- text.names  listCount <- text.listCount  valueCount <- text.valueCount
     savedAt <- now  savedBy <- currentUser
   }
 }
 
-/// Whether the lists' text is valid: every value under a `# Name` heading, no name twice, no list without values (ValueListsText).
-rule listsValid(source: ValueListsSource) -> Bool implemented in code
-/// The lists' names in their order, joined with ", " (ValueListsText).
-rule listNames(source: ValueListsSource) -> String implemented in code
-/// How many lists the text has (ValueListsText).
-rule listCount(source: ValueListsSource) -> Int implemented in code
-/// How many values the text has, in all lists (ValueListsText).
-rule valueCount(source: ValueListsSource) -> Int implemented in code
+/// What the lists' text says: whether it is valid (every value under a `# Name` heading, no name twice, no list without
+/// values), the names in their order joined with ", ", how many lists and how many values in all.
+record ListsRead { valid: Bool  names: String  listCount: Int  valueCount: Int }
+
+/// Reads the lists' text (ValueListsText), once per command.
+rule readLists(source: ValueListsSource) -> ListsRead implemented in code
 
 view ValueListsView of ValueLists {
   shows source, names, listCount, valueCount, savedAt, savedBy

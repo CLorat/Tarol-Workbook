@@ -21,16 +21,18 @@ public partial class ValueLists : AggregateRoot<ValueLists>
 
     public static Result<ValueLists> CreateValueLists(ValueListsSource source, string actor, DateTimeOffset now)
     {
-        if (!WorkbookRules.ListsValid(source)) return Error.UnprocessableEntity(ValueListsErrors.ListsInvalid);
+        var text = WorkbookRules.ReadLists(source);
+        if (!text.Valid) return Error.UnprocessableEntity(ValueListsErrors.ListsInvalid);
         var valueLists = new ValueLists(Id<ValueLists>.New(now));
-        valueLists.Raise(new ListsCreated(source, WorkbookRules.ListNames(source), WorkbookRules.ListCount(source), WorkbookRules.ValueCount(source), now, actor));
+        valueLists.Raise(new ListsCreated(source, text.Names, text.ListCount, text.ValueCount, now, actor));
         return valueLists;
     }
 
     public Result SaveValueLists(ValueListsSource source, string actor, DateTimeOffset now)
     {
         if (Source == source) return Result.Success();
-        if (!WorkbookRules.ListsValid(source)) return Error.UnprocessableEntity(ValueListsErrors.ListsInvalid);
-        return Raise(new ListsSaved(source, WorkbookRules.ListNames(source), WorkbookRules.ListCount(source), WorkbookRules.ValueCount(source), now, actor));
+        var text = WorkbookRules.ReadLists(source);
+        if (!text.Valid) return Error.UnprocessableEntity(ValueListsErrors.ListsInvalid);
+        return Raise(new ListsSaved(source, text.Names, text.ListCount, text.ValueCount, now, actor));
     }
 }

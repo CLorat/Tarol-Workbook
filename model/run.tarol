@@ -123,12 +123,14 @@ command StartRun creates Run {
   reads Checklist at input.checklist
   // the tenant's value lists (W-27); one, created by the seed
   reads ValueLists at input.lists
+  // the published definition with the values of its lists, as the run keeps it
+  let withValues = withLists(Checklist.definition, ValueLists.source)
   guard isPublished: Checklist.state == Published raises ChecklistNotPublished
   guard listsKnown: listsKnown(Checklist.definition, ValueLists.source) raises ListMissing
-  guard referenceFits: referenceFits(withLists(Checklist.definition, ValueLists.source), input.reference) raises ReferenceInvalid at reference
+  guard referenceFits: referenceFits(withValues, input.reference) raises ReferenceInvalid at reference
   emits Started {
     checklist <- input.checklist  title <- Checklist.title  customer <- Checklist.customer  checklistVersion <- Checklist.currentVersion
-    definition <- withLists(Checklist.definition, ValueLists.source)  reference <- input.reference  performedBy <- input.performedBy
+    definition <- withValues  reference <- input.reference  performedBy <- input.performedBy
     startedBy <- currentUser  startedAt <- now
   }
 }

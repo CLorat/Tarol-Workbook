@@ -3,6 +3,8 @@ namespace Workbook;
 
 /// <summary>The JSON types of Workbook: events, stored state, inputs, views, rows.</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true, GenerationMode = JsonSourceGenerationMode.Metadata)]
+[JsonSerializable(typeof(ParsedDraft))]
+[JsonSerializable(typeof(ListsRead))]
 [JsonSerializable(typeof(PhotoOf))]
 [JsonSerializable(typeof(TrailEntry))]
 [JsonSerializable(typeof(Answer))]

@@ -57,8 +57,19 @@ public partial class Checklist : AggregateRoot<Checklist>
         return Raise(new DraftSaved(draft));
     }
 
-    /// <summary>Reads the draft with the checklist language's parser and publishes it as the next version (ChecklistLanguage).</summary>
-    public partial Result PublishChecklist(DateTimeOffset now);
+    /// <summary>
+    /// Reads the draft with the checklist language's parser and publishes it as the next version; a retired checklist is refused
+    /// (frozen), and so is a draft that is the published version already.
+    /// </summary>
+    public Result PublishChecklist(DateTimeOffset now)
+    {
+        if (State is ChecklistState.Retired) return Error.Conflict(ChecklistErrors.ChecklistRetired);
+        if (State is not (ChecklistState.Draft or ChecklistState.Published)) return Error.Conflict("ChecklistState.NotAllowed", $"{State} -> Published");
+        var parsed = WorkbookRules.ParseDraft(Draft);
+        if (PublishedSource.IsSome && PublishedSource.GetValueOrThrow() == Draft) return Error.Conflict(ChecklistErrors.NothingToPublish);
+        if (parsed.Definition.IsNone) return Error.UnprocessableEntity(ChecklistErrors.DraftInvalid);
+        return Raise(new Published(CurrentVersion + 1, Draft, parsed.Definition.GetValueOrThrow(), parsed.ItemCount, now));
+    }
 
     public Result RetireChecklist()
     {

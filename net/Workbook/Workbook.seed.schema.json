@@ -229,7 +229,7 @@
             "additionalProperties": false
           },
           {
-            "description": "Reads the draft with the checklist language's parser and publishes it as the next version (ChecklistLanguage).",
+            "description": "Reads the draft with the checklist language's parser and publishes it as the next version; a retired checklist is refused (frozen), and so is a draft that is the published version already.",
             "type": "object",
             "properties": {
               "PublishChecklist": {
