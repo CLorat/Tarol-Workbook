@@ -189,7 +189,7 @@ test('a repeat asks per carton, and an answer shows a whole section with rows th
     await page.getByRole('link', { name: 'Download PDF' }).click();
     await (await download).saveAs('test-results/returns.pdf');
     const withChanges = page.waitForEvent('download');
-    await page.getByRole('link', { name: 'PDF with changes and audit trail' }).click();
-    expect((await withChanges).suggestedFilename()).toMatch(/-with-changes\.pdf$/);
-    await (await withChanges).saveAs('test-results/returns-with-changes.pdf');
+    await page.getByRole('link', { name: 'PDF with audit trail' }).click();
+    expect((await withChanges).suggestedFilename()).toMatch(/-with-audit-trail\.pdf$/);
+    await (await withChanges).saveAs('test-results/returns-with-audit-trail.pdf');
 });

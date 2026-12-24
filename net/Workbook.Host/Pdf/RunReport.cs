@@ -47,20 +47,20 @@ public static class RunReport
     /// <param name="run">The run as its view shows it.</param>
     /// <param name="zone">The time zone of the report's times.</param>
     /// <param name="photos">The photos of each answer key, oldest first; none when left out.</param>
-    /// <param name="changes">With the changes (GxP): earlier answers struck through with their reasons, and the audit trail.</param>
+    /// <param name="trail">Whether it ends with the audit trail; earlier answers, struck through with their reasons, are always in it.</param>
     /// <returns>The PDF's bytes.</returns>
     public static byte[] Write(RunDetails run, TimeZoneInfo zone, IReadOnlyDictionary<string, IReadOnlyList<byte[]>>? photos = null,
-        bool changes = false)
+        bool trail = false)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var content = RunReportContent.From(run, zone, photos, changes);
+        var content = RunReportContent.From(run, zone, photos, trail);
         var stamp = run.CompletedAt.GetValueOrDefault(run.StartedAt);
         return Document
             .Create(document => document.Page(page => Page(page, content)))
             .WithMetadata(new DocumentMetadata
             {
                 Title = $"{run.Title.Value} – {run.Reference.Value}",
-                Subject = changes ? "Filled-in checklist with changes and audit trail" : "Filled-in checklist",
+                Subject = trail ? "Filled-in checklist with audit trail" : "Filled-in checklist",
                 Author = run.PerformedBy.Value,
                 Creator = "Tarol Workbook",
                 Producer = "Tarol Workbook",
