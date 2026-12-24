@@ -49,11 +49,12 @@ public static class RunReport
     /// <param name="photos">The photos of each answer key, oldest first; none when left out.</param>
     /// <param name="trail">Whether it ends with the audit trail; earlier answers, struck through with their reasons, are always in it.</param>
     /// <returns>The PDF's bytes.</returns>
+    /// <param name="elsewhere">For answers of <c>unique across runs</c> questions: the other runs that gave them.</param>
     public static byte[] Write(RunDetails run, TimeZoneInfo zone, IReadOnlyDictionary<string, IReadOnlyList<byte[]>>? photos = null,
-        bool trail = false)
+        bool trail = false, IReadOnlyDictionary<string, IReadOnlyList<OtherRun>>? elsewhere = null)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var content = RunReportContent.From(run, zone, photos, trail);
+        var content = RunReportContent.From(run, zone, photos, trail, elsewhere);
         var stamp = run.CompletedAt.GetValueOrDefault(run.StartedAt);
         return Document
             .Create(document => document.Page(page => Page(page, content)))

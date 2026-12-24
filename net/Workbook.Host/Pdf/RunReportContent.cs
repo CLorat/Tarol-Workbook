@@ -66,8 +66,9 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
     /// <param name="trail">Whether the report ends with the audit trail. Earlier answers, struck through with why they changed, are
     /// always in it (GxP: a correction never hides what it corrects).</param>
     /// <returns>The content.</returns>
+    /// <param name="elsewhere">For answers of <c>unique across runs</c> questions: the other runs that gave them (W-26).</param>
     public static RunReportContent From(RunDetails run, TimeZoneInfo zone, IReadOnlyDictionary<string, IReadOnlyList<byte[]>>? photos = null,
-        bool trail = false)
+        bool trail = false, IReadOnlyDictionary<string, IReadOnlyList<OtherRun>>? elsewhere = null)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(zone);
@@ -139,14 +140,14 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
                     (item.Kind == ItemKind.Repeat ? $"{char.ToUpperInvariant(item.Repeat!.Noun[0])}{item.Repeat.Noun[1..]} rows added" : item.Label) + (item.Optional ? " (optional)" : ""),
                     answer is null ? "—" : Shown(item, answer.Value.Value),
                     answer is not null,
-                    answer is { Deviation: true }
+                    Flags(answer is { Deviation: true }
                         ? ChecklistAnswers.DuplicateOf(definition, given, asked.Key, answer.Value.Value) is { } first
                             ? $"DEVIATION (the same as in {Where(definition, first)})"
                             : ChecklistAnswers.DiffersFrom(definition, given, asked.Key, answer.Value.Value) is { } other
                                 && ChecklistAnswers.Resolve(definition, other) is { } otherItem
                                 ? $"DEVIATION (not the same as {otherItem.Label}: {Shown(otherItem, answers[other].Value.Value)})"
                                 : "DEVIATION" + Expected(item, ChecklistAnswers.DayOf(run.StartedAt))
-                        : null,
+                        : null, answer is null ? null : elsewhere?.GetValueOrDefault(asked.Key)),
                     NoteOf(answer),
                     answer is null ? (item.Optional || item.Kind == ItemKind.Repeat ? "not answered (optional)" : "not answered") : $"{Time(answer.At)} · {answer.By}",
                     Changes: withdrawn.GetValueOrDefault(asked.Key)));
@@ -263,6 +264,11 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
         ItemKind.ManyOf => string.Join(", ", ChecklistAnswers.Many(value)),
         _ => value,
     };
+
+    // the deviation, then the other runs that gave a unique-across-runs answer: "ALSO IN RUN TO-2026-0815 (2026-12-20, Kim)"
+    private static string? Flags(string? deviation, IReadOnlyList<OtherRun>? others) => others is not { Count: > 0 } ? deviation
+        : string.Join("; ", new[] { deviation }.Concat(others.Select(o =>
+            $"ALSO IN RUN {o.Reference} ({o.StartedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}, {o.PerformedBy})")).OfType<string>());
 
     private static string? Day(string? bound, DateOnly day) =>
         bound is null ? null : ChecklistAnswers.DayBound(bound, day)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

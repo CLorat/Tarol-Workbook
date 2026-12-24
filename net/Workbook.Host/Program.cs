@@ -51,6 +51,7 @@ app.MapTarolMe("/api/me");
 app.MapChecklistPreview();
 app.MapChecklistAi();
 app.MapRunPdf();
+app.MapRunsElsewhere();
 
 if (args is ["openapi", var file])
 {

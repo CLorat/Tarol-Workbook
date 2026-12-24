@@ -31,6 +31,7 @@
         fills = [],
         duplicate,
         differs,
+        elsewhere,
         day,
         onanswer,
         onclear,
@@ -50,6 +51,8 @@
         duplicate?: ((value: string) => string | undefined) | undefined;
         /** For a `same as` pair: the other answer given earlier that this one differs from ("SSCC: 3401…"), or undefined. */
         differs?: ((value: string) => string | undefined) | undefined;
+        /** For a `unique across runs` question: the other run that gave this answer ("Run TO-1 (2026-12-20, Kim)"), asked of the server. */
+        elsewhere?: ((value: string) => Promise<string | undefined>) | undefined;
         /** The run's day (yyyy-mm-dd), from which a date's range counts. */
         day?: string | undefined;
         /** Saves the answer: whether it was saved (not when no reason was given for a change, or the server refused). */
@@ -76,6 +79,11 @@
         }
     });
 
+    // a refusal is about what was saved: typing again takes it away
+    $effect(() => {
+        if (draft.length >= 0) invalid = null;
+    });
+
     const range = $derived(expected(item, day));
     const rules = $derived(textRules(item));
     // the value the draft stands for, in the API's form, or null when it is none yet
@@ -88,11 +96,35 @@
         }
         return draft === '' ? null : draft;
     });
-    // a deviation: outside what the item expects, or (unique) an earlier instance's answer
+    // what the server said about another run with this answer (unique across runs), for the value it was asked about
+    let seen = $state<{ value: string; where: string | undefined } | null>(null);
+    async function look(chosen: string): Promise<string | undefined> {
+        if (!elsewhere) return undefined;
+        if (seen?.value === chosen) return seen.where;
+        const where = await elsewhere(chosen);
+        seen = { value: chosen, where };
+        return where;
+    }
+    // asked while the worker types, a moment after the last key
+    $effect(() => {
+        const chosen = value;
+        if (!elsewhere || chosen === null || !fits(item, chosen) || seen?.value === chosen) return;
+        const timer = setTimeout(() => void look(chosen), 300);
+        return () => {
+            clearTimeout(timer);
+        };
+    });
+    const before = $derived(value !== null && seen?.value === value ? seen.where : undefined);
+
+    // a deviation: outside what the item expects, (unique) an earlier instance's answer, not the same as its pair, or (on the
+    // phone only: the server can't know it in the change) another run's answer
     function deviating(chosen: string): boolean {
         return (
             fits(item, chosen) &&
-            (deviates(item, chosen, day) || duplicate?.(chosen) !== undefined || differs?.(chosen) !== undefined)
+            (deviates(item, chosen, day) ||
+                duplicate?.(chosen) !== undefined ||
+                differs?.(chosen) !== undefined ||
+                (seen?.value === chosen && seen.where !== undefined))
         );
     }
     const deviation = $derived(value !== null && deviating(value));
@@ -101,7 +133,7 @@
     const changed = $derived(value !== (answer?.value ?? null) || (note.trim() || null) !== (answer?.note ?? null));
     const answered = $derived(answer !== undefined);
 
-    function save(chosen: string | null = value): void {
+    async function save(chosen: string | null = value): Promise<void> {
         invalid = null;
         if (chosen === null || !fits(item, chosen)) {
             invalid =
@@ -117,6 +149,8 @@
             return;
         }
         const explained = note.trim() === '' ? null : note.trim();
+        // a scanner saves at once: ask about other runs first
+        if (elsewhere) await look(chosen);
         // a deviation waits for its note; the note field shows below
         if (deviating(chosen) && explained === null) {
             draft = chosen;
@@ -134,7 +168,7 @@
     function choose(option: string): void {
         draft = option;
         if (!deviating(option)) note = '';
-        save(option);
+        void save(option);
     }
 
     function toggle(option: string): void {
@@ -239,12 +273,12 @@
             class="typed"
             onsubmit={(e) => {
                 e.preventDefault();
-                save();
+                void save();
             }}
             onkeydown={(e) => {
                 // ScanInput turns a scanner's closing Enter into "go to the next field"; a card has one field, so it saves
                 if (item.kind === 'Scan' && e.key === 'Enter' && !e.isComposing && e.target instanceof HTMLInputElement)
-                    save();
+                    void save();
             }}
         >
             {#if item.kind === 'Scan'}
@@ -258,7 +292,7 @@
                         bind:value={draft}
                         {disabled}
                         onscan={(code) => {
-                            save(item.capitals ? code.trim().toUpperCase() : code.trim());
+                            void save(item.capitals ? code.trim().toUpperCase() : code.trim());
                         }}
                     />
                 </div>
@@ -301,9 +335,11 @@
             <p class="warning" role="status">
                 {twin
                     ? t('run.duplicate', { where: twin })
-                    : other
-                      ? t('run.differs', { other })
-                      : t('run.deviation', { range: range ?? '' })}
+                    : before
+                      ? t('run.elsewhere', { where: before })
+                      : other
+                        ? t('run.differs', { other })
+                        : t('run.deviation', { range: range ?? '' })}
             </p>
             <label for={`note-${answerKey}`}>{t('run.note')}</label>
             <textarea id={`note-${answerKey}`} bind:value={note} rows="2" placeholder={t('run.noteHint')} {disabled}
@@ -313,7 +349,7 @@
                 disabled={disabled || note.trim() === '' || !changed}
                 loading={pending}
                 onclick={() => {
-                    save();
+                    void save();
                 }}
             >
                 {t('run.save')}
@@ -326,7 +362,7 @@
                 disabled={disabled || !changed || value === null}
                 loading={pending}
                 onclick={() => {
-                    save();
+                    void save();
                 }}
             >
                 {t('run.save')}

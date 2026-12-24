@@ -195,7 +195,7 @@ rule overwrites(definition: Text, answers: List<Answer>, item: ItemKey, value: A
 rule isComplete(definition: Text, answers: List<Answer>, photos: List<PhotoOf>, startedAt: DateTime) -> Bool implemented in code
 
 view RunDetails of Run {
-  shows title, customer, checklistVersion, reference, performedBy, startedBy, startedAt, completedAt, completedBy, cancelReason, cancelledBy, cancelledAt, answerCount, deviations, state, answers, photos, trail, definition
+  shows title, customer, checklist, checklistVersion, reference, performedBy, startedBy, startedAt, completedAt, completedBy, cancelReason, cancelledBy, cancelledAt, answerCount, deviations, state, answers, photos, trail, definition
   title reference
 }
 

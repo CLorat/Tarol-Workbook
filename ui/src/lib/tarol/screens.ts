@@ -199,6 +199,9 @@ export const reads = {
     kind: "view",
     aggregate: "Run",
     title: "reference",
+    references: {
+      checklist: "Checklist"
+    },
     users: [
       "startedBy",
       "completedBy",

@@ -167,7 +167,9 @@ public static class ChecklistPrinter
             if (item.SameAs is { } same)
                 parts.Add("same as " + (definition.Find(same) is { } target
                     && definition.AllItems().Count(i => i.Label.Equals(target.Label, StringComparison.OrdinalIgnoreCase)) == 1 ? target.Label : same));
-            if (item.Unique)
+            if (item.AcrossRuns)
+                parts.Add("unique across runs");
+            else if (item.Unique)
                 parts.Add("unique");
             // a split scan is optional unless it says required
             if (item.Split is not null ? !item.Optional : item.Optional)

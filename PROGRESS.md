@@ -30,6 +30,7 @@
 | A split scan is a helper: optional unless `required` | done; parser tests (default, `optional`, `required`, both a mistake), completing without the scan, e2e hint; dropping the default fails 13 [verified] (W-20a) |
 | What a text looks like: `like`, `pattern`, `expect like/pattern`, `text 6..10`, `check GS1/ISO 6346/IBAN`, `digits`, `capitals` | done; 40 shared cases decided alike by server and phone; breaking GS1, format or length fails tests on each side; seed examples; e2e [verified] (W-23) |
 | The start form's reference: `Reference is like "LS-99999"` | done; parser tests, model tests (refused / started), the start form shows and refuses; dropping the guard fails the model test; e2e [verified] (W-25) |
+| `unique across runs`: the server finds other runs with the answer; the phone warns and asks for a note, the PDF names the run | done; search tests (cancelled, other checklist, other question, 450 runs over pages; breaking the filter or the paging fails), PDF test, e2e [verified]; not enforced by the server (W-26, framework gap) |
 | Dates from the run's day (`date today+14..`) and `same as` another answer | done; 20 shared cases decided alike by server and phone; the run's day in Europe/Berlin on both sides; e2e [verified] (W-24) |
 
 ## Not yet

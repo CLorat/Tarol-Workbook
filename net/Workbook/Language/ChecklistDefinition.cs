@@ -232,6 +232,8 @@ public sealed record Format(FormatKind Kind, IReadOnlyList<string> Written, stri
 /// <param name="To">For a date: the latest expected day, written like <paramref name="From"/>.</param>
 /// <param name="SameAs">The key of the question whose answer this one is expected to be (in the same instance when both are in
 /// a For each); another answer is a deviation.</param>
+/// <param name="AcrossRuns">Whether no other run of the checklist may have given this answer (<c>unique across runs</c>): the
+/// server finds such runs (W-26), the phone warns and asks for a note, the PDF names the run.</param>
 /// <param name="Unique">
 /// Whether its answer differs in every instance of its repeats (<c>SSCC: text, unique</c>): an answer an earlier instance gave
 /// already is a deviation, which needs a note.
@@ -259,7 +261,8 @@ public sealed record Item(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Capitals = false,
     string? From = null,
     string? To = null,
-    string? SameAs = null)
+    string? SameAs = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcrossRuns = false)
 {
     /// <summary>Whether a worker answers it: every kind but a group (a repeat answers with its number of rows).</summary>
     [JsonIgnore]

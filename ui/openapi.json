@@ -5529,6 +5529,7 @@
           "id",
           "title",
           "customer",
+          "checklist",
           "checklistVersion",
           "reference",
           "performedBy",
@@ -5565,6 +5566,9 @@
                 "$ref": "#/components/schemas/CustomerName"
               }
             ]
+          },
+          "checklist": {
+            "$ref": "#/components/schemas/IdOfChecklist"
           },
           "checklistVersion": {
             "type": "integer",
