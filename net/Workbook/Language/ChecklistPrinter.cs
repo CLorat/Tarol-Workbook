@@ -146,8 +146,9 @@ public static class ChecklistPrinter
                 parts.Add(SplitText(split));
             if (item.Unique)
                 parts.Add("unique");
-            if (item.Optional)
-                parts.Add("optional");
+            // a split scan is optional unless it says required
+            if (item.Split is not null ? !item.Optional : item.Optional)
+                parts.Add(item.Split is not null ? "required" : "optional");
             if (item.Key != ChecklistParser.KeyOf(item.Label))
                 parts.Add("#" + item.Key);
             return string.Join(", ", parts);

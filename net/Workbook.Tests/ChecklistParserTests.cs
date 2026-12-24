@@ -222,6 +222,21 @@ public sealed class ChecklistParserTests
         Assert.DoesNotContain("\"unique\":false", definition.ToJson(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Label: scan, split GS1 into SSCC (00) / Batch (10)", true, "Label: scan, split GS1 into SSCC (00) / Batch (10)\n")]
+    [InlineData("Label: scan, split GS1 into SSCC (00) / Batch (10), optional", true, "Label: scan, split GS1 into SSCC (00) / Batch (10)\n")]
+    [InlineData("Label: scan, split GS1 into SSCC (00) / Batch (10), required", false, "Label: scan, split GS1 into SSCC (00) / Batch (10), required\n")]
+    [InlineData("Label: scan, required", false, "Label: scan\n")]
+    public void AScanThatFillsOtherQuestionsIsAHelperUnlessItSaysRequired(string line, bool optional, string printed)
+    {
+        var definition = ChecklistParser.Parse(line + "\nSSCC: text\nBatch: text").Definition!;
+
+        Assert.Equal(optional, definition.Find("label")!.Optional);
+        Assert.False(definition.Find("sscc")!.Optional);
+        Assert.StartsWith(printed, ChecklistPrinter.Print(definition), StringComparison.Ordinal);
+        Assert.Equal(WithoutLines(definition), WithoutLines(ChecklistParser.Parse(ChecklistPrinter.Print(definition)).Definition!));
+    }
+
     [Fact]
     public void AScanSplitsItsCodeIntoOtherQuestionsInItsOwnInstance()
     {
@@ -302,6 +317,7 @@ public sealed class ChecklistParserTests
     [InlineData("# Arrival\nPlate: text\n# Unloading", 3, "has no question")]
     [InlineData("Plate: text, #Plate", 1, "A key is lowercase")]
     [InlineData("Plate: text, yes / no", 1, "is not understood here")]
+    [InlineData("Plate: text, optional, required", 1, "optional or required, not both")]
     [InlineData("# Arrival\n- Seal intact {yes/no}", 2, "without a dash in front")]
     [InlineData("Pallets: count pallets", 1, "A count has no unit")]
     [InlineData("Pallets: count 1..x", 1, "\"1..x\" is no range")]

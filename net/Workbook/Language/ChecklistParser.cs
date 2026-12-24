@@ -587,6 +587,7 @@ public static partial class ChecklistParser
         {
             var parts = spec.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             var typed = false;
+            var required = false;
             string? expect = null;
             foreach (var part in parts)
             {
@@ -597,7 +598,10 @@ public static partial class ChecklistParser
                     continue;
                 }
                 if (lower == "required")
+                {
+                    required = true;
                     continue;
+                }
                 if (lower == "unique")
                 {
                     item.Unique = true;
@@ -640,6 +644,14 @@ public static partial class ChecklistParser
             }
             if (!typed && parts.Length > 0)
                 item.Kind = ItemKind.Check;
+            if (required && item.Optional)
+            {
+                Error(line, "A question is optional or required, not both.");
+                return false;
+            }
+            // a scan that fills other questions is a helper: those questions are required, the code itself only when it says so
+            if (item.Split is not null && !required)
+                item.Optional = true;
             if (item.Unique && item.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
             {
                 Error(line, "Only a text, a scan, a number, a count or a date is unique: SSCC: scan, unique.");

@@ -122,7 +122,10 @@ test('one scan of a pallet label fills SSCC, batch and best before', async ({ pa
     await page.goto('/');
     await page.getByRole('link', { name: /MÜ-88213/ }).click();
     const label = item(page, 'pallet-label-of-the-sample');
-    await expect(label.getByText('The code fills: SSCC, Batch, Best before of the sample.')).toBeVisible();
+    // a helper: the questions it fills are required, the code itself is not
+    await expect(
+        label.getByText('Scan to fill SSCC, Batch, Best before of the sample, or answer them yourself.'),
+    ).toBeVisible();
     // a hand scanner types the code and Enter
     const code = label.getByRole('textbox').first();
     await code.fill('340123450000000017;CH-4711');
