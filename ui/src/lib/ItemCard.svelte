@@ -269,27 +269,21 @@
             {/each}
         </div>
     {:else}
-        <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the form only hears the Enter that bubbles up from its
-             scan input, which is the input's own keyboard use; ScanInput has no callback for it, upstream-suggestions WS-17) -->
         <form
             class="typed"
             onsubmit={(e) => {
                 e.preventDefault();
                 void save();
             }}
-            onkeydown={(e) => {
-                // ScanInput turns a scanner's closing Enter into "go to the next field"; a card has one field, so it saves
-                if (item.kind === 'Scan' && e.key === 'Enter' && !e.isComposing && e.target instanceof HTMLInputElement)
-                    void save();
-            }}
         >
             {#if item.kind === 'Scan'}
-                <!-- typed, typed by a scanner (Zebra DataWedge: the code, then Enter; the form hears the Enter) or read
-                     with the camera: each saves at once -->
+                <!-- typed, typed by a scanner (Zebra DataWedge: the code, then Enter) or read with the camera: onscan
+                     hears each, which saves at once; the card's heading is the question, so the label is hidden -->
                 <div class="scan">
                     <ScanInput
                         id={`input-${answerKey}`}
-                        label={t('run.code')}
+                        label={item.label}
+                        labelHidden
                         formats={item.options}
                         bind:value={draft}
                         {disabled}

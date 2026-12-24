@@ -99,6 +99,7 @@
             label={photos.length === 0 ? t('run.photo') : t('run.anotherPhoto')}
             bind:value={next}
             maxSide={1600}
+            compact
             {disabled}
             onchange={(photo) => void taken(photo)}
         />
