@@ -12,6 +12,21 @@ public static partial class WorkbookRules
         definition.Length == 0 || ChecklistDefinition.FromJson(definition).Reference is not { } wanted
         || ChecklistAnswers.Fits(wanted, reference.Value);
 
+    // the value lists (W-27): their text is checked on saving, a run copies the values it needs when it starts
+    public static partial bool ListsValid(ValueListsSource source) => ValueListsText.Read(source.Value).Mistake is null;
+
+    public static partial string ListNames(ValueListsSource source) => string.Join(", ", ValueListsText.Read(source.Value).Lists.Select(l => l.Name));
+
+    public static partial int ListCount(ValueListsSource source) => ValueListsText.Read(source.Value).Lists.Count;
+
+    public static partial int ValueCount(ValueListsSource source) => ValueListsText.Read(source.Value).Lists.Sum(l => l.Values.Count);
+
+    public static partial bool ListsKnown(string definition, ValueListsSource lists) =>
+        definition.Length == 0 || ValueListsText.Missing(ChecklistDefinition.FromJson(definition), lists.Value).Count == 0;
+
+    public static partial string WithLists(string definition, ValueListsSource lists) =>
+        definition.Length == 0 ? definition : ValueListsText.WithValues(ChecklistDefinition.FromJson(definition), lists.Value).ToJson();
+
     public static partial bool HasItem(string definition, ItemKey item) =>
         ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is not null;
 

@@ -29,6 +29,10 @@ public static class WorkbookSeed
             { Members = ["checklist"], Required = ["checklist"], References = [new("checklist", "Checklist")] },
         new SeedCommand<ReactivateChecklist>("ReactivateChecklist", "Checklist", Json.GetTypeInfo<ReactivateChecklist>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["checklist"], Required = ["checklist"], References = [new("checklist", "Checklist")] },
+        new SeedCommand<CreateValueLists>("CreateValueLists", "ValueLists", Json.GetTypeInfo<CreateValueLists>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["source"], Required = ["source"] },
+        new SeedCommand<SaveValueLists>("SaveValueLists", "ValueLists", Json.GetTypeInfo<SaveValueLists>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["valueLists", "source"], Required = ["valueLists", "source"], References = [new("valueLists", "ValueLists")] },
         new SeedCommand<RemovePhoto>("RemovePhoto", "RunPhoto", Json.GetTypeInfo<RemovePhoto>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["runPhoto", "run", "reason"], Required = ["runPhoto", "run", "reason"], References = [new("runPhoto", "RunPhoto"), new("run", "Run")] },
         new SeedCommand<NotePhoto>("NotePhoto", "Run", Json.GetTypeInfo<NotePhoto>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
@@ -36,7 +40,7 @@ public static class WorkbookSeed
         new SeedCommand<ForgetPhoto>("ForgetPhoto", "Run", Json.GetTypeInfo<ForgetPhoto>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["run", "photo", "reason", "by", "at"], Required = ["run", "photo"], References = [new("run", "Run"), new("photo", "RunPhoto")] },
         new SeedCommand<StartRun>("StartRun", "Run", Json.GetTypeInfo<StartRun>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
-            { Members = ["checklist", "reference", "performedBy"], Required = ["checklist", "reference", "performedBy"], References = [new("checklist", "Checklist")], Title = "reference" },
+            { Members = ["checklist", "reference", "performedBy", "lists"], Required = ["checklist", "reference", "performedBy", "lists"], References = [new("checklist", "Checklist"), new("lists", "ValueLists")], Title = "reference" },
         new SeedCommand<AnswerItem>("AnswerItem", "Run", Json.GetTypeInfo<AnswerItem>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["run", "item", "value", "note", "reason"], Required = ["run", "item", "value"], References = [new("run", "Run")] },
         new SeedCommand<ClearAnswer>("ClearAnswer", "Run", Json.GetTypeInfo<ClearAnswer>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))

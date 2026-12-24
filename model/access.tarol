@@ -2,12 +2,12 @@ context Workbook
 
 /// Writes checklists and reads every run.
 role Admin claim "admin" en "Admin" {
-  can execute CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, SaveDraft, PublishChecklist, RetireChecklist, ReactivateChecklist
-  can read Checklist, Run, RunPhoto
+  can execute CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, SaveDraft, PublishChecklist, RetireChecklist, ReactivateChecklist, CreateValueLists, SaveValueLists
+  can read Checklist, Run, RunPhoto, ValueLists
 }
 
 /// Fills in checklists.
 role Worker claim "worker" en "Worker" {
   can execute StartRun, AnswerItem, ClearAnswer, AddPhoto, RemovePhoto, CompleteRun, CancelRun
-  can read Checklist, Run, RunPhoto
+  can read Checklist, Run, RunPhoto, ValueLists
 }

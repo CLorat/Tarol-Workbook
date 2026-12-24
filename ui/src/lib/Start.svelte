@@ -7,8 +7,17 @@
 <script lang="ts">
     import { Button, getMessages, ScanInput, Spinner, TextField } from '@clorat/tarol-design';
     import { action, list, query } from '@clorat/tarol-svelte';
-    import { requests, type ChecklistDetails, type ChecklistId, type ChecklistsRow, type RunsRow } from './api';
-    import { fits, parseDefinition, problems, textRules } from './checklist';
+    import {
+        requests,
+        type ChecklistDetails,
+        type ChecklistId,
+        type ChecklistsRow,
+        type RunsRow,
+        type ValueListsId,
+        type ValueListsIndexRow,
+        type ValueListsView,
+    } from './api';
+    import { fits, parseDefinition, problems, readLists, textRules, withValues } from './checklist';
 
     const t = getMessages();
     const nameKey = 'workbook.name';
@@ -16,6 +25,11 @@
     const checklists = list<ChecklistsRow>(() => requests.checklists({ state: 'Published', limit: 200 }));
     const open = list<RunsRow>(() => requests.runs({ state: 'InProgress', limit: 50 }));
     const start = action(requests.startRun);
+    // the warehouse's value lists (W-27): a run copies the values it needs when it starts; the seed creates them
+    const valueLists = list<ValueListsIndexRow>(() => requests.valueListsIndex({ limit: 1 }));
+    const listsId = $derived(valueLists.items[0]?.id as ValueListsId | undefined);
+    const listsView = query<ValueListsView>(() => (listsId ? requests.valueListsView({ valueLists: listsId }) : null));
+    const named = $derived(readLists(listsView.value?.source ?? '').lists);
 
     let filter = $state('');
     let chosen = $state<ChecklistsRow | null>(null);
@@ -27,9 +41,10 @@
     const details = query<ChecklistDetails>(() =>
         chosen ? requests.checklistDetails({ checklist: chosen.id as ChecklistId }) : null,
     );
-    const wanted = $derived(
-        details.value?.definition ? parseDefinition(details.value.definition).reference : undefined,
-    );
+    const wanted = $derived.by(() => {
+        const reference = details.value?.definition ? parseDefinition(details.value.definition).reference : undefined;
+        return reference ? withValues(reference, named) : undefined;
+    });
     const rules = $derived(wanted ? textRules(wanted) : []);
     // the reference as it is sent: in capitals when the checklist says so
     const sent = $derived(wanted?.capitals ? reference.trim().toUpperCase() : reference.trim());
@@ -62,16 +77,24 @@
         event.preventDefault();
         if (!chosen) return;
         wrong = null;
+        if (!listsId) {
+            wrong = t('start.noLists');
+            return;
+        }
         if (wanted && !fits(wanted, sent)) {
-            wrong = problems(wanted, sent).includes('check')
+            const found = problems(wanted, sent);
+            wrong = found.includes('check')
                 ? t('run.invalidCheck')
-                : t('run.invalidText', { rules: rules.join(', ') });
+                : found.includes('list') && wanted.list
+                  ? t('run.notInList', { list: wanted.list.name })
+                  : t('run.invalidText', { rules: rules.join(', ') });
             return;
         }
         const result = await start.run({
             checklist: chosen.id as ChecklistId,
             reference: sent,
             performedBy: performedBy.trim(),
+            lists: listsId,
         });
         if (result?.ok) {
             try {

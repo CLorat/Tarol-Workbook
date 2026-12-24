@@ -240,6 +240,23 @@
       "references": {
         "checklist": "Checklist"
       }
+    },
+    "valueListsIndex": {
+      "kind": "list",
+      "aggregate": "ValueLists",
+      "columns": [
+        "names",
+        "listCount",
+        "valueCount",
+        "savedAt"
+      ]
+    },
+    "valueListsView": {
+      "kind": "view",
+      "aggregate": "ValueLists",
+      "users": [
+        "savedBy"
+      ]
     }
   },
   "pickers": {
@@ -254,6 +271,10 @@
     "RunPhoto": {
       "list": "runPhotos",
       "label": "item"
+    },
+    "ValueLists": {
+      "list": "valueListsIndex",
+      "label": "names"
     }
   },
   "hints": {
@@ -271,6 +292,9 @@
     "createChecklist": {
       "description": "multiline"
     },
+    "createValueLists": {
+      "source": "multiline"
+    },
     "describeChecklist": {
       "description": "multiline"
     },
@@ -279,6 +303,9 @@
     },
     "saveDraft": {
       "draft": "multiline"
+    },
+    "saveValueLists": {
+      "source": "multiline"
     }
   },
   "errorFields": {
@@ -322,6 +349,9 @@
     "createChecklist": {
       "admin": "always"
     },
+    "createValueLists": {
+      "admin": "always"
+    },
     "describeChecklist": {
       "admin": "always"
     },
@@ -363,7 +393,18 @@
     "saveDraft": {
       "admin": "always"
     },
+    "saveValueLists": {
+      "admin": "always"
+    },
     "startRun": {
+      "worker": "always"
+    },
+    "valueListsIndex": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "valueListsView": {
+      "admin": "always",
       "worker": "always"
     }
   }

@@ -261,6 +261,23 @@ export const reads = {
     references: {
       checklist: "Checklist"
     }
+  },
+  valueListsIndex: {
+    kind: "list",
+    aggregate: "ValueLists",
+    columns: [
+      "names",
+      "listCount",
+      "valueCount",
+      "savedAt"
+    ]
+  },
+  valueListsView: {
+    kind: "view",
+    aggregate: "ValueLists",
+    users: [
+      "savedBy"
+    ]
   }
 } as const;
 
@@ -277,6 +294,10 @@ export const pickers = {
   RunPhoto: {
     list: "runPhotos",
     label: "item"
+  },
+  ValueLists: {
+    list: "valueListsIndex",
+    label: "names"
   }
 } as const;
 
@@ -296,6 +317,9 @@ export const hints = {
   createChecklist: {
     description: "multiline"
   },
+  createValueLists: {
+    source: "multiline"
+  },
   describeChecklist: {
     description: "multiline"
   },
@@ -304,6 +328,9 @@ export const hints = {
   },
   saveDraft: {
     draft: "multiline"
+  },
+  saveValueLists: {
+    source: "multiline"
   }
 } as const;
 

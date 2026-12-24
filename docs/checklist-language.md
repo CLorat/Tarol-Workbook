@@ -141,6 +141,41 @@ saves.
   escape only special characters (`\.`, `\(`), never letters or `-`.
 * A comma inside the quotes or the brackets belongs to the pattern or its meaning.
 
+## Answers from a value list
+
+Some answers come from the warehouse's master data: the carriers it works with, its docks, article numbers. An admin keeps
+them under **Value lists**, as one text: `# Carriers` starts a list, every line after it is one value, empty lines and lines
+starting with `//` are skipped.
+
+```
+# Carriers
+DHL Freight
+DB Schenker
+
+# Docks
+Dock 1
+Dock 2
+```
+
+A text or a scan takes its answers from a list with `from`, or only expects them with `expect from`:
+
+```
+Carrier: text, from Carriers
+Loading dock: text, expect from Docks, optional
+```
+
+* `from Carriers`: another answer is refused, case and surrounding spaces ignored. The phone offers the list's values while
+  the worker types.
+* `expect from Docks`: another answer is a deviation, which needs a note; the PDF says which list was expected.
+* A run copies the values its checklist needs when it starts, so a run reads the same however a list changes later. A
+  changed list reaches the runs started after it, and no checklist has to be published again.
+* A checklist that names a list the lists don't have can't be started; the worker reads that an admin adds it. The editor
+  doesn't check list names, since the lists change on their own.
+* `Reference is text, from Delivery notes` works too.
+
+The lists' mistakes show with their line while the admin types, and the server refuses the same: a value before the first
+list's name, a name used twice, a list without values. A value written twice is kept once.
+
 ## The reference on the start form
 
 Before a run starts, the worker types or scans the delivery's reference. A line of its own, not indented, says what it looks

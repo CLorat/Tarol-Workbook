@@ -703,6 +703,22 @@ public static partial class ChecklistParser
                         return false;
                     continue;
                 }
+                if (Regex.Match(part, @"^(?<expect>expect\s+)?from(\s+(?<name>.*))?$", RegexOptions.IgnoreCase) is { Success: true } fromList)
+                {
+                    var name = fromList.Groups["name"].Value.Trim();
+                    if (name.Length == 0)
+                    {
+                        Error(line, "Say which value list the answers come from: from Carriers.");
+                        return false;
+                    }
+                    if (item.List is not null)
+                    {
+                        Error(line, "A question takes its answers from one value list.");
+                        return false;
+                    }
+                    item.List = new ValueList(name, fromList.Groups["expect"].Success);
+                    continue;
+                }
                 if (part.StartsWith('#'))
                 {
                     if (!KeyPart().IsMatch(part) || part.Length - 1 > MaxKeyLength)
@@ -761,6 +777,11 @@ public static partial class ChecklistParser
             if (item.SameAsName is not null && item.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
             {
                 Error(line, "Only a text, a scan, a number, a count or a date is the same as another answer: SSCC on the paper: text, same as SSCC.");
+                return false;
+            }
+            if (item.List is not null && item.Kind is not (ItemKind.Text or ItemKind.Scan))
+            {
+                Error(line, "Only a text or a scan takes its answers from a value list: Carrier: text from Carriers.");
                 return false;
             }
             if ((item.Format is not null || item.Check is not null || item.Digits || item.Capitals) && item.Kind is not (ItemKind.Text or ItemKind.Scan))
@@ -1361,6 +1382,7 @@ public static partial class ChecklistParser
         public PendingSplit? Split { get; set; }
         public bool Unique { get; set; }
         public bool AcrossRuns { get; set; }
+        public ValueList? List { get; set; }
         public Format? Format { get; set; }
         public string? Check { get; set; }
         public bool Digits { get; set; }
@@ -1372,7 +1394,7 @@ public static partial class ChecklistParser
         public Split? Built { get; set; }
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs, AcrossRuns);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs, AcrossRuns, List);
     }
 }
 

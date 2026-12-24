@@ -17,6 +17,8 @@ export type ChecklistId = Id<'Checklist'>;
 export type RunId = Id<'Run'>;
 /** The id of a RunPhoto (a UUID string). */
 export type RunPhotoId = Id<'RunPhoto'>;
+/** The id of a ValueLists (a UUID string). */
+export type ValueListsId = Id<'ValueLists'>;
 
 const enc = encodeURIComponent;
 
@@ -95,6 +97,10 @@ export interface CreateChecklist {
   description: Description | null;
 }
 
+export interface CreateValueLists {
+  source: ValueListsSource;
+}
+
 export type CustomerName = string;
 
 export interface DescribeChecklist {
@@ -109,6 +115,8 @@ export type IdOfChecklist = ChecklistId;
 export type IdOfRun = RunId;
 
 export type IdOfRunPhoto = RunPhotoId;
+
+export type IdOfValueLists = ValueListsId;
 
 export type ItemKey = string;
 
@@ -206,8 +214,13 @@ export interface SaveDraft {
   draft: ChecklistSource;
 }
 
+export interface SaveValueLists {
+  source: ValueListsSource;
+}
+
 export interface StartRun {
   checklist: IdOfChecklist;
+  lists: IdOfValueLists;
   reference: Reference;
   performedBy: PersonName;
 }
@@ -223,6 +236,26 @@ export interface TrailEntry {
   note: Note | null;
   photo: IdOfRunPhoto | null;
   reason: Reason | null;
+}
+
+export interface ValueListsIndexRow {
+  id: string;
+  names: string;
+  listCount: number;
+  valueCount: number;
+  savedAt: string | null;
+}
+
+export type ValueListsSource = string;
+
+export interface ValueListsView {
+  id: string;
+  source: ValueListsSource;
+  names: string;
+  listCount: number;
+  valueCount: number;
+  savedAt: string | null;
+  savedBy: string | null;
 }
 
 /** The codes AddPhoto answers with, as the backend declares them (x-tarol-errors). */
@@ -301,6 +334,12 @@ export type CreateChecklistCode = "Auth.Forbidden" | "Checklist.TitleTaken" | "I
 
 /** The input of CreateChecklist. */
 export type CreateChecklistInput = CreateChecklist;
+
+/** The codes CreateValueLists answers with, as the backend declares them (x-tarol-errors). */
+export type CreateValueListsCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict" | "ValueLists.ListsInvalid";
+
+/** The input of CreateValueLists. */
+export type CreateValueListsInput = CreateValueLists;
 
 /** The codes DescribeChecklist answers with, as the backend declares them (x-tarol-errors). */
 export type DescribeChecklistCode = "Auth.Forbidden" | "Checklist.ChecklistRetired" | "Checklist.NotFound" | "Checklist.TitleTaken" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
@@ -433,14 +472,38 @@ export type SaveDraftCode = "Auth.Forbidden" | "Checklist.ChecklistRetired" | "C
 /** The input of SaveDraft. */
 export type SaveDraftInput = { readonly checklist: ChecklistId } & SaveDraft;
 
+/** The codes SaveValueLists answers with, as the backend declares them (x-tarol-errors). */
+export type SaveValueListsCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict" | "ValueLists.ListsInvalid" | "ValueLists.NotFound";
+
+/** The input of SaveValueLists. */
+export type SaveValueListsInput = { readonly valueLists: ValueListsId } & SaveValueLists;
+
 /** The codes StartRun answers with, as the backend declares them (x-tarol-errors). */
-export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.ChecklistNotPublished" | "Run.ReferenceInvalid" | "Stream.VersionConflict";
+export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.ChecklistNotPublished" | "Run.ListMissing" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
 
 /** The input of StartRun. */
 export type StartRunInput = StartRun;
 
 /** The codes TarolMe answers with, as the backend declares them (x-tarol-errors). */
 export type TarolMeCode = "Auth.Tenant" | "Auth.Required";
+
+/** The codes ValueListsIndex answers with, as the backend declares them (x-tarol-errors). */
+export type ValueListsIndexCode = "Auth.Forbidden" | "Projection.Building";
+
+/** The query-string parameters of ValueListsIndex. */
+export type ValueListsIndexQuery = {
+  /** The order (default Names); the id breaks ties */
+  readonly sort?: "Names" | undefined;
+  /** The cursor of the previous page (its next) */
+  readonly after?: string | undefined;
+  /** The page size (default and maximum: the endpoint options) */
+  readonly limit?: number | undefined;
+  /** Also count every row of the filters (total) */
+  readonly count?: boolean | undefined;
+};
+
+/** The codes ValueListsView answers with, as the backend declares them (x-tarol-errors). */
+export type ValueListsViewCode = "Auth.Forbidden" | "ValueLists.NotFound";
 
 /**
  * The shapes of the inputs and reads as data, for default screens and forms (`ScreenApp`, `CommandForm` of
@@ -575,6 +638,15 @@ export const shapes = {
         },
       },
     },
+    createValueLists: {
+      kind: "creation",
+      params: {},
+      fields: {
+        source: {
+          type: "text",
+        },
+      },
+    },
     describeChecklist: {
       kind: "change",
       params: {
@@ -670,6 +742,20 @@ export const shapes = {
         },
       },
     },
+    saveValueLists: {
+      kind: "change",
+      params: {
+        valueLists: {
+          type: "id",
+          id: "ValueLists",
+        },
+      },
+      fields: {
+        source: {
+          type: "text",
+        },
+      },
+    },
     startRun: {
       kind: "creation",
       params: {},
@@ -677,6 +763,10 @@ export const shapes = {
         checklist: {
           type: "id",
           id: "Checklist",
+        },
+        lists: {
+          type: "id",
+          id: "ValueLists",
         },
         reference: {
           type: "text",
@@ -1103,6 +1193,64 @@ export const shapes = {
       sort: ["Title", "Reference", "PerformedBy", "StartedAt"],
       facets: ["state", "checklist"],
     },
+    valueListsIndex: {
+      kind: "list",
+      params: {},
+      fields: {
+        id: {
+          type: "uuid",
+        },
+        names: {
+          type: "text",
+        },
+        listCount: {
+          type: "integer",
+        },
+        valueCount: {
+          type: "integer",
+        },
+        savedAt: {
+          type: "datetime",
+          nullable: true,
+        },
+      },
+      filters: {},
+      sort: ["Names"],
+    },
+    valueListsView: {
+      kind: "view",
+      params: {
+        valueLists: {
+          type: "id",
+          id: "ValueLists",
+        },
+      },
+      fields: {
+        id: {
+          type: "uuid",
+        },
+        source: {
+          type: "text",
+        },
+        names: {
+          type: "text",
+        },
+        listCount: {
+          type: "integer",
+        },
+        valueCount: {
+          type: "integer",
+        },
+        savedAt: {
+          type: "datetime",
+          nullable: true,
+        },
+        savedBy: {
+          type: "text",
+          nullable: true,
+        },
+      },
+    },
   },
 } as const;
 
@@ -1126,6 +1274,8 @@ export const requests = {
   copyChecklist: (body: CopyChecklistInput): ChangeRequest<Created<ChecklistId>> => ({ method: 'POST', path: `/api/checklists/copy`, body }),
   /** POST /api/checklists */
   createChecklist: (body: CreateChecklistInput): ChangeRequest<Created<ChecklistId>> => ({ method: 'POST', path: `/api/checklists`, body }),
+  /** POST /api/value-lists */
+  createValueLists: (body: CreateValueListsInput): ChangeRequest<Created<ValueListsId>> => ({ method: 'POST', path: `/api/value-lists`, body }),
   /** POST /api/checklists/{checklist}/describe-checklist */
   describeChecklist: ({ checklist, ...body }: DescribeChecklistInput): ChangeRequest => ({ method: 'POST', path: `/api/checklists/${enc(checklist)}/describe-checklist`, body }),
   /** POST /api/checklists/{checklist}/publish-checklist */
@@ -1150,10 +1300,16 @@ export const requests = {
   runs: (query: RunsQuery = {}): ReadRequest => ({ path: `/api/runs`, query }),
   /** POST /api/checklists/{checklist}/save-draft */
   saveDraft: ({ checklist, ...body }: SaveDraftInput): ChangeRequest => ({ method: 'POST', path: `/api/checklists/${enc(checklist)}/save-draft`, body }),
+  /** POST /api/value-lists/{valueLists}/save-value-lists */
+  saveValueLists: ({ valueLists, ...body }: SaveValueListsInput): ChangeRequest => ({ method: 'POST', path: `/api/value-lists/${enc(valueLists)}/save-value-lists`, body }),
   /** POST /api/runs */
   startRun: (body: StartRunInput): ChangeRequest<Created<RunId>> => ({ method: 'POST', path: `/api/runs`, body }),
   /** GET /api/me */
   tarolMe: (): ReadRequest => ({ path: `/api/me` }),
+  /** GET /api/value-lists-index */
+  valueListsIndex: (query: ValueListsIndexQuery = {}): ReadRequest => ({ path: `/api/value-lists-index`, query }),
+  /** GET /api/value-lists/{valueLists} */
+  valueListsView: ({ valueLists }: { readonly valueLists: ValueListsId }): ReadRequest => ({ path: `/api/value-lists/${enc(valueLists)}`, subject: valueLists, stream: "ValueLists" }),
 };
 
 /** Validation rules per change and field path (`lines[].quantity`), with the backend's codes: `changeForm(…, { rules })`. */
@@ -1186,6 +1342,9 @@ export const rules = {
     "customer": [{"rule":"Length","code":"Length","min":1,"max":200}],
     "description": [{"rule":"Length","code":"Length","min":1,"max":2000}],
   },
+  createValueLists: {
+    "source": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":0,"max":200000}],
+  },
   describeChecklist: {
     "customer": [{"rule":"Length","code":"Length","min":1,"max":200}],
     "description": [{"rule":"Length","code":"Length","min":1,"max":2000}],
@@ -1200,8 +1359,12 @@ export const rules = {
   saveDraft: {
     "draft": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":0,"max":100000}],
   },
+  saveValueLists: {
+    "source": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":0,"max":200000}],
+  },
   startRun: {
     "checklist": [{"rule":"Required","code":"Required"}],
+    "lists": [{"rule":"Required","code":"Required"}],
     "reference": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
     "performedBy": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
   },
@@ -1225,6 +1388,7 @@ export const errors = {
   completeRun: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.Incomplete", "Run.NotFound", "Run.RunClosed", "RunState.NotAllowed", "Stream.VersionConflict"],
   copyChecklist: ["Auth.Forbidden", "Checklist.AlreadyExists", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   createChecklist: ["Auth.Forbidden", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  createValueLists: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "ValueLists.ListsInvalid"],
   describeChecklist: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   publishChecklist: ["Auth.Forbidden", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   reactivateChecklist: ["Auth.Forbidden", "Checklist.NeverPublished", "Checklist.NotFound", "Checklist.TitleTaken", "ChecklistState.NotAllowed", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
@@ -1237,8 +1401,11 @@ export const errors = {
   runPhotos: ["Auth.Forbidden", "Projection.Building"],
   runs: ["Auth.Forbidden", "Projection.Building"],
   saveDraft: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
-  startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Run.ReferenceInvalid", "Stream.VersionConflict"],
+  saveValueLists: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "ValueLists.ListsInvalid", "ValueLists.NotFound"],
+  startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   tarolMe: ["Auth.Tenant", "Auth.Required"],
+  valueListsIndex: ["Auth.Forbidden", "Projection.Building"],
+  valueListsView: ["Auth.Forbidden", "ValueLists.NotFound"],
 } as const;
 
 /** Typed calls over a client: `const api = tarol(client); await api.changes.createAuction({ reserve: 100 })`. */
@@ -1266,6 +1433,9 @@ export function tarol(client: TarolClient) {
       /** POST /api/checklists */
       createChecklist: (input: CreateChecklistInput, options?: ChangeOptions): Promise<Result<Created<ChecklistId>, CreateChecklistCode>> =>
         client.change<Created<ChecklistId>>(requests.createChecklist(input), options) as Promise<Result<Created<ChecklistId>, CreateChecklistCode>>,
+      /** POST /api/value-lists */
+      createValueLists: (input: CreateValueListsInput, options?: ChangeOptions): Promise<Result<Created<ValueListsId>, CreateValueListsCode>> =>
+        client.change<Created<ValueListsId>>(requests.createValueLists(input), options) as Promise<Result<Created<ValueListsId>, CreateValueListsCode>>,
       /** POST /api/checklists/{checklist}/describe-checklist */
       describeChecklist: (input: DescribeChecklistInput, options?: ChangeOptions): Promise<Result<undefined, DescribeChecklistCode>> =>
         client.change(requests.describeChecklist(input), options) as Promise<Result<undefined, DescribeChecklistCode>>,
@@ -1287,6 +1457,9 @@ export function tarol(client: TarolClient) {
       /** POST /api/checklists/{checklist}/save-draft */
       saveDraft: (input: SaveDraftInput, options?: ChangeOptions): Promise<Result<undefined, SaveDraftCode>> =>
         client.change(requests.saveDraft(input), options) as Promise<Result<undefined, SaveDraftCode>>,
+      /** POST /api/value-lists/{valueLists}/save-value-lists */
+      saveValueLists: (input: SaveValueListsInput, options?: ChangeOptions): Promise<Result<undefined, SaveValueListsCode>> =>
+        client.change(requests.saveValueLists(input), options) as Promise<Result<undefined, SaveValueListsCode>>,
       /** POST /api/runs */
       startRun: (input: StartRunInput, options?: ChangeOptions): Promise<Result<Created<RunId>, StartRunCode>> =>
         client.change<Created<RunId>>(requests.startRun(input), options) as Promise<Result<Created<RunId>, StartRunCode>>,
@@ -1356,6 +1529,16 @@ export function tarol(client: TarolClient) {
   tenant: string | null;
   roles: string[];
 }, TarolMeCode>>;
+      },
+      /** GET /api/value-lists-index */
+      valueListsIndex: (query?: ValueListsIndexQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<ValueListsIndexRow>, ValueListsIndexCode>> => {
+        const r = requests.valueListsIndex(query);
+        return client.read<Page<ValueListsIndexRow>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<ValueListsIndexRow>, ValueListsIndexCode>>;
+      },
+      /** GET /api/value-lists/{valueLists} */
+      valueListsView: (p: { readonly valueLists: ValueListsId }, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<ValueListsView, ValueListsViewCode>> => {
+        const r = requests.valueListsView(p);
+        return client.read<ValueListsView>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<ValueListsView, ValueListsViewCode>>;
       },
     },
     files: {

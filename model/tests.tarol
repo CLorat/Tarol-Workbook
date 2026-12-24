@@ -12,24 +12,27 @@ test TitlesAreUnique {
 }
 
 test OnlyAPublishedChecklistIsFilledIn {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  when StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim
+  when StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim
   then error ChecklistNotPublished
 }
 
 test AReferenceThatDoesntLookAsTheChecklistSaysIsRefused {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Reference is like \"LS-9999\"\nPlate: text\n" } on inbound by ada
   given PublishChecklist on inbound by ada
-  when StartRun { checklist <- inbound  reference <- "4711"  performedBy <- "Kim" } by kim
+  when StartRun { checklist <- inbound  reference <- "4711"  performedBy <- "Kim"  lists <- lists } by kim
   then error ReferenceInvalid
 }
 
 test AReferenceThatLooksAsTheChecklistSaysStartsTheRun {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Reference is like \"LS-9999\"\nPlate: text\n" } on inbound by ada
   given PublishChecklist on inbound by ada
-  when StartRun { checklist <- inbound  reference <- "ls-4711"  performedBy <- "Kim" } by kim
+  when StartRun { checklist <- inbound  reference <- "ls-4711"  performedBy <- "Kim"  lists <- lists } by kim
   then state InProgress
 }
 
@@ -64,44 +67,49 @@ test ARetiredChecklistIsFrozen {
 }
 
 test ARunStartsOnThePublishedVersion {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada
-  when StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim
+  when StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim
   then state InProgress
   then list Runs where state == InProgress count 1
 }
 
 test AnAnswerMustBeAnItemOfTheChecklist {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   when AnswerItem { item <- "seal-number"  value <- "4711" } on run by kim
   then error UnknownItem
 }
 
 test ADeviationNeedsANote {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Temperature: number °C 2..8\n" } on inbound by ada
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   when AnswerItem { item <- "temperature"  value <- "12" } on run by kim
   then error NoteRequired
 }
 
 test ADeviationWithANoteIsCounted {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Temperature: number °C 2..8\n" } on inbound by ada
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   when AnswerItem { item <- "temperature"  value <- "12"  note <- "Reefer off; shift lead called" } on run by kim
   then list Runs row run { answerCount <- 1  deviations <- 1 }
 }
 
 test ASecondPalletWithTheSameSsccNeedsANote {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n" } on inbound by ada
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   given AnswerItem { item <- "pallets"  value <- "2" } on run by kim
   given AnswerItem { item <- "pallet.1.sscc"  value <- "340123450000000017" } on run by kim
   when AnswerItem { item <- "pallet.2.sscc"  value <- "340123450000000017" } on run by kim
@@ -109,10 +117,11 @@ test ASecondPalletWithTheSameSsccNeedsANote {
 }
 
 test ASecondPalletWithTheSameSsccAndANoteIsCounted {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n" } on inbound by ada
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   given AnswerItem { item <- "pallets"  value <- "2" } on run by kim
   given AnswerItem { item <- "pallet.1.sscc"  value <- "340123450000000017" } on run by kim
   when AnswerItem { item <- "pallet.2.sscc"  value <- "340123450000000017"  note <- "Two labels with one SSCC; supplier told" } on run by kim
@@ -120,9 +129,10 @@ test ASecondPalletWithTheSameSsccAndANoteIsCounted {
 }
 
 test AChangedAnswerReplacesTheEarlierOne {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   when AnswerItem { item <- "delivery-note-number"  value <- "4712"  reason <- "Typo: the note says 4712" } on run by kim
   then emits AnswerWithdrawn { item <- "delivery-note-number"  reason <- "Typo: the note says 4712"  by <- "kim" }
@@ -130,36 +140,40 @@ test AChangedAnswerReplacesTheEarlierOne {
 }
 
 test ChangingASavedAnswerNeedsAReason {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   when AnswerItem { item <- "delivery-note-number"  value <- "4712" } on run by kim
   then error ReasonRequired
 }
 
 test TheSameAnswerAgainChangesNothing {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   when AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   then emits nothing
 }
 
 test ClearingASavedAnswerNeedsAReason {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   when ClearAnswer { item <- "delivery-note-number" } on run by kim
   then error ReasonRequired
 }
 
 test AClearedAnswerKeepsWhyInTheTrail {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   when ClearAnswer { item <- "delivery-note-number"  reason <- "Wrong delivery" } on run by kim
   then emits AnswerWithdrawn { item <- "delivery-note-number"  reason <- "Wrong delivery"  by <- "kim" }
@@ -172,19 +186,56 @@ test ACompletionBeforeItsAuthorWasRecordedReadsWithoutOne {
 }
 
 test AnIncompleteRunIsNotCompleted {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   when CompleteRun on run by kim
   then error Incomplete
 }
 
 test ACompletedRunIsFrozen {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim"  lists <- lists } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   given CompleteRun on run by kim
   when AnswerItem { item <- "delivery-note-number"  value <- "4712" } on run by kim
   then error RunClosed
+}
+
+test ValueListsWithAValueBeforeTheFirstListAreRefused {
+  when CreateValueLists { source <- "DHL\n# Carriers\nDB Schenker\n" } by ada
+  then error ListsInvalid
+}
+
+test AChecklistNamingAListThatDoesntExistIsNotStarted {
+  given CreateValueLists { source <- "# Carriers\nDHL\n" } by ada at 2026-12-19T09:00 -> lists
+  given CreateChecklist { title <- "Outbound" } by ada at 2026-12-19T10:00 -> outbound
+  given SaveDraft { draft <- "Dock: text, from Docks\n" } on outbound by ada
+  given PublishChecklist on outbound by ada
+  when StartRun { checklist <- outbound  reference <- "TO-1"  performedBy <- "Kim"  lists <- lists } by kim
+  then error ListMissing
+}
+
+test AnAnswerFromAListIsOneOfItsValues {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
+  given CreateChecklist { title <- "Outbound" } by ada at 2026-12-19T10:00 -> outbound
+  given SaveDraft { draft <- "Carrier: text, from Carriers\n" } on outbound by ada
+  given PublishChecklist on outbound by ada
+  given StartRun { checklist <- outbound  reference <- "TO-1"  performedBy <- "Kim"  lists <- lists } by kim -> run
+  when AnswerItem { item <- "carrier"  value <- "UPS" } on run by kim
+  then error AnswerInvalid
+}
+
+test AListChangedAfterTheStartLeavesTheRunAsItWas {
+  given CreateValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00 -> lists
+  given CreateChecklist { title <- "Outbound" } by ada at 2026-12-19T10:00 -> outbound
+  given SaveDraft { draft <- "Carrier: text, from Carriers\n" } on outbound by ada
+  given PublishChecklist on outbound by ada
+  given StartRun { checklist <- outbound  reference <- "TO-1"  performedBy <- "Kim"  lists <- lists } by kim -> run
+  given SaveValueLists { source <- "# Carriers\nUPS\n" } on lists by ada
+  when AnswerItem { item <- "carrier"  value <- "db schenker" } on run by kim
+  then emits Answered
 }

@@ -362,6 +362,76 @@
           "pii": false
         }
       ]
+    },
+    "Workbook/value_lists.lists_created": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "source",
+          "type": "ValueListsSource",
+          "pii": false
+        },
+        {
+          "name": "names",
+          "type": "String",
+          "pii": false
+        },
+        {
+          "name": "listCount",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "valueCount",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "savedAt",
+          "type": "DateTime?",
+          "pii": false
+        },
+        {
+          "name": "savedBy",
+          "type": "User?",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/value_lists.lists_saved": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "source",
+          "type": "ValueListsSource",
+          "pii": false
+        },
+        {
+          "name": "names",
+          "type": "String",
+          "pii": false
+        },
+        {
+          "name": "listCount",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "valueCount",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "savedAt",
+          "type": "DateTime?",
+          "pii": false
+        },
+        {
+          "name": "savedBy",
+          "type": "User?",
+          "pii": false
+        }
+      ]
     }
   },
   "lists": {
@@ -494,6 +564,31 @@
         {
           "name": "state",
           "type": "RunState",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/ValueListsIndex": {
+      "version": 1,
+      "columns": [
+        {
+          "name": "names",
+          "type": "String",
+          "pii": false
+        },
+        {
+          "name": "listCount",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "valueCount",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "savedAt",
+          "type": "DateTime?",
           "pii": false
         }
       ]

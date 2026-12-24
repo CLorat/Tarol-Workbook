@@ -40,12 +40,13 @@ public partial class Run : AggregateRoot<Run>
         return Raise(new PhotoForgotten(photo, WorkbookRules.ItemOf(Photos, photo), reason, at.ToOption(), by.ToOption()));
     }
 
-    public static Result<Run> StartRun(Id<Checklist> checklist, Reference reference, PersonName performedBy, Checklist checklistAggregate, string actor, DateTimeOffset now)
+    public static Result<Run> StartRun(Id<Checklist> checklist, Reference reference, PersonName performedBy, Checklist checklistAggregate, ValueLists valueLists, string actor, DateTimeOffset now)
     {
         if (checklistAggregate.State != ChecklistState.Published) return Error.Conflict(RunErrors.ChecklistNotPublished);
-        if (!WorkbookRules.ReferenceFits(checklistAggregate.Definition, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
+        if (!WorkbookRules.ListsKnown(checklistAggregate.Definition, valueLists.Source)) return Error.Conflict(RunErrors.ListMissing);
+        if (!WorkbookRules.ReferenceFits(WorkbookRules.WithLists(checklistAggregate.Definition, valueLists.Source), reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
         var run = new Run(Id<Run>.New(now));
-        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.CurrentVersion, checklistAggregate.Definition, reference, performedBy, actor, now));
+        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.CurrentVersion, WorkbookRules.WithLists(checklistAggregate.Definition, valueLists.Source), reference, performedBy, actor, now));
         return run;
     }
 

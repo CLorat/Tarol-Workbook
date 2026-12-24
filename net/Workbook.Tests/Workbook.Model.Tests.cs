@@ -44,47 +44,59 @@ public sealed class WorkbookModelTests
     [Fact]
     public async Task OnlyAPublishedChecklistIsFilledIn()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome2.Result.TryGetValue(out Violation? violation2), "expected the error ChecklistNotPublished");
-        Assert.Equal(RunErrors.ChecklistNotPublished, Assert.IsType<Error>(violation2).Code);
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome3.Result.TryGetValue(out Violation? violation3), "expected the error ChecklistNotPublished");
+        Assert.Equal(RunErrors.ChecklistNotPublished, Assert.IsType<Error>(violation3).Code);
     }
 
     [Fact]
     public async Task AReferenceThatDoesntLookAsTheChecklistSaysIsRefused()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Reference is like \"LS-9999\"\nPlate: text\n")), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
-        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
-        var outcome4 = await test.When(new StartRun(inbound, new Reference("4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome4.Result.TryGetValue(out Violation? violation4), "expected the error ReferenceInvalid");
-        Assert.Contains(Assert.IsType<Invalid>(violation4).Errors, error => error.Code == RunErrors.ReferenceInvalid);
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(inbound, new ChecklistSource("Reference is like \"LS-9999\"\nPlate: text\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given PublishChecklist: {outcome4.Result}");
+        var outcome5 = await test.When(new StartRun(inbound, lists, new Reference("4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error ReferenceInvalid");
+        Assert.Contains(Assert.IsType<Invalid>(violation5).Errors, error => error.Code == RunErrors.ReferenceInvalid);
     }
 
     [Fact]
     public async Task AReferenceThatLooksAsTheChecklistSaysStartsTheRun()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Reference is like \"LS-9999\"\nPlate: text\n")), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
-        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
-        var outcome4 = await test.When(new StartRun(inbound, new Reference("ls-4711"), new PersonName("Kim")), Actor.User("kim"));
-        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(inbound, new ChecklistSource("Reference is like \"LS-9999\"\nPlate: text\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given PublishChecklist: {outcome4.Result}");
+        var outcome5 = await test.When(new StartRun(inbound, lists, new Reference("ls-4711"), new PersonName("Kim")), Actor.User("kim"));
+        var run = (Id<Run>)outcome5.Result.GetValueOrThrow().StreamId;
         Assert.Equal(RunState.InProgress, test.Load(run).State);
     }
 
@@ -160,15 +172,19 @@ public sealed class WorkbookModelTests
     public async Task ARunStartsOnThePublishedVersion()
     {
         var tenant = Id<ITenant>.New();
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
         Assert.Equal(RunState.InProgress, test.Load(run).State);
         var runsRows = ProjectionTest<RunsRow>.Over(test.Store);
         await runsRows.CatchUp();
@@ -179,58 +195,70 @@ public sealed class WorkbookModelTests
     [Fact]
     public async Task AnAnswerMustBeAnItemOfTheChecklist()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
-        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("seal-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome4.Result.TryGetValue(out Violation? violation4), "expected the error UnknownItem");
-        Assert.Contains(Assert.IsType<Invalid>(violation4).Errors, error => error.Code == RunErrors.UnknownItem);
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("seal-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error UnknownItem");
+        Assert.Contains(Assert.IsType<Invalid>(violation5).Errors, error => error.Code == RunErrors.UnknownItem);
     }
 
     [Fact]
     public async Task ADeviationNeedsANote()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Temperature: number °C 2..8\n")), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
-        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
-        var outcome4 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
-        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
-        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("temperature"), new AnswerValue("12"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error NoteRequired");
-        Assert.Contains(Assert.IsType<Invalid>(violation5).Errors, error => error.Code == RunErrors.NoteRequired);
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(inbound, new ChecklistSource("Temperature: number °C 2..8\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given PublishChecklist: {outcome4.Result}");
+        var outcome5 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given StartRun: {outcome5.Result}");
+        var run = (Id<Run>)outcome5.Result.GetValueOrThrow().StreamId;
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("temperature"), new AnswerValue("12"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome6.Result.TryGetValue(out Violation? violation6), "expected the error NoteRequired");
+        Assert.Contains(Assert.IsType<Invalid>(violation6).Errors, error => error.Code == RunErrors.NoteRequired);
     }
 
     [Fact]
     public async Task ADeviationWithANoteIsCounted()
     {
         var tenant = Id<ITenant>.New();
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Temperature: number °C 2..8\n")), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
-        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
-        var outcome4 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
-        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
-        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("temperature"), new AnswerValue("12"), new Note("Reefer off; shift lead called"), Option.None), Actor.User("kim"));
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(inbound, new ChecklistSource("Temperature: number °C 2..8\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given PublishChecklist: {outcome4.Result}");
+        var outcome5 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given StartRun: {outcome5.Result}");
+        var run = (Id<Run>)outcome5.Result.GetValueOrThrow().StreamId;
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("temperature"), new AnswerValue("12"), new Note("Reefer off; shift lead called"), Option.None), Actor.User("kim"));
         var runsRows = ProjectionTest<RunsRow>.Over(test.Store);
         await runsRows.CatchUp();
         var row1 = runsRows.Row(run.Value, tenant);
@@ -242,48 +270,56 @@ public sealed class WorkbookModelTests
     [Fact]
     public async Task ASecondPalletWithTheSameSsccNeedsANote()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n")), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
-        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
-        var outcome4 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
-        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
-        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("pallets"), new AnswerValue("2"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome5.Result.IsSuccess, $"given AnswerItem: {outcome5.Result}");
-        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("pallet.1.sscc"), new AnswerValue("340123450000000017"), Option.None, Option.None), Actor.User("kim"));
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(inbound, new ChecklistSource("Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given PublishChecklist: {outcome4.Result}");
+        var outcome5 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given StartRun: {outcome5.Result}");
+        var run = (Id<Run>)outcome5.Result.GetValueOrThrow().StreamId;
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("pallets"), new AnswerValue("2"), Option.None, Option.None), Actor.User("kim"));
         Assert.True(outcome6.Result.IsSuccess, $"given AnswerItem: {outcome6.Result}");
-        var outcome7 = await test.When(new AnswerItem(run, new ItemKey("pallet.2.sscc"), new AnswerValue("340123450000000017"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome7.Result.TryGetValue(out Violation? violation7), "expected the error NoteRequired");
-        Assert.Contains(Assert.IsType<Invalid>(violation7).Errors, error => error.Code == RunErrors.NoteRequired);
+        var outcome7 = await test.When(new AnswerItem(run, new ItemKey("pallet.1.sscc"), new AnswerValue("340123450000000017"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome7.Result.IsSuccess, $"given AnswerItem: {outcome7.Result}");
+        var outcome8 = await test.When(new AnswerItem(run, new ItemKey("pallet.2.sscc"), new AnswerValue("340123450000000017"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome8.Result.TryGetValue(out Violation? violation8), "expected the error NoteRequired");
+        Assert.Contains(Assert.IsType<Invalid>(violation8).Errors, error => error.Code == RunErrors.NoteRequired);
     }
 
     [Fact]
     public async Task ASecondPalletWithTheSameSsccAndANoteIsCounted()
     {
         var tenant = Id<ITenant>.New();
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new SaveDraft(inbound, new ChecklistSource("Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n")), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given SaveDraft: {outcome2.Result}");
-        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
-        var outcome4 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
-        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
-        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("pallets"), new AnswerValue("2"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome5.Result.IsSuccess, $"given AnswerItem: {outcome5.Result}");
-        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("pallet.1.sscc"), new AnswerValue("340123450000000017"), Option.None, Option.None), Actor.User("kim"));
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(inbound, new ChecklistSource("Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given PublishChecklist: {outcome4.Result}");
+        var outcome5 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given StartRun: {outcome5.Result}");
+        var run = (Id<Run>)outcome5.Result.GetValueOrThrow().StreamId;
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("pallets"), new AnswerValue("2"), Option.None, Option.None), Actor.User("kim"));
         Assert.True(outcome6.Result.IsSuccess, $"given AnswerItem: {outcome6.Result}");
-        var outcome7 = await test.When(new AnswerItem(run, new ItemKey("pallet.2.sscc"), new AnswerValue("340123450000000017"), new Note("Two labels with one SSCC; supplier told"), Option.None), Actor.User("kim"));
+        var outcome7 = await test.When(new AnswerItem(run, new ItemKey("pallet.1.sscc"), new AnswerValue("340123450000000017"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome7.Result.IsSuccess, $"given AnswerItem: {outcome7.Result}");
+        var outcome8 = await test.When(new AnswerItem(run, new ItemKey("pallet.2.sscc"), new AnswerValue("340123450000000017"), new Note("Two labels with one SSCC; supplier told"), Option.None), Actor.User("kim"));
         var runsRows = ProjectionTest<RunsRow>.Over(test.Store);
         await runsRows.CatchUp();
         var row1 = runsRows.Row(run.Value, tenant);
@@ -296,23 +332,27 @@ public sealed class WorkbookModelTests
     public async Task AChangedAnswerReplacesTheEarlierOne()
     {
         var tenant = Id<ITenant>.New();
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
-        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
-        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None, new Reason("Typo: the note says 4712")), Actor.User("kim"));
-        var answerWithdrawn5 = Assert.Single(outcome5.Events.OfType<Run.AnswerWithdrawn>());
-        Assert.Equal("delivery-note-number", answerWithdrawn5.Item.Value);
-        Assert.Equal("Typo: the note says 4712", answerWithdrawn5.Reason.Value);
-        Assert.Equal("kim", answerWithdrawn5.By);
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AnswerItem: {outcome5.Result}");
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None, new Reason("Typo: the note says 4712")), Actor.User("kim"));
+        var answerWithdrawn6 = Assert.Single(outcome6.Events.OfType<Run.AnswerWithdrawn>());
+        Assert.Equal("delivery-note-number", answerWithdrawn6.Item.Value);
+        Assert.Equal("Typo: the note says 4712", answerWithdrawn6.Reason.Value);
+        Assert.Equal("kim", answerWithdrawn6.By);
         var runsRows = ProjectionTest<RunsRow>.Over(test.Store);
         await runsRows.CatchUp();
         var row1 = runsRows.Row(run.Value, tenant);
@@ -323,83 +363,99 @@ public sealed class WorkbookModelTests
     [Fact]
     public async Task ChangingASavedAnswerNeedsAReason()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
-        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
-        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error ReasonRequired");
-        Assert.Contains(Assert.IsType<Invalid>(violation5).Errors, error => error.Code == RunErrors.ReasonRequired);
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AnswerItem: {outcome5.Result}");
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome6.Result.TryGetValue(out Violation? violation6), "expected the error ReasonRequired");
+        Assert.Contains(Assert.IsType<Invalid>(violation6).Errors, error => error.Code == RunErrors.ReasonRequired);
     }
 
     [Fact]
     public async Task TheSameAnswerAgainChangesNothing()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
-        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
         var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
-        Assert.Empty(outcome5.Events);
+        Assert.True(outcome5.Result.IsSuccess, $"given AnswerItem: {outcome5.Result}");
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.Empty(outcome6.Events);
     }
 
     [Fact]
     public async Task ClearingASavedAnswerNeedsAReason()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
-        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
-        var outcome5 = await test.When(new ClearAnswer(run, new ItemKey("delivery-note-number"), Option.None), Actor.User("kim"));
-        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error ReasonRequired");
-        Assert.Contains(Assert.IsType<Invalid>(violation5).Errors, error => error.Code == RunErrors.ReasonRequired);
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AnswerItem: {outcome5.Result}");
+        var outcome6 = await test.When(new ClearAnswer(run, new ItemKey("delivery-note-number"), Option.None), Actor.User("kim"));
+        Assert.True(outcome6.Result.TryGetValue(out Violation? violation6), "expected the error ReasonRequired");
+        Assert.Contains(Assert.IsType<Invalid>(violation6).Errors, error => error.Code == RunErrors.ReasonRequired);
     }
 
     [Fact]
     public async Task AClearedAnswerKeepsWhyInTheTrail()
     {
         var tenant = Id<ITenant>.New();
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
-        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
-        var outcome5 = await test.When(new ClearAnswer(run, new ItemKey("delivery-note-number"), new Reason("Wrong delivery")), Actor.User("kim"));
-        var answerWithdrawn5 = Assert.Single(outcome5.Events.OfType<Run.AnswerWithdrawn>());
-        Assert.Equal("delivery-note-number", answerWithdrawn5.Item.Value);
-        Assert.Equal("Wrong delivery", answerWithdrawn5.Reason.Value);
-        Assert.Equal("kim", answerWithdrawn5.By);
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AnswerItem: {outcome5.Result}");
+        var outcome6 = await test.When(new ClearAnswer(run, new ItemKey("delivery-note-number"), new Reason("Wrong delivery")), Actor.User("kim"));
+        var answerWithdrawn6 = Assert.Single(outcome6.Events.OfType<Run.AnswerWithdrawn>());
+        Assert.Equal("delivery-note-number", answerWithdrawn6.Item.Value);
+        Assert.Equal("Wrong delivery", answerWithdrawn6.Reason.Value);
+        Assert.Equal("kim", answerWithdrawn6.By);
         var runsRows = ProjectionTest<RunsRow>.Over(test.Store);
         await runsRows.CatchUp();
         var row1 = runsRows.Row(run.Value, tenant);
@@ -419,40 +475,127 @@ public sealed class WorkbookModelTests
     [Fact]
     public async Task AnIncompleteRunIsNotCompleted()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
-        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new CompleteRun(run), Actor.User("kim"));
-        Assert.True(outcome4.Result.TryGetValue(out Violation? violation4), "expected the error Incomplete");
-        Assert.Equal(RunErrors.Incomplete, Assert.IsType<Error>(violation4).Code);
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new CompleteRun(run), Actor.User("kim"));
+        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error Incomplete");
+        Assert.Equal(RunErrors.Incomplete, Assert.IsType<Error>(violation5).Code);
     }
 
     [Fact]
     public async Task ACompletedRunIsFrozen()
     {
-        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
         test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
-        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
-        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
-        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
-        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
-        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
-        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
-        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
-        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
-        var outcome5 = await test.When(new CompleteRun(run), Actor.User("kim"));
-        Assert.True(outcome5.Result.IsSuccess, $"given CompleteRun: {outcome5.Result}");
-        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None, Option.None), Actor.User("kim"));
-        Assert.True(outcome6.Result.TryGetValue(out Violation? violation6), "expected the error RunClosed");
-        Assert.Equal(RunErrors.RunClosed, Assert.IsType<Error>(violation6).Code);
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var inbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given PublishChecklist: {outcome3.Result}");
+        var outcome4 = await test.When(new StartRun(inbound, lists, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
+        var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AnswerItem: {outcome5.Result}");
+        var outcome6 = await test.When(new CompleteRun(run), Actor.User("kim"));
+        Assert.True(outcome6.Result.IsSuccess, $"given CompleteRun: {outcome6.Result}");
+        var outcome7 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome7.Result.TryGetValue(out Violation? violation7), "expected the error RunClosed");
+        Assert.Equal(RunErrors.RunClosed, Assert.IsType<Error>(violation7).Code);
+    }
+
+    [Fact]
+    public async Task ValueListsWithAValueBeforeTheFirstListAreRefused()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("DHL\n# Carriers\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.TryGetValue(out Violation? violation1), "expected the error ListsInvalid");
+        Assert.Equal(ValueListsErrors.ListsInvalid, Assert.IsType<Error>(violation1).Code);
+    }
+
+    [Fact]
+    public async Task AChecklistNamingAListThatDoesntExistIsNotStarted()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Outbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var outbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(outbound, new ChecklistSource("Dock: text, from Docks\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new PublishChecklist(outbound), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given PublishChecklist: {outcome4.Result}");
+        var outcome5 = await test.When(new StartRun(outbound, lists, new Reference("TO-1"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error ListMissing");
+        Assert.Equal(RunErrors.ListMissing, Assert.IsType<Error>(violation5).Code);
+    }
+
+    [Fact]
+    public async Task AnAnswerFromAListIsOneOfItsValues()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Outbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var outbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(outbound, new ChecklistSource("Carrier: text, from Carriers\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new PublishChecklist(outbound), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given PublishChecklist: {outcome4.Result}");
+        var outcome5 = await test.When(new StartRun(outbound, lists, new Reference("TO-1"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given StartRun: {outcome5.Result}");
+        var run = (Id<Run>)outcome5.Result.GetValueOrThrow().StreamId;
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("carrier"), new AnswerValue("UPS"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome6.Result.TryGetValue(out Violation? violation6), "expected the error AnswerInvalid");
+        Assert.Contains(Assert.IsType<Invalid>(violation6).Errors, error => error.Code == RunErrors.AnswerInvalid);
+    }
+
+    [Fact]
+    public async Task AListChangedAfterTheStartLeavesTheRunAsItWas()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateValueLists: {outcome1.Result}");
+        var lists = (Id<ValueLists>)outcome1.Result.GetValueOrThrow().StreamId;
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Outbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var outbound = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(outbound, new ChecklistSource("Carrier: text, from Carriers\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new PublishChecklist(outbound), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given PublishChecklist: {outcome4.Result}");
+        var outcome5 = await test.When(new StartRun(outbound, lists, new Reference("TO-1"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome5.Result.IsSuccess, $"given StartRun: {outcome5.Result}");
+        var run = (Id<Run>)outcome5.Result.GetValueOrThrow().StreamId;
+        var outcome6 = await test.When(new SaveValueLists(lists, new ValueListsSource("# Carriers\nUPS\n")), Actor.User("ada"));
+        Assert.True(outcome6.Result.IsSuccess, $"given SaveValueLists: {outcome6.Result}");
+        var outcome7 = await test.When(new AnswerItem(run, new ItemKey("carrier"), new AnswerValue("db schenker"), Option.None, Option.None), Actor.User("kim"));
+        var answered7 = Assert.Single(outcome7.Events.OfType<Run.Answered>());
     }
 }
