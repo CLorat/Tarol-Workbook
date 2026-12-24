@@ -39,6 +39,7 @@
 | Phone: hidden scan label, Enter through onscan, compact photo card; bottom menu tried (W-32) | done; bottom menu waits for the owner's decision (WS-29) |
 | Dates from the run's day (`date today+14..`) and `same as` another answer | done; 20 shared cases decided alike by server and phone; the run's day in Europe/Berlin on both sides; e2e [verified] (W-24) |
 | Tarol 0.8.0-beta.2 (W-33): versions, lockfiles, regenerated skill; the value lists as the tenant's `perTenant` aggregate (WS-23); the grant before the input (WS-26) | done; 420 server tests, verify 129, e2e 17 [verified]; removing `skip when` fails a model test, the start form without its text and Tarol 0.8.0-beta.1 fail e2e tests [verified]; lists saved before are carried over at start (425 server tests; tried on a PostgreSQL database of `main`'s host) [verified] |
+| Host hygiene (W-34): no start without the connection string outside Development (`Workbook:InMemory` allows memory); Tarol's health endpoints, the image's health check on `/health/ready` | done; 437 server tests (the old switch fails 6), `deploy/workbook/health-check.sh` on a locally assembled image (an image that starts in memory and one that probes `/api/me` fail it) [verified]; on the image CI builds and on the test site [unverified] until CI and the next deploy run |
 
 ## Not yet
 
