@@ -20,8 +20,8 @@ public sealed record ReportField(string Label, string Value);
 /// <param name="Stamp">When it was answered, or why it has no answer.</param>
 /// <param name="Heading">Whether it is no question but the heading of a repeat's instance (<c>Pallet 3</c>), in <see cref="Label"/>.</param>
 /// <param name="Photos">A photo question's photos (JPEG, PNG or WebP bytes), oldest first; <see langword="null"/> for another item.</param>
-/// <param name="Changes">The answers it had before, struck through with why they changed, oldest first; only in a report with
-/// changes.</param>
+/// <param name="Changes">The answers it had before, struck through with why they changed, oldest first; <see langword="null"/>
+/// when it never changed.</param>
 public sealed record ReportItem(int Depth, string Label, string Answer, bool Answered, string? Deviation, string? Note, string Stamp,
     bool Heading = false, IReadOnlyList<byte[]>? Photos = null, IReadOnlyList<ReportChange>? Changes = null);
 
@@ -55,7 +55,7 @@ public sealed record ReportSection(string Title, string? Text, IReadOnlyList<Rep
 /// <param name="Fields">The header box.</param>
 /// <param name="Sections">The sections.</param>
 /// <param name="Footer">The line at the foot of every page.</param>
-/// <param name="Trail">The audit trail, every step in order; only in a report with changes.</param>
+/// <param name="Trail">The audit trail, every step in order; only in a report with the audit trail.</param>
 public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> Fields, IReadOnlyList<ReportSection> Sections, string Footer,
     IReadOnlyList<ReportTrailRow>? Trail = null)
 {
@@ -63,10 +63,11 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
     /// <param name="run">The run as its view shows it.</param>
     /// <param name="zone">The time zone of the report's times.</param>
     /// <param name="photos">The photos of each answer key (<c>pallet.3.photo-of-the-damage</c>), oldest first; none when left out.</param>
-    /// <param name="changes">With the changes (GxP): earlier answers struck through with their reasons, and the audit trail.</param>
+    /// <param name="trail">Whether the report ends with the audit trail. Earlier answers, struck through with why they changed, are
+    /// always in it (GxP: a correction never hides what it corrects).</param>
     /// <returns>The content.</returns>
     public static RunReportContent From(RunDetails run, TimeZoneInfo zone, IReadOnlyDictionary<string, IReadOnlyList<byte[]>>? photos = null,
-        bool changes = false)
+        bool trail = false)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(zone);
@@ -78,7 +79,7 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
         string Stamp(Option<DateTimeOffset> time, Option<string> user) => $"{When(time)} · {Who(user)}";
 
         var definition = ChecklistDefinition.FromJson(run.Definition);
-        var withdrawn = changes ? Withdrawn(definition, run.Trail, Stamp) : new Dictionary<string, List<ReportChange>>(StringComparer.Ordinal);
+        var withdrawn = Withdrawn(definition, run.Trail, Stamp);
         var answers = run.Answers.ToDictionary(a => a.Item.Value, StringComparer.Ordinal);
         var values = answers.ToDictionary(a => a.Key, a => a.Value.Value.Value, StringComparer.Ordinal);
         var given = run.Answers.Select(a => KeyValuePair.Create(a.Item.Value, a.Value.Value)).ToList();
@@ -153,12 +154,12 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
         // to the second: steps of the same minute keep their order for a reader
         string Second(Option<DateTimeOffset> time) => time.Map(t =>
             TimeZoneInfo.ConvertTime(t, zone).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).GetValueOrDefault(NotRecorded);
-        var trail = changes
+        var rows = trail
             ? run.Trail.Select(e => new ReportTrailRow(Second(e.At), Who(e.By), Action(e.Action),
                 e.Item.Map(k => Question(definition, k.Value)).GetValueOrDefault(""), Detail(definition, e))).ToList()
             : null;
         return new RunReportContent(run.Title.Value, fields, sections,
-            $"{run.Title.Value} · {run.Reference.Value} · times in {zone.Id}", trail);
+            $"{run.Title.Value} · {run.Reference.Value} · times in {zone.Id}", rows);
     }
 
     /// <summary>What a report says where the run didn't record who or when (steps stored before they were).</summary>

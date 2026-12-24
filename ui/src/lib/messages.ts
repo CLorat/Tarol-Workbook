@@ -60,7 +60,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'run.scanPart': '“{part}” is no answer to “{label}”.',
     'run.scanLeft':
         'Answer these yourself, with a note (outside what is expected, or the same as another): {questions}.',
-    'run.pdfChanges': 'PDF with changes and audit trail',
+    'run.pdfChanges': 'PDF with audit trail',
     'run.locked': 'Saved. A change asks for a reason.',
     'run.reasonTitle': 'Why does it change?',
     'run.reasonIntro': '“{what}” was saved already. The change is kept with your reason, your name and the time.',
@@ -135,7 +135,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'detail.edit': 'Edit the checklist text',
     'detail.fill': 'Fill in',
     'detail.pdf': 'Download PDF',
-    'detail.pdfChanges': 'PDF with changes and audit trail',
+    'detail.pdfChanges': 'PDF with audit trail',
     'detail.answers': 'Answers',
     'preview.when': 'If {values}',
     'preview.whenOther': 'If “{question}” is {values}',
