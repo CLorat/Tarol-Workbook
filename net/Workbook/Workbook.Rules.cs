@@ -4,6 +4,9 @@ namespace Workbook;
 /// <summary>The context's rules; a rule implemented in code is a partial method you write in a file of your own.</summary>
 public static partial class WorkbookRules
 {
+    /// <summary>The question a photo of the run was taken for (Run.photos).</summary>
+    public static partial Option<ItemKey> ItemOf(IReadOnlyList<PhotoOf> photos, Id<RunPhoto> photo);
+
     /// <summary>Whether the item is a photo question that takes one more photo (ChecklistLanguage).</summary>
     public static partial bool TakesPhoto(string definition, ItemKey item, IReadOnlyList<PhotoOf> photos);
 
@@ -15,6 +18,16 @@ public static partial class WorkbookRules
 
     /// <summary>Whether the answer is outside what the item expects (ChecklistLanguage).</summary>
     public static partial bool Deviates(string definition, ItemKey item, AnswerValue value);
+
+    /// <summary>Whether the answer is the one saved already, note and all (ChecklistAnswers).</summary>
+    public static partial bool Repeats(IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value, Option<Note> note);
+
+    /// <summary>
+    /// Whether the answer replaces a saved one that differs (its value or its note), so it needs a reason; a repeat's rows
+    /// growing replace nothing
+    /// (ChecklistAnswers).
+    /// </summary>
+    public static partial bool Overwrites(string definition, IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value, Option<Note> note);
 
     /// <summary>Whether every required item that shows is answered and every deviation has a note (ChecklistLanguage).</summary>
     public static partial bool IsComplete(string definition, IReadOnlyList<Answer> answers, IReadOnlyList<PhotoOf> photos);

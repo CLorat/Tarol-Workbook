@@ -23,12 +23,12 @@ public partial class RunPhoto : AggregateRoot<RunPhoto>
         return runPhoto;
     }
 
-    public Result RemovePhoto(Id<Run> run, Run runAggregate)
+    public Result RemovePhoto(Id<Run> run, Reason reason, Run runAggregate, string actor, DateTimeOffset now)
     {
         if (State is RunPhotoState.Removed) return Error.Conflict(RunPhotoErrors.PhotoGone);
         if (State.RequireTransitionTo(RunPhotoState.Removed).TryGetValue(out Violation? notAllowed)) return notAllowed;
         if (run != Run) return Invalid.Field("run", RunPhotoErrors.OtherRun);
         if (runAggregate.State != RunState.InProgress) return Error.Conflict(RunErrors.RunClosed);
-        return Raise(new PhotoRemoved(Run));
+        return Raise(new PhotoRemoved(Run, reason, actor, now));
     }
 }

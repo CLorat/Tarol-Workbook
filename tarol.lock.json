@@ -129,11 +129,51 @@
       ]
     },
     "Workbook/run_photo.photo_removed": {
-      "version": 1,
+      "version": 2,
       "fields": [
         {
           "name": "run",
           "type": "Run",
+          "pii": false
+        },
+        {
+          "name": "reason",
+          "type": "Reason?",
+          "pii": false
+        },
+        {
+          "name": "removedBy",
+          "type": "User?",
+          "pii": false
+        },
+        {
+          "name": "removedAt",
+          "type": "DateTime?",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/run.answer_withdrawn": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "item",
+          "type": "ItemKey",
+          "pii": false
+        },
+        {
+          "name": "reason",
+          "type": "Reason",
+          "pii": false
+        },
+        {
+          "name": "at",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User",
           "pii": false
         }
       ]
@@ -174,11 +214,21 @@
       ]
     },
     "Workbook/run.cancelled": {
-      "version": 1,
+      "version": 2,
       "fields": [
         {
           "name": "cancelReason",
           "type": "Reason?",
+          "pii": false
+        },
+        {
+          "name": "cancelledBy",
+          "type": "User?",
+          "pii": false
+        },
+        {
+          "name": "cancelledAt",
+          "type": "DateTime?",
           "pii": false
         }
       ]
@@ -194,27 +244,52 @@
       ]
     },
     "Workbook/run.completed": {
-      "version": 1,
+      "version": 2,
       "fields": [
         {
           "name": "completedAt",
           "type": "DateTime?",
           "pii": false
+        },
+        {
+          "name": "completedBy",
+          "type": "User?",
+          "pii": false
         }
       ]
     },
     "Workbook/run.photo_forgotten": {
-      "version": 1,
+      "version": 2,
       "fields": [
         {
           "name": "photo",
           "type": "RunPhoto",
           "pii": false
+        },
+        {
+          "name": "item",
+          "type": "ItemKey?",
+          "pii": false
+        },
+        {
+          "name": "reason",
+          "type": "Reason?",
+          "pii": false
+        },
+        {
+          "name": "at",
+          "type": "DateTime?",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User?",
+          "pii": false
         }
       ]
     },
     "Workbook/run.photo_noted": {
-      "version": 1,
+      "version": 2,
       "fields": [
         {
           "name": "photo",
@@ -224,6 +299,16 @@
         {
           "name": "item",
           "type": "ItemKey",
+          "pii": false
+        },
+        {
+          "name": "at",
+          "type": "DateTime?",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User?",
           "pii": false
         }
       ]

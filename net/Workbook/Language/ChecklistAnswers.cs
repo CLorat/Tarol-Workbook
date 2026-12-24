@@ -166,6 +166,27 @@ public static class ChecklistAnswers
         return true;
     }
 
+    /// <summary>
+    /// Whether an answer replaces a saved one that differs in its value or its note, so it needs a reason (decision W-19). A
+    /// repeat's rows growing (2 → 3) replace nothing: the rows there are kept; fewer rows hide answers, so they need one.
+    /// </summary>
+    /// <param name="definition">The definition.</param>
+    /// <param name="saved">The saved answer at that key, or <see langword="null"/>.</param>
+    /// <param name="answerKey">The answer key.</param>
+    /// <param name="value">The new value.</param>
+    /// <param name="note">The new note.</param>
+    /// <returns>Whether a reason is needed.</returns>
+    public static bool Overwrites(ChecklistDefinition definition, (string Value, string? Note)? saved, string answerKey, string value, string? note)
+    {
+        if (saved is not { } before || (before.Value == value && before.Note == note))
+            return false;
+        var growing = Resolve(definition, answerKey) is { Kind: ItemKind.Repeat }
+            && int.TryParse(before.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var had)
+            && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var has)
+            && has > had && before.Note == note;
+        return !growing;
+    }
+
     /// <summary>The most photos a photo question takes.</summary>
     public const int MaxPhotos = 20;
 

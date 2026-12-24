@@ -345,6 +345,22 @@ export function fits(item: Item, value: string): boolean {
     }
 }
 
+/**
+ * Whether an answer replaces a saved one that differs in its value or its note, so it needs a reason (decision W-19); a
+ * repeat's rows growing replace nothing. Mirrors ChecklistAnswers.Overwrites.
+ */
+export function overwrites(item: Item, saved: Given | undefined, value: string, note: string | null): boolean {
+    if (saved === undefined || (saved.value === value && saved.note === note)) return false;
+    const whole = /^\d+$/;
+    const growing =
+        item.kind === 'Repeat' &&
+        whole.test(saved.value) &&
+        whole.test(value) &&
+        Number(value) > Number(saved.value) &&
+        saved.note === note;
+    return !growing;
+}
+
 /** Whether a fitting answer is outside what the item expects. */
 export function deviates(item: Item, value: string): boolean {
     if (!fits(item, value)) return false;

@@ -4,5 +4,5 @@ namespace Workbook;
 [Endpoint("POST /api/runs/{run}/complete-run")]
 public sealed partial record CompleteRun(Id<Run> Run) : IChange<Run>, IValidatable
 {
-    public Result Execute(Run run, ChangeContext context) => run.CompleteRun(context.Now);
+    public Result Execute(Run run, ChangeContext context) => run.CompleteRun(context.Operation.Actor.Id, context.Now);
 }

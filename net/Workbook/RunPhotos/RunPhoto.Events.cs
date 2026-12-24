@@ -14,7 +14,8 @@ public partial class RunPhoto
         State = RunPhotoState.Kept;
     }
 
-    public sealed record PhotoRemoved(Id<Run> Run) : Event;
+    [EventType("run_photo.photo_removed", 2)]
+    public sealed record PhotoRemoved(Id<Run> Run, Option<Reason> Reason, Option<string> RemovedBy, Option<DateTimeOffset> RemovedAt) : Event;
     private void On(PhotoRemoved e)
     {
         Run = e.Run;

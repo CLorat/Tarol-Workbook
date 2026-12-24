@@ -1,7 +1,8 @@
 context Workbook
 
 /// One checklist filled in for one delivery. It copies the checklist's published version when it starts, so it reads the
-/// same however the checklist changes later; a completed run is never changed again.
+/// same however the checklist changes later; a completed run is never changed again. Its trail is the audit trail: every
+/// step with who and when, a changed or cleared answer with its reason (decision W-19).
 aggregate Run {
   checklist: Checklist
   title: ChecklistTitle
@@ -15,7 +16,11 @@ aggregate Run {
   answers: List<Answer>
   photos: List<PhotoOf>
   completedAt: DateTime?
+  completedBy: User?
   cancelReason: Reason?
+  cancelledBy: User?
+  cancelledAt: DateTime?
+  trail: List<TrailEntry>
   derived answerCount: Int = count(answers)
   derived deviations: Int = count(answers, a => a.deviation)
   states en "Status" InProgress initial en "In progress", Completed, Cancelled
@@ -24,32 +29,54 @@ aggregate Run {
   event Started en "Started" {
     checklist: Checklist  title: ChecklistTitle  customer: CustomerName?  checklistVersion: Int  definition: Text
     reference: Reference  performedBy: PersonName  startedBy: User  startedAt: DateTime
+    add trail { action <- Started  at <- event.startedAt  by <- event.startedBy }
     -> InProgress
   }
   event Answered en "Answered" {
     item: ItemKey  value: AnswerValue  note: Note?  deviation: Bool  at: DateTime  by: User
     add answers { item <- event.item  value <- event.value  note <- event.note  deviation <- event.deviation  at <- event.at  by <- event.by }
+    add trail { action <- Answered  at <- event.at  by <- event.by  item <- event.item  value <- event.value  note <- event.note }
+  }
+  /// A saved answer is withdrawn, with a reason: before it is changed (Cleared, Answered follow) or cleared (Cleared follows).
+  event AnswerWithdrawn en "Answer withdrawn" {
+    item: ItemKey  reason: Reason  at: DateTime  by: User
+    add trail { action <- Withdrawn  at <- event.at  by <- event.by  item <- event.item  reason <- event.reason }
   }
   event Cleared en "Answer cleared" {
     item: ItemKey
     remove answers where a => a.item == event.item
   }
-  event PhotoNoted en "Photo added" {
-    photo: RunPhoto  item: ItemKey
+  event PhotoNoted version 2 en "Photo added" {
+    photo: RunPhoto  item: ItemKey  at: DateTime?  by: User?
     add photos { photo <- event.photo  item <- event.item }
+    add trail { action <- PhotoAdded  at <- event.at  by <- event.by  item <- event.item  photo <- event.photo }
+    upcast from 1 { at <- null  by <- null }
   }
-  event PhotoForgotten en "Photo removed" {
-    photo: RunPhoto
+  event PhotoForgotten version 2 en "Photo removed" {
+    photo: RunPhoto  item: ItemKey?  reason: Reason?  at: DateTime?  by: User?
     remove photos where p => p.photo == event.photo
+    add trail { action <- PhotoRemoved  at <- event.at  by <- event.by  item <- event.item  photo <- event.photo  reason <- event.reason }
+    upcast from 1 { item <- null  reason <- null  at <- null  by <- null }
   }
-  event Completed en "Completed" { completedAt: DateTime?  -> Completed }
-  event Cancelled en "Cancelled" { cancelReason: Reason?  -> Cancelled }
+  event Completed version 2 en "Completed" {
+    completedAt: DateTime?  completedBy: User?
+    add trail { action <- TrailAction.Completed  at <- event.completedAt  by <- event.completedBy }
+    upcast from 1 { completedBy <- null }
+    -> Completed
+  }
+  event Cancelled version 2 en "Cancelled" {
+    cancelReason: Reason?  cancelledBy: User?  cancelledAt: DateTime?
+    add trail { action <- TrailAction.Cancelled  at <- event.cancelledAt  by <- event.cancelledBy  reason <- event.cancelReason }
+    upcast from 1 { cancelledBy <- null  cancelledAt <- null }
+    -> Cancelled
+  }
 
   error RunClosed conflict en "The checklist is completed or cancelled and can't be changed."
   error ChecklistNotPublished conflict en "Only a published checklist can be filled in."
   error UnknownItem invalid en "The checklist has no such item."
   error AnswerInvalid invalid en "This answer doesn't fit the item."
   error NoteRequired invalid en "The answer is a deviation: say what happened in a note."
+  error ReasonRequired invalid en "The answer was saved already: say why it changes."
   error Incomplete conflict en "Some required items are not answered yet, or a deviation has no note."
 }
 
@@ -57,6 +84,22 @@ aggregate Run {
 record PhotoOf {
   photo: RunPhoto
   item: ItemKey
+}
+
+/// What a trail entry records.
+enum TrailAction: Started en "Started", Answered en "Answered", Withdrawn en "Answer withdrawn", PhotoAdded en "Photo added",
+  PhotoRemoved en "Photo removed", Completed en "Completed", Cancelled en "Cancelled"
+
+/// One step of a run, as it happened. Who and when are missing only on steps stored before they were recorded.
+record TrailEntry {
+  action: TrailAction
+  at: DateTime?
+  by: User?
+  item: ItemKey?
+  value: AnswerValue?
+  note: Note?
+  photo: RunPhoto?
+  reason: Reason?
 }
 
 /// What the worker entered for one item.
@@ -87,11 +130,18 @@ command AnswerItem on Run {
   item: ItemKey
   value: AnswerValue
   note: Note?
+  reason: Reason?
   label en "Answer"
+  // the same answer again (a retry) changes nothing
+  skip when repeats(answers, input.item, input.value, input.note)
   guard known: hasItem(definition, input.item) raises UnknownItem at item
   guard fits: fits(definition, input.item, input.value) raises AnswerInvalid at value
   guard explained: not deviates(definition, input.item, input.value) or input.note != null raises NoteRequired at note
-  // a changed answer replaces the earlier one: the history keeps both
+  guard reasoned: not overwrites(definition, answers, input.item, input.value, input.note) or input.reason != null raises ReasonRequired at reason
+  // a changed answer replaces the earlier one: the trail keeps both, and why it changed
+  emits AnswerWithdrawn when overwrites(definition, answers, input.item, input.value, input.note) and input.reason != null {
+    item <- input.item  reason <- input.reason  at <- now  by <- currentUser
+  }
   emits Cleared when any(answers, a => a.item == input.item) { item <- input.item }
   emits Answered {
     item <- input.item  value <- input.value  note <- input.note  deviation <- deviates(definition, input.item, input.value)
@@ -101,23 +151,26 @@ command AnswerItem on Run {
 
 command ClearAnswer on Run {
   item: ItemKey
+  reason: Reason?
   label en "Clear answer"
   skip when not any(answers, a => a.item == input.item)
-  emits Cleared from input
+  guard reasoned: input.reason != null raises ReasonRequired at reason
+  emits AnswerWithdrawn when input.reason != null { item <- input.item  reason <- input.reason  at <- now  by <- currentUser }
+  emits Cleared { item <- input.item }
 }
 
 command CompleteRun on Run {
   label en "Complete"
   transitions InProgress -> Completed
   guard complete: isComplete(definition, answers, photos) raises Incomplete
-  emits Completed { completedAt <- now }
+  emits Completed { completedAt <- now  completedBy <- currentUser }
 }
 
 command CancelRun on Run {
   reason: Reason
   label en "Cancel"
   transitions InProgress -> Cancelled
-  emits Cancelled { cancelReason <- input.reason }
+  emits Cancelled { cancelReason <- input.reason  cancelledBy <- currentUser  cancelledAt <- now }
 }
 
 /// Whether the checklist has the item (ChecklistLanguage).
@@ -126,11 +179,17 @@ rule hasItem(definition: Text, item: ItemKey) -> Bool implemented in code
 rule fits(definition: Text, item: ItemKey, value: AnswerValue) -> Bool implemented in code
 /// Whether the answer is outside what the item expects (ChecklistLanguage).
 rule deviates(definition: Text, item: ItemKey, value: AnswerValue) -> Bool implemented in code
+/// Whether the answer is the one saved already, note and all (ChecklistAnswers).
+rule repeats(answers: List<Answer>, item: ItemKey, value: AnswerValue, note: Note?) -> Bool implemented in code
+/// Whether the answer replaces a saved one that differs (its value or its note), so it needs a reason; a repeat's rows
+/// growing replace nothing
+/// (ChecklistAnswers).
+rule overwrites(definition: Text, answers: List<Answer>, item: ItemKey, value: AnswerValue, note: Note?) -> Bool implemented in code
 /// Whether every required item that shows is answered and every deviation has a note (ChecklistLanguage).
 rule isComplete(definition: Text, answers: List<Answer>, photos: List<PhotoOf>) -> Bool implemented in code
 
 view RunDetails of Run {
-  shows title, customer, checklistVersion, reference, performedBy, startedBy, startedAt, completedAt, cancelReason, answerCount, deviations, state, answers, photos, definition
+  shows title, customer, checklistVersion, reference, performedBy, startedBy, startedAt, completedAt, completedBy, cancelReason, cancelledBy, cancelledAt, answerCount, deviations, state, answers, photos, trail, definition
   title reference
 }
 

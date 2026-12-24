@@ -4,6 +4,7 @@ using Workbook;
 using Tarol.Changes;
 using Tarol.Kernel;
 using Tarol.Options;
+using Tarol.Persistence;
 using Tarol.Primitives;
 using Tarol.Queries;
 using Tarol.Results;
@@ -154,7 +155,7 @@ public sealed class WorkbookModelTests
         var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
         Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
         var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("seal-number"), new AnswerValue("4711"), Option.None), Actor.User("kim"));
+        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("seal-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
         Assert.True(outcome4.Result.TryGetValue(out Violation? violation4), "expected the error UnknownItem");
         Assert.Contains(Assert.IsType<Invalid>(violation4).Errors, error => error.Code == RunErrors.UnknownItem);
     }
@@ -174,7 +175,7 @@ public sealed class WorkbookModelTests
         var outcome4 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
         Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
         var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
-        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("temperature"), new AnswerValue("12"), Option.None), Actor.User("kim"));
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("temperature"), new AnswerValue("12"), Option.None, Option.None), Actor.User("kim"));
         Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error NoteRequired");
         Assert.Contains(Assert.IsType<Invalid>(violation5).Errors, error => error.Code == RunErrors.NoteRequired);
     }
@@ -195,7 +196,7 @@ public sealed class WorkbookModelTests
         var outcome4 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
         Assert.True(outcome4.Result.IsSuccess, $"given StartRun: {outcome4.Result}");
         var run = (Id<Run>)outcome4.Result.GetValueOrThrow().StreamId;
-        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("temperature"), new AnswerValue("12"), new Note("Reefer off; shift lead called")), Actor.User("kim"));
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("temperature"), new AnswerValue("12"), new Note("Reefer off; shift lead called"), Option.None), Actor.User("kim"));
         var runsRows = ProjectionTest<RunsRow>.Over(test.Store);
         await runsRows.CatchUp();
         var row1 = runsRows.Row(run.Value, tenant);
@@ -218,14 +219,114 @@ public sealed class WorkbookModelTests
         var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
         Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
         var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None), Actor.User("kim"));
+        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
         Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
-        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None), Actor.User("kim"));
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None, new Reason("Typo: the note says 4712")), Actor.User("kim"));
+        var answerWithdrawn5 = Assert.Single(outcome5.Events.OfType<Run.AnswerWithdrawn>());
+        Assert.Equal("delivery-note-number", answerWithdrawn5.Item.Value);
+        Assert.Equal("Typo: the note says 4712", answerWithdrawn5.Reason.Value);
+        Assert.Equal("kim", answerWithdrawn5.By);
         var runsRows = ProjectionTest<RunsRow>.Over(test.Store);
         await runsRows.CatchUp();
         var row1 = runsRows.Row(run.Value, tenant);
         Assert.NotNull(row1);
         Assert.Equal(1, row1.AnswerCount);
+    }
+
+    [Fact]
+    public async Task ChangingASavedAnswerNeedsAReason()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
+        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
+        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
+        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
+        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error ReasonRequired");
+        Assert.Contains(Assert.IsType<Invalid>(violation5).Errors, error => error.Code == RunErrors.ReasonRequired);
+    }
+
+    [Fact]
+    public async Task TheSameAnswerAgainChangesNothing()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
+        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
+        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
+        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
+        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
+        var outcome5 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.Empty(outcome5.Events);
+    }
+
+    [Fact]
+    public async Task ClearingASavedAnswerNeedsAReason()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
+        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
+        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
+        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
+        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
+        var outcome5 = await test.When(new ClearAnswer(run, new ItemKey("delivery-note-number"), Option.None), Actor.User("kim"));
+        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error ReasonRequired");
+        Assert.Contains(Assert.IsType<Invalid>(violation5).Errors, error => error.Code == RunErrors.ReasonRequired);
+    }
+
+    [Fact]
+    public async Task AClearedAnswerKeepsWhyInTheTrail()
+    {
+        var tenant = Id<ITenant>.New();
+        var test = ChangeTest.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        test.At(new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new CreateChecklist(new ChecklistTitle("Inbound"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given CreateChecklist: {outcome1.Result}");
+        var inbound = (Id<Checklist>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new PublishChecklist(inbound), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given PublishChecklist: {outcome2.Result}");
+        var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
+        var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
+        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
+        Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
+        var outcome5 = await test.When(new ClearAnswer(run, new ItemKey("delivery-note-number"), new Reason("Wrong delivery")), Actor.User("kim"));
+        var answerWithdrawn5 = Assert.Single(outcome5.Events.OfType<Run.AnswerWithdrawn>());
+        Assert.Equal("delivery-note-number", answerWithdrawn5.Item.Value);
+        Assert.Equal("Wrong delivery", answerWithdrawn5.Reason.Value);
+        Assert.Equal("kim", answerWithdrawn5.By);
+        var runsRows = ProjectionTest<RunsRow>.Over(test.Store);
+        await runsRows.CatchUp();
+        var row1 = runsRows.Row(run.Value, tenant);
+        Assert.NotNull(row1);
+        Assert.Equal(0, row1.AnswerCount);
+    }
+
+    [Fact]
+    public void ACompletionBeforeItsAuthorWasRecordedReadsWithoutOne()
+    {
+        var codec = new EventCodec(Json);
+        global::Workbook.GeneratedModule.Module.Aggregates!(codec);
+        var completed1 = Assert.IsType<Run.Completed>(codec.Decode(Run.StreamType, new EventType("run.completed", 1), """{"completedAt":"2026-12-19T10:00:00Z"}"""u8));
+        Assert.True(completed1.CompletedBy.IsNone);
     }
 
     [Fact]
@@ -259,11 +360,11 @@ public sealed class WorkbookModelTests
         var outcome3 = await test.When(new StartRun(inbound, new Reference("LS-4711"), new PersonName("Kim")), Actor.User("kim"));
         Assert.True(outcome3.Result.IsSuccess, $"given StartRun: {outcome3.Result}");
         var run = (Id<Run>)outcome3.Result.GetValueOrThrow().StreamId;
-        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None), Actor.User("kim"));
+        var outcome4 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4711"), Option.None, Option.None), Actor.User("kim"));
         Assert.True(outcome4.Result.IsSuccess, $"given AnswerItem: {outcome4.Result}");
         var outcome5 = await test.When(new CompleteRun(run), Actor.User("kim"));
         Assert.True(outcome5.Result.IsSuccess, $"given CompleteRun: {outcome5.Result}");
-        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None), Actor.User("kim"));
+        var outcome6 = await test.When(new AnswerItem(run, new ItemKey("delivery-note-number"), new AnswerValue("4712"), Option.None, Option.None), Actor.User("kim"));
         Assert.True(outcome6.Result.TryGetValue(out Violation? violation6), "expected the error RunClosed");
         Assert.Equal(RunErrors.RunClosed, Assert.IsType<Error>(violation6).Code);
     }

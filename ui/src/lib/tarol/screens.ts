@@ -200,7 +200,9 @@ export const reads = {
     aggregate: "Run",
     title: "reference",
     users: [
-      "startedBy"
+      "startedBy",
+      "completedBy",
+      "cancelledBy"
     ]
   },
   runPhotoDetails: {
@@ -279,9 +281,13 @@ export const pickers = {
 export const hints = {
   answerItem: {
     value: "multiline",
-    note: "multiline"
+    note: "multiline",
+    reason: "multiline"
   },
   cancelRun: {
+    reason: "multiline"
+  },
+  clearAnswer: {
     reason: "multiline"
   },
   createChecklist: {
@@ -289,6 +295,9 @@ export const hints = {
   },
   describeChecklist: {
     description: "multiline"
+  },
+  removePhoto: {
+    reason: "multiline"
   },
   saveDraft: {
     draft: "multiline"

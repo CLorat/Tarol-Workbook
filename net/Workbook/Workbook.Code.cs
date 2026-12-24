@@ -20,6 +20,20 @@ public static partial class WorkbookRules
         ChecklistAnswers.IsComplete(ChecklistDefinition.FromJson(definition),
             answers.Select(a => (a.Item.Value, a.Value.Value, a.Note.IsSome)), photos.Select(p => p.Item.Value));
 
+    // the same value and note at that key again: a retry
+    public static partial bool Repeats(IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value, Option<Note> note) =>
+        answers.Any(a => a.Item == item && a.Value == value && a.Note == note);
+
+    public static partial bool Overwrites(string definition, IReadOnlyList<Answer> answers, ItemKey item, AnswerValue value, Option<Note> note) =>
+        ChecklistAnswers.Overwrites(ChecklistDefinition.FromJson(definition),
+            answers.FirstOrDefault(a => a.Item == item) is { } saved ? (saved.Value.Value, NoteOf(saved.Note)) : null,
+            item.Value, value.Value, NoteOf(note));
+
+    public static partial Option<ItemKey> ItemOf(IReadOnlyList<PhotoOf> photos, Id<RunPhoto> photo) =>
+        photos.FirstOrDefault(p => p.Photo == photo) is { } of ? Option.Some(of.Item) : Option.None;
+
+    private static string? NoteOf(Option<Note> note) => note.TryGetValue(out Note given) ? given.Value : null;
+
     // a photo question at that answer key, below its most photos
     public static partial bool TakesPhoto(string definition, ItemKey item, IReadOnlyList<PhotoOf> photos) =>
         ChecklistAnswers.TakesPhoto(ChecklistDefinition.FromJson(definition), item.Value, photos.Select(p => p.Item.Value));

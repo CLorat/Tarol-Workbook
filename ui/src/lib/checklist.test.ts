@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import repeatsJson from './fixtures/repeats.json';
 import {
+    allItems,
     deviates,
     keyOf,
     rows,
@@ -13,6 +14,7 @@ import {
     photoCounts,
     offered,
     open,
+    overwrites,
     parseDefinition,
     shown,
     showing,
@@ -197,6 +199,29 @@ describe('scan', () => {
         expect(label.kind).toBe('Scan');
         expect(label.options).toEqual(['code_128', 'qr_code']);
         expect(offered(label)).toEqual(['Code 128', 'QR code']);
+    });
+});
+
+describe('overwrites', () => {
+    // the same cases as ChecklistAnswersTests.ReplacingASavedAnswerNeedsAReason
+    const repeats = parseDefinition(JSON.stringify(repeatsJson));
+    const named = (key: string): Item => {
+        const found = allItems(repeats).find((i) => i.key === key);
+        if (!found) throw new Error(key);
+        return found;
+    };
+    const cases: [string, string | null, string | null, string, string | null, boolean][] = [
+        ['pallets', null, null, '2', null, false],
+        ['pallets', '2', null, '2', null, false],
+        ['pallets', '2', null, '3', null, true],
+        ['seal', '1', null, '2', null, false],
+        ['seal', '2', null, '1', null, true],
+        ['label', 'A-1', null, 'A-2', null, true],
+        ['condition', 'damaged', 'torn', 'damaged', 'torn wrap', true],
+    ];
+    it.each(cases)('%s: %s (note %s) → %s (note %s)', (key, saved, savedNote, value, note, expected) => {
+        const given = saved === null ? undefined : { value: saved, note: savedNote };
+        expect(overwrites(named(key), given, value, note)).toBe(expected);
     });
 });
 

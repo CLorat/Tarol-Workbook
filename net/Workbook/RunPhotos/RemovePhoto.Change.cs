@@ -2,7 +2,7 @@
 namespace Workbook;
 
 [Endpoint("POST /api/run-photos/{runPhoto}/remove-photo")]
-public sealed partial record RemovePhoto(Id<RunPhoto> RunPhoto, [Read] Id<Run> Run) : IChange<RunPhoto>, IValidatable
+public sealed partial record RemovePhoto(Id<RunPhoto> RunPhoto, [Read] Id<Run> Run, Reason Reason) : IChange<RunPhoto>, IValidatable
 {
-    public Result Execute(RunPhoto runPhoto, ChangeContext context) => runPhoto.RemovePhoto(Run, context.Read<Run>());
+    public Result Execute(RunPhoto runPhoto, ChangeContext context) => runPhoto.RemovePhoto(Run, Reason, context.Read<Run>(), context.Operation.Actor.Id, context.Now);
 }

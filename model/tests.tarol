@@ -86,8 +86,51 @@ test AChangedAnswerReplacesTheEarlierOne {
   given PublishChecklist on inbound by ada
   given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
-  when AnswerItem { item <- "delivery-note-number"  value <- "4712" } on run by kim
+  when AnswerItem { item <- "delivery-note-number"  value <- "4712"  reason <- "Typo: the note says 4712" } on run by kim
+  then emits AnswerWithdrawn { item <- "delivery-note-number"  reason <- "Typo: the note says 4712"  by <- "kim" }
   then list Runs row run { answerCount <- 1 }
+}
+
+test ChangingASavedAnswerNeedsAReason {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
+  when AnswerItem { item <- "delivery-note-number"  value <- "4712" } on run by kim
+  then error ReasonRequired
+}
+
+test TheSameAnswerAgainChangesNothing {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
+  when AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
+  then emits nothing
+}
+
+test ClearingASavedAnswerNeedsAReason {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
+  when ClearAnswer { item <- "delivery-note-number" } on run by kim
+  then error ReasonRequired
+}
+
+test AClearedAnswerKeepsWhyInTheTrail {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
+  given PublishChecklist on inbound by ada
+  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
+  when ClearAnswer { item <- "delivery-note-number"  reason <- "Wrong delivery" } on run by kim
+  then emits AnswerWithdrawn { item <- "delivery-note-number"  reason <- "Wrong delivery"  by <- "kim" }
+  then list Runs row run { answerCount <- 0 }
+}
+
+test ACompletionBeforeItsAuthorWasRecordedReadsWithoutOne {
+  when upcast Run.Completed from 1 { completedAt <- "2026-12-19T10:00:00Z" }
+  then reads { completedBy <- null }
 }
 
 test AnIncompleteRunIsNotCompleted {

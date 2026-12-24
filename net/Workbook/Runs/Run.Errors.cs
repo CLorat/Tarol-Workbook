@@ -19,6 +19,9 @@ public static class RunErrors
     /// <summary>The answer is a deviation: say what happened in a note.</summary>
     public const string NoteRequired = "Run.NoteRequired";
 
+    /// <summary>The answer was saved already: say why it changes.</summary>
+    public const string ReasonRequired = "Run.ReasonRequired";
+
     /// <summary>Some required items are not answered yet, or a deviation has no note.</summary>
     public const string Incomplete = "Run.Incomplete";
 }

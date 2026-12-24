@@ -2,10 +2,10 @@
 namespace Workbook;
 
 /// <summary>The run notes the photo, so completing it can count the photos of each question.</summary>
-public sealed partial record NotePhoto(Id<Run> Run, Id<RunPhoto> Photo, ItemKey Item) : IChange<Run>, IValidatable
+public sealed partial record NotePhoto(Id<Run> Run, Id<RunPhoto> Photo, ItemKey Item, DateTimeOffset At, string By) : IChange<Run>, IValidatable
 {
     [OnEvent<RunPhoto.PhotoAdded>]
-    public static NotePhoto From(RunPhoto.PhotoAdded e, RecordedEvent recorded) => new(e.Run, (Id<RunPhoto>)recorded.StreamId, e.Item);
+    public static NotePhoto From(RunPhoto.PhotoAdded e, RecordedEvent recorded) => new(e.Run, (Id<RunPhoto>)recorded.StreamId, e.Item, e.TakenAt, e.TakenBy);
 
-    public Result Execute(Run run, ChangeContext context) => run.NotePhoto(Photo, Item);
+    public Result Execute(Run run, ChangeContext context) => run.NotePhoto(Photo, Item, At, By);
 }

@@ -12,7 +12,11 @@ aggregate RunPhoto {
   frozen in Removed raises PhotoGone
 
   event PhotoAdded en "Photo added" { run: Run  item: ItemKey  photo: Photo?  takenBy: User  takenAt: DateTime  -> Kept }
-  event PhotoRemoved en "Photo removed" { run: Run  -> Removed }
+  event PhotoRemoved version 2 en "Photo removed" {
+    run: Run  reason: Reason?  removedBy: User?  removedAt: DateTime?
+    upcast from 1 { reason <- null  removedBy <- null  removedAt <- null }
+    -> Removed
+  }
 
   error PhotoGone conflict en "The photo was removed."
   error NotAPhotoQuestion invalid en "The checklist asks no photo here, or it has all the photos it takes."
@@ -32,19 +36,22 @@ command AddPhoto creates RunPhoto {
 
 command RemovePhoto on RunPhoto {
   run: Run
+  reason: Reason
   label en "Remove photo"
   transitions Kept -> Removed
   reads Run at input.run
   guard same: input.run == run raises OtherRun at run
   guard open: Run.state == InProgress raises RunClosed
-  emits PhotoRemoved { run <- run }
+  emits PhotoRemoved { run <- run  reason <- input.reason  removedBy <- currentUser  removedAt <- now }
 }
 
 /// The run notes the photo, so completing it can count the photos of each question.
 command NotePhoto on Run internal unfreezes {
   photo: RunPhoto
   item: ItemKey
-  reactsTo RunPhoto.PhotoAdded { run <- event.run  photo <- event.stream  item <- event.item }
+  at: DateTime
+  by: User
+  reactsTo RunPhoto.PhotoAdded { run <- event.run  photo <- event.stream  item <- event.item  at <- event.takenAt  by <- event.takenBy }
   // AddPhoto refuses a closed run; a photo that raced the completion stays out of the closed run
   skip when state in (Completed, Cancelled)
   emits PhotoNoted from input
@@ -52,11 +59,16 @@ command NotePhoto on Run internal unfreezes {
 
 command ForgetPhoto on Run internal unfreezes {
   photo: RunPhoto
-  reactsTo RunPhoto.PhotoRemoved { run <- event.run  photo <- event.stream }
+  reason: Reason?
+  by: User?
+  at: DateTime?
+  reactsTo RunPhoto.PhotoRemoved { run <- event.run  photo <- event.stream  reason <- event.reason  by <- event.removedBy  at <- event.removedAt }
   skip when state in (Completed, Cancelled) or not any(photos, p => p.photo == input.photo)
-  emits PhotoForgotten from input
+  emits PhotoForgotten { photo <- input.photo  item <- itemOf(photos, input.photo)  reason <- input.reason  at <- input.at  by <- input.by }
 }
 
+/// The question a photo of the run was taken for (Run.photos).
+rule itemOf(photos: List<PhotoOf>, photo: RunPhoto) -> ItemKey? implemented in code
 /// Whether the item is a photo question that takes one more photo (ChecklistLanguage).
 rule takesPhoto(definition: Text, item: ItemKey, photos: List<PhotoOf>) -> Bool implemented in code
 

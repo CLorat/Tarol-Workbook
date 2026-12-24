@@ -2,7 +2,7 @@
 namespace Workbook;
 
 [Endpoint("POST /api/runs/{run}/clear-answer")]
-public sealed partial record ClearAnswer(Id<Run> Run, ItemKey Item) : IChange<Run>, IValidatable
+public sealed partial record ClearAnswer(Id<Run> Run, ItemKey Item, Option<Reason> Reason) : IChange<Run>, IValidatable
 {
-    public Result Execute(Run run, ChangeContext context) => run.ClearAnswer(Item);
+    public Result Execute(Run run, ChangeContext context) => run.ClearAnswer(Item, Reason, context.Operation.Actor.Id, context.Now);
 }
