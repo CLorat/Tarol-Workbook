@@ -170,6 +170,21 @@ public static class TextChecks
     /// <param name="value">The answer.</param>
     /// <returns>The checks it doesn't meet: <c>length</c>, <c>digits</c>, <c>capitals</c>, <c>check</c>, <c>format</c>.</returns>
     public static IReadOnlyList<string> Problems(Item item, string value)
+        => ProblemsOf(item, value);
+
+    /// <summary>Whether the answer is one of the list's values (case and surrounding spaces ignored); any is while the values
+    /// aren't copied in (a checklist, not a run).</summary>
+    /// <param name="list">The list.</param>
+    /// <param name="value">The answer.</param>
+    /// <returns>Whether it is one of them.</returns>
+    public static bool InList(ValueList list, string value)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(value);
+        return list.Values is not { } values || values.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static IReadOnlyList<string> ProblemsOf(Item item, string value)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(value);
@@ -186,6 +201,8 @@ public static class TextChecks
             problems.Add("check");
         if (item.Format is { Expected: false } format && !Matches(format, text))
             problems.Add("format");
+        if (item.List is { Expected: false } list && !InList(list, text))
+            problems.Add("list");
         return problems;
     }
 }

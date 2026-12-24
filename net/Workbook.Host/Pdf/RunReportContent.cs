@@ -293,6 +293,7 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
         ItemKind.Text or ItemKind.Scan when item.Format is { Expected: true } format => format.Kind == FormatKind.Like
             ? $" (expected like {string.Join(" or ", format.Written)})"
             : $" (expected {format.Description ?? format.Pattern})",
+        ItemKind.Text or ItemKind.Scan when item.List is { Expected: true } list => $" (expected a value of {list.Name})",
         _ => "",
     };
 

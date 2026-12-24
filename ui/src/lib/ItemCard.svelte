@@ -143,9 +143,11 @@
                       ? t('run.invalidCount')
                       : chosen !== null && problems(item, chosen).includes('check')
                         ? t('run.invalidCheck')
-                        : chosen !== null && rules.length > 0
-                          ? t('run.invalidText', { rules: rules.join(', ') })
-                          : t('run.empty');
+                        : chosen !== null && item.list && problems(item, chosen).includes('list')
+                          ? t('run.notInList', { list: item.list.name })
+                          : chosen !== null && rules.length > 0
+                            ? t('run.invalidText', { rules: rules.join(', ') })
+                            : t('run.empty');
             return;
         }
         const explained = note.trim() === '' ? null : note.trim();
@@ -306,7 +308,14 @@
                     autocomplete="off"
                     autocapitalize={item.capitals ? 'characters' : undefined}
                     inputmode={item.digits ? 'numeric' : undefined}
+                    list={item.list?.values ? `values-${answerKey}` : undefined}
                 />
+                <!-- a value list (W-27): the phone offers its values while the worker types -->
+                {#if item.list?.values}
+                    <datalist id={`values-${answerKey}`}>
+                        {#each item.list.values as option (option)}<option value={option}></option>{/each}
+                    </datalist>
+                {/if}
             {:else if item.kind === 'Date'}
                 <label class="visually-hidden" for={`input-${answerKey}`}>{item.label}</label>
                 <input id={`input-${answerKey}`} type="date" bind:value={draft} {disabled} />

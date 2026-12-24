@@ -82,3 +82,45 @@ test('Write with AI puts the AI’s checklist into the editor, unsaved', async (
     await expect(page.getByText(/No mistakes\. 5 items/)).toBeVisible();
     await page.screenshot({ path: 'test-results/editor-ai.png' });
 });
+
+test('an admin keeps the value lists, and a run takes its carrier from them', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Value lists' }).click();
+    const lists = page.getByLabel('Lists', { exact: true });
+    await expect(page.getByText('Carriers: 5 values · Docks: 4 values')).toBeVisible();
+    // a mistake shows with its line while typing, and nothing is saved
+    const saved = await lists.inputValue();
+    await lists.fill('Hermes\n' + saved);
+    await expect(page.getByRole('alert')).toHaveText(
+        "Line 1: a value comes after a list's name: # Carriers, then one carrier per line.",
+    );
+    await expect(page.getByRole('button', { name: 'Save lists' })).toBeDisabled();
+    await lists.fill(saved.replace('Rhenus\n', 'Rhenus\nUPS\n'));
+    await expect(page.getByText('Carriers: 6 values · Docks: 4 values')).toBeVisible();
+    await page.screenshot({ path: 'test-results/value-lists.png', fullPage: true });
+    await page.getByRole('button', { name: 'Save lists' }).click();
+    await expect(page.getByText('The lists are saved; runs started from now on use them.')).toBeVisible();
+
+    // a run started now takes the carrier from the list: another is refused, the phone offers the list's values
+    await page.goto('/#/start');
+    await page.getByLabel('Find a checklist').fill('Outbound');
+    await page.getByRole('button', { name: /Outbound – loading a truck/ }).click();
+    await page.getByLabel('Delivery note or reference').fill('TO-E2E-LISTS');
+    await page.getByLabel('Your name').fill('Sam Example');
+    await page.getByRole('button', { name: 'Start' }).click();
+    const carrier = page.locator('#item-carrier');
+    await expect(carrier.getByText('Answer with: a value of Carriers')).toBeVisible();
+    await expect(carrier.locator('datalist option')).toHaveCount(6);
+    await carrier.getByRole('combobox').fill('Hermes');
+    await carrier.getByRole('button', { name: 'Save' }).click();
+    await expect(carrier.getByRole('alert')).toHaveText('This is not in the list Carriers. Pick one of its values.');
+    await carrier.screenshot({ path: 'test-results/phone-not-in-list.png' });
+    await carrier.getByRole('combobox').fill('UPS');
+    await carrier.getByRole('button', { name: 'Save' }).click();
+    await expect(carrier.getByText('✓ UPS')).toBeVisible();
+    // expect from Docks: another dock is a deviation that needs a note
+    const dock = page.locator('#item-loading-dock');
+    await dock.getByRole('combobox').fill('Dock 9');
+    await expect(dock.getByText('Deviation: expected a value of Docks. Say what happened.')).toBeVisible();
+    await dock.screenshot({ path: 'test-results/phone-expected-list.png' });
+});

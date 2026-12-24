@@ -26,7 +26,10 @@ case "$mode" in
     checklist=$(api -X POST "$base/api/checklists" -d '{"title":"Photo check","customer":null,"description":null}' | jq -r .id)
     api -X POST "$base/api/checklists/$checklist/save-draft" -d '{"draft":"Photo of the load: photo"}' >/dev/null
     api -X POST "$base/api/checklists/$checklist/publish-checklist" -d '{}' >/dev/null
-    run=$(api -X POST "$base/api/runs" -d "{\"checklist\":\"$checklist\",\"reference\":\"$reference\",\"performedBy\":\"CI\"}" | jq -r .id)
+    # a run copies the value lists' values when it starts: the seed created the lists (W-27)
+    wait_for "/api/value-lists-index?limit=1" '.items | length == 1'
+    lists=$(jq -r '.items[0].id' "$work/answer.json")
+    run=$(api -X POST "$base/api/runs" -d "{\"checklist\":\"$checklist\",\"reference\":\"$reference\",\"performedBy\":\"CI\",\"lists\":\"$lists\"}" | jq -r .id)
     curl -sf -X POST "$base/api/run-photos" -F "input={\"run\":\"$run\",\"item\":\"photo-of-the-load\"};type=application/json" \
       -F "photo=@$photo;type=image/jpeg" >/dev/null
     # a reaction notes the photo on the run

@@ -69,6 +69,8 @@ export interface Item {
     sameAs?: string;
     /** No other run of the checklist may have given this answer (`unique across runs`): the server finds them (W-26). */
     acrossRuns?: boolean;
+    /** The value list the answers come from (`from Carriers`), or are expected to (W-27); a run has its values copied in. */
+    list?: ValueList;
 }
 
 /** A text's format: masks (`like "AA-9999"`) or a pattern, whole and case ignored. */
@@ -402,7 +404,10 @@ export function deviates(item: Item, value: string, day?: string): boolean {
             return item.expect.length > 0 && !item.expect.includes(value);
         case 'Text':
         case 'Scan':
-            return item.format?.expected === true && !matches(item.format, value);
+            return (
+                (item.format?.expected === true && !matches(item.format, value)) ||
+                (item.list?.expected === true && !inList(item.list, value))
+            );
         case 'Date': {
             const from = bound(item.from, day);
             const to = bound(item.to, day);
@@ -498,7 +503,62 @@ export function matches(format: Format, value: string): boolean {
 }
 
 /** A text's check that refuses it (TextChecks.Problems): length, digits, capitals, check, format. */
-export type Problem = 'length' | 'digits' | 'capitals' | 'check' | 'format';
+export type Problem = 'length' | 'digits' | 'capitals' | 'check' | 'format' | 'list';
+
+/** A question's value list (ValueList): its name, whether it is only expected, and the values a run copied in. */
+export interface ValueList {
+    name: string;
+    expected?: boolean;
+    values?: string[];
+}
+
+/** Whether the answer is one of the list's values, case and spaces ignored; any is while no values are copied in (TextChecks.InList). */
+export function inList(list: ValueList, value: string): boolean {
+    const text = value.trim().toLowerCase();
+    return list.values === undefined || list.values.some((v) => v.toLowerCase() === text);
+}
+
+/** The item with its list's values copied in, as a run will have them (ValueListsText.WithValues). */
+export function withValues(item: Item, lists: NamedList[]): Item {
+    const found = item.list && lists.find((l) => l.name.toLowerCase() === item.list?.name.toLowerCase());
+    return found && item.list ? { ...item, list: { ...item.list, values: found.values } } : item;
+}
+
+/** One value list of the warehouse's lists (NamedList). */
+export interface NamedList {
+    name: string;
+    values: string[];
+}
+
+/**
+ * Reads the value lists' text (ValueListsText.Read): `# Carriers` starts a list, every line after it is one value; empty lines
+ * and `//` lines are skipped. The first mistake comes with its line.
+ */
+export function readLists(source: string): { lists: NamedList[]; mistake: string | null } {
+    const lists: (NamedList & { line: number })[] = [];
+    const mistake = (line: number, text: string) => ({ lists: [], mistake: `Line ${line}: ${text}` });
+    let number = 0;
+    for (const raw of source.split('\n')) {
+        number++;
+        const line = raw.trim();
+        if (line === '' || line.startsWith('//')) continue;
+        const last = lists[lists.length - 1];
+        if (line.startsWith('#')) {
+            const name = line.replace(/^#+/, '').trim();
+            if (name === '') return mistake(number, "say the list's name: # Carriers.");
+            if (lists.some((l) => l.name.toLowerCase() === name.toLowerCase()))
+                return mistake(number, `the list ${name} is there already; a name is used once.`);
+            if (last?.values.length === 0) return mistake(last.line, `the list ${last.name} has no values.`);
+            lists.push({ name, values: [], line: number });
+            continue;
+        }
+        if (!last) return mistake(number, "a value comes after a list's name: # Carriers, then one carrier per line.");
+        if (!last.values.some((v) => v.toLowerCase() === line.toLowerCase())) last.values.push(line);
+    }
+    const last = lists[lists.length - 1];
+    if (last?.values.length === 0) return mistake(last.line, `the list ${last.name} has no values.`);
+    return { lists: lists.map(({ name, values }) => ({ name, values })), mistake: null };
+}
 
 /** What a text or a scan doesn't meet of the checks that refuse an answer; none when it fits. */
 export function problems(item: Item, value: string): Problem[] {
@@ -511,6 +571,7 @@ export function problems(item: Item, value: string): Problem[] {
     if (item.capitals && /\p{Ll}/u.test(text)) found.push('capitals');
     if (item.check !== undefined && !checkDigitHolds(item.check, text)) found.push('check');
     if (item.format !== undefined && !item.format.expected && !matches(item.format, text)) found.push('format');
+    if (item.list !== undefined && !item.list.expected && !inList(item.list, text)) found.push('list');
     return found;
 }
 
@@ -692,6 +753,7 @@ export function expected(item: Item, day?: string): string | null {
     }
     if ((item.kind === 'YesNo' || item.kind === 'OneOf') && item.expect.length > 0) return item.expect.join(' or ');
     if (item.format?.expected) return formatText(item.format);
+    if (item.list?.expected) return `a value of ${item.list.name}`;
     if (item.kind === 'Date' && (item.from !== undefined || item.to !== undefined)) {
         const days = (b: string | undefined): string | undefined =>
             b === undefined ? undefined : day === undefined ? relative(b) : dayBound(b, day);
@@ -721,6 +783,7 @@ export function textRules(item: Item): string[] {
         else if (item.min !== undefined) rules.push(`at least ${item.min} characters`);
         else if (item.max !== undefined) rules.push(`at most ${item.max} characters`);
     }
+    if (item.list && !item.list.expected) rules.push(`a value of ${item.list.name}`);
     if (item.digits) rules.push('digits only');
     if (item.check) rules.push(`a valid ${checkNames[item.check]} check digit`);
     return rules;

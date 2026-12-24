@@ -12,6 +12,8 @@
         run: 'M9 4h6v3H9zM7 5.5H5.5V21h13V5.5H17M8.5 12l1.5 1.5l3-3M8.5 17l1.5 1.5l3-3M15 13h1.5M15 18h1.5',
         // a page with lines: a checklist
         checklist: 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7M9 19h4',
+        // bullets with lines: the value lists
+        lists: 'M5 6h.01M5 12h.01M5 18h.01M9 6h10M9 12h10M9 18h10',
     };
 </script>
 

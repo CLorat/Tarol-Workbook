@@ -15,6 +15,7 @@
     import NavIcon from './lib/NavIcon.svelte';
     import Runner from './lib/Runner.svelte';
     import Start from './lib/Start.svelte';
+    import ValueListsEditor from './lib/ValueListsEditor.svelte';
     import { parseDefinition } from './lib/checklist';
     import { app } from './lib/tarol/screens';
     import { en as texts } from './lib/tarol/messages';
@@ -72,6 +73,7 @@
 {#snippet editPage(params: Readonly<Record<string, string>>)}
     {#key params['id']}<Editor id={params['id'] ?? ''} />{/key}
 {/snippet}
+{#snippet listsPage()}<ValueListsEditor />{/snippet}
 {#snippet icon(name: string)}<NavIcon {name} />{/snippet}
 
 {#snippet runAside(view: Readonly<Record<string, unknown>>)}
@@ -116,7 +118,12 @@
     title={t('app.title')}
     navLabel={t('app.nav')}
     home="/start"
-    routes={{ '/start': startPage, '/runs/:id/fill': fillPage, '/checklists/:id/edit': editPage }}
+    routes={{
+        '/start': startPage,
+        '/runs/:id/fill': fillPage,
+        '/checklists/:id/edit': editPage,
+        '/value-lists': listsPage,
+    }}
     asides={{ runDetails: runAside, checklistDetails: checklistAside }}
     values={{
         'runDetails.answers': answersValue,
@@ -135,6 +142,17 @@
                         class="t-nav-label"
                     >
                         {t('start.title')}
+                    </span>
+                </a>
+            </li>
+        {/if}
+        {#if admin}
+            <li>
+                <a href="#/value-lists" aria-current={current === '#/value-lists' ? 'page' : undefined}>
+                    <span class="t-nav-icon" aria-hidden="true"><NavIcon name="lists" /></span><span
+                        class="t-nav-label"
+                    >
+                        {t('lists.title')}
                     </span>
                 </a>
             </li>

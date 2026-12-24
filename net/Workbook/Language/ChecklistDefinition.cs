@@ -204,6 +204,15 @@ public enum FormatKind
 /// <param name="Expected">Whether it is only expected: another answer is a deviation, not refused.</param>
 public sealed record Format(FormatKind Kind, IReadOnlyList<string> Written, string Pattern, string? Description, bool Expected);
 
+/// <summary>The value list a text or a scan takes its answers from (<c>from Carriers</c>, decision W-27).</summary>
+/// <param name="Name">The list's name.</param>
+/// <param name="Expected">Whether its values are only expected (<c>expect from Carriers</c>): another answer is a deviation.</param>
+/// <param name="Values">The values, copied in when a run starts; <see langword="null"/> in a checklist (the lists change).</param>
+public sealed record ValueList(
+    string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Expected = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Values = null);
+
 /// <summary>One line of a checklist a worker answers.</summary>
 /// <param name="Key">The item's key: unique in the checklist, kept across versions while the label stays (or set with <c>#key</c>).</param>
 /// <param name="Label">What the worker reads.</param>
@@ -234,6 +243,7 @@ public sealed record Format(FormatKind Kind, IReadOnlyList<string> Written, stri
 /// a For each); another answer is a deviation.</param>
 /// <param name="AcrossRuns">Whether no other run of the checklist may have given this answer (<c>unique across runs</c>): the
 /// server finds such runs (W-26), the phone warns and asks for a note, the PDF names the run.</param>
+/// <param name="List">For a text or a scan: the value list its answers come from, or are expected to (W-27).</param>
 /// <param name="Unique">
 /// Whether its answer differs in every instance of its repeats (<c>SSCC: text, unique</c>): an answer an earlier instance gave
 /// already is a deviation, which needs a note.
@@ -262,7 +272,8 @@ public sealed record Item(
     string? From = null,
     string? To = null,
     string? SameAs = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcrossRuns = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcrossRuns = false,
+    ValueList? List = null)
 {
     /// <summary>Whether a worker answers it: every kind but a group (a repeat answers with its number of rows).</summary>
     [JsonIgnore]

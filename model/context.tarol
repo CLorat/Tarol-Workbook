@@ -21,3 +21,5 @@ value ItemKey: String (length 1..500) en "Item"
 value AnswerValue: Text (length 1..2000) en "Answer"
 value Note: Text (length 1..2000) en "Note"
 value Reason: Text (length 1..1000) en "Reason"
+/// The value lists, written as text: `# Carriers`, then one value per line.
+value ValueListsSource: Text (length 0..200000) en "Lists"

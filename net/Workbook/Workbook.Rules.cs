@@ -4,6 +4,18 @@ namespace Workbook;
 /// <summary>The context's rules; a rule implemented in code is a partial method you write in a file of your own.</summary>
 public static partial class WorkbookRules
 {
+    /// <summary>Whether the lists' text is valid: every value under a `# Name` heading, no name twice, no list without values (ValueListsText).</summary>
+    public static partial bool ListsValid(ValueListsSource source);
+
+    /// <summary>The lists' names in their order, joined with ", " (ValueListsText).</summary>
+    public static partial string ListNames(ValueListsSource source);
+
+    /// <summary>How many lists the text has (ValueListsText).</summary>
+    public static partial int ListCount(ValueListsSource source);
+
+    /// <summary>How many values the text has, in all lists (ValueListsText).</summary>
+    public static partial int ValueCount(ValueListsSource source);
+
     /// <summary>The question a photo of the run was taken for (Run.photos).</summary>
     public static partial Option<ItemKey> ItemOf(IReadOnlyList<PhotoOf> photos, Id<RunPhoto> photo);
 
@@ -15,6 +27,12 @@ public static partial class WorkbookRules
     /// (ChecklistAnswers).
     /// </summary>
     public static partial bool ReferenceFits(string definition, Reference reference);
+
+    /// <summary>Whether every value list the checklist names exists (ValueListsText).</summary>
+    public static partial bool ListsKnown(string definition, ValueListsSource lists);
+
+    /// <summary>The definition with the values of the lists it names copied in, as the run keeps it (ValueListsText).</summary>
+    public static partial string WithLists(string definition, ValueListsSource lists);
 
     /// <summary>Whether the checklist has the item (ChecklistLanguage).</summary>
     public static partial bool HasItem(string definition, ItemKey item);

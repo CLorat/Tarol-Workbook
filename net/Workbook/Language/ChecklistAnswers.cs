@@ -50,7 +50,8 @@ public static class ChecklistAnswers
             case ItemKind.YesNo or ItemKind.OneOf:
                 return item.Expect.Count > 0 && !item.Expect.Contains(value, StringComparer.Ordinal);
             case ItemKind.Text or ItemKind.Scan:
-                return item.Format is { Expected: true } format && !TextChecks.Matches(format, value);
+                return (item.Format is { Expected: true } format && !TextChecks.Matches(format, value))
+                    || (item.List is { Expected: true } list && !TextChecks.InList(list, value));
             case ItemKind.Date:
                 var date = DateOnly.ParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
                 return (Bound(item.From, day) is { } from && date < from) || (Bound(item.To, day) is { } to && date > to);

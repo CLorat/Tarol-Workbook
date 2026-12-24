@@ -158,6 +158,8 @@ public static class ChecklistPrinter
                 parts.Add((format.Expected ? "expect " : "") + (format.Kind == FormatKind.Like
                     ? "like " + string.Join(" / ", format.Written.Select(m => $"\"{m}\""))
                     : $"pattern \"{format.Pattern}\"" + (format.Description is { } description ? $" ({description})" : "")));
+            if (item.List is { } list)
+                parts.Add((list.Expected ? "expect from " : "from ") + list.Name);
             if (item.Check is { } check)
                 parts.Add("check " + TextChecks.CheckDigits.First(c => c.Check == check).Name);
             if (item.Digits)

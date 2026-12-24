@@ -3,7 +3,9 @@ import repeatsJson from './fixtures/repeats.json';
 import splitJson from './fixtures/split.json';
 import textChecksJson from './fixtures/text-checks.json';
 import datesSameJson from './fixtures/dates-same.json';
+import valueListsJson from './fixtures/value-lists.json';
 import {
+    readLists,
     allItems,
     dayOf,
     deviates,
@@ -484,4 +486,25 @@ describe('dates and same as', () => {
     ])('a run started at %s is on %s in the warehouse', (startedAt, day) => {
         expect(dayOf(startedAt)).toBe(day);
     });
+});
+
+describe('value lists (W-27)', () => {
+    const fixture = valueListsJson as unknown as {
+        sources: { source: string; mistake: string | null; lists: { name: string; values: string[] }[] }[];
+        answers: { spec: string; item: Item; value: string; fits: boolean; deviates: boolean }[];
+    };
+
+    it.each(fixture.sources.map((c) => [JSON.stringify(c.source), c] as const))(
+        '%s reads as the server does',
+        (_s, c) => {
+            expect(readLists(c.source)).toEqual({ lists: c.lists, mistake: c.mistake });
+        },
+    );
+
+    it.each(fixture.answers.map((c) => [c.spec, c.value, c] as const))(
+        '%s: %s decides as the server does',
+        (_s, _v, c) => {
+            expect([fits(c.item, c.value), deviates(c.item, c.value)]).toEqual([c.fits, c.deviates]);
+        },
+    );
 });

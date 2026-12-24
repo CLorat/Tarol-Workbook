@@ -1,0 +1,251 @@
+{
+  "sources": [
+    {
+      "source": "# Carriers\nDHL\nDB Schenker\n// gone: Hermes\n\n# Docks\nDock 1\nDock 2\ndock 2\n",
+      "mistake": null,
+      "lists": [
+        {
+          "name": "Carriers",
+          "values": [
+            "DHL",
+            "DB Schenker"
+          ]
+        },
+        {
+          "name": "Docks",
+          "values": [
+            "Dock 1",
+            "Dock 2"
+          ]
+        }
+      ]
+    },
+    {
+      "source": "DHL\n# Carriers\nUPS\n",
+      "mistake": "Line 1: a value comes after a list's name: # Carriers, then one carrier per line.",
+      "lists": []
+    },
+    {
+      "source": "# Carriers\nDHL\n# carriers\nUPS\n",
+      "mistake": "Line 3: the list carriers is there already; a name is used once.",
+      "lists": []
+    },
+    {
+      "source": "# Carriers\n# Docks\nDock 1\n",
+      "mistake": "Line 1: the list Carriers has no values.",
+      "lists": []
+    },
+    {
+      "source": "# Carriers\nDHL\n# Docks\n",
+      "mistake": "Line 3: the list Docks has no values.",
+      "lists": []
+    },
+    {
+      "source": "#\nDHL\n",
+      "mistake": "Line 1: say the list's name: # Carriers.",
+      "lists": []
+    },
+    {
+      "source": "",
+      "mistake": null,
+      "lists": []
+    },
+    {
+      "source": "  # Carriers  \r\n  DHL  \r\n",
+      "mistake": null,
+      "lists": [
+        {
+          "name": "Carriers",
+          "values": [
+            "DHL"
+          ]
+        }
+      ]
+    }
+  ],
+  "answers": [
+    {
+      "spec": "text, from Carriers",
+      "item": {
+        "key": "answer",
+        "label": "Answer",
+        "kind": "Text",
+        "options": [],
+        "expect": [],
+        "optional": false,
+        "children": [],
+        "line": 1,
+        "list": {
+          "name": "Carriers",
+          "values": [
+            "DHL",
+            "DB Schenker"
+          ]
+        }
+      },
+      "value": "DHL",
+      "fits": true,
+      "deviates": false
+    },
+    {
+      "spec": "text, from Carriers",
+      "item": {
+        "key": "answer",
+        "label": "Answer",
+        "kind": "Text",
+        "options": [],
+        "expect": [],
+        "optional": false,
+        "children": [],
+        "line": 1,
+        "list": {
+          "name": "Carriers",
+          "values": [
+            "DHL",
+            "DB Schenker"
+          ]
+        }
+      },
+      "value": " dhl ",
+      "fits": true,
+      "deviates": false
+    },
+    {
+      "spec": "text, from Carriers",
+      "item": {
+        "key": "answer",
+        "label": "Answer",
+        "kind": "Text",
+        "options": [],
+        "expect": [],
+        "optional": false,
+        "children": [],
+        "line": 1,
+        "list": {
+          "name": "Carriers",
+          "values": [
+            "DHL",
+            "DB Schenker"
+          ]
+        }
+      },
+      "value": "UPS",
+      "fits": false,
+      "deviates": false
+    },
+    {
+      "spec": "text, expect from Carriers",
+      "item": {
+        "key": "answer",
+        "label": "Answer",
+        "kind": "Text",
+        "options": [],
+        "expect": [],
+        "optional": false,
+        "children": [],
+        "line": 1,
+        "list": {
+          "name": "Carriers",
+          "expected": true,
+          "values": [
+            "DHL",
+            "DB Schenker"
+          ]
+        }
+      },
+      "value": "UPS",
+      "fits": true,
+      "deviates": true
+    },
+    {
+      "spec": "text, expect from Carriers",
+      "item": {
+        "key": "answer",
+        "label": "Answer",
+        "kind": "Text",
+        "options": [],
+        "expect": [],
+        "optional": false,
+        "children": [],
+        "line": 1,
+        "list": {
+          "name": "Carriers",
+          "expected": true,
+          "values": [
+            "DHL",
+            "DB Schenker"
+          ]
+        }
+      },
+      "value": "DB Schenker",
+      "fits": true,
+      "deviates": false
+    },
+    {
+      "spec": "scan, from Docks",
+      "item": {
+        "key": "answer",
+        "label": "Answer",
+        "kind": "Scan",
+        "options": [],
+        "expect": [],
+        "optional": false,
+        "children": [],
+        "line": 1,
+        "list": {
+          "name": "Docks",
+          "values": [
+            "Dock 1",
+            "Dock 2"
+          ]
+        }
+      },
+      "value": "dock 2",
+      "fits": true,
+      "deviates": false
+    },
+    {
+      "spec": "text, from Zones",
+      "item": {
+        "key": "answer",
+        "label": "Answer",
+        "kind": "Text",
+        "options": [],
+        "expect": [],
+        "optional": false,
+        "children": [],
+        "line": 1,
+        "list": {
+          "name": "Zones"
+        }
+      },
+      "value": "Z1",
+      "fits": true,
+      "deviates": false
+    },
+    {
+      "spec": "text, capitals, from Carriers",
+      "item": {
+        "key": "answer",
+        "label": "Answer",
+        "kind": "Text",
+        "options": [],
+        "expect": [],
+        "optional": false,
+        "children": [],
+        "line": 1,
+        "capitals": true,
+        "list": {
+          "name": "Carriers",
+          "values": [
+            "DHL",
+            "DB Schenker"
+          ]
+        }
+      },
+      "value": "dhl",
+      "fits": false,
+      "deviates": false
+    }
+  ]
+}

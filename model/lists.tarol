@@ -1,0 +1,61 @@
+context Workbook
+
+/// The warehouse's value lists (master data): carriers, article numbers, docks. A question takes its answers from one
+/// (`Carrier: text, from Carriers`). Written as text: `# Carriers` starts a list, every line after it is one value
+/// (ValueListsText). A run copies the values its checklist needs when it starts, so it reads the same however a list changes
+/// later (decision W-27). There is one per tenant, created by the seed (a per-tenant aggregate can't be read by a command
+/// with model tests yet: WS-23), so the start form sends its id.
+aggregate ValueLists {
+  source: ValueListsSource
+  /// The lists' names, as the start form and the index show them: "Carriers, Docks".
+  names: String = ""
+  listCount: Int = 0
+  valueCount: Int = 0
+  savedAt: DateTime?
+  savedBy: User?
+  states Kept initial
+
+  event ListsCreated en "Lists created" { source: ValueListsSource  names: String  listCount: Int  valueCount: Int  savedAt: DateTime?  savedBy: User?  -> Kept }
+  event ListsSaved en "Lists saved" { source: ValueListsSource  names: String  listCount: Int  valueCount: Int  savedAt: DateTime?  savedBy: User? }
+
+  error ListsInvalid unprocessable en "The lists have mistakes: a value before the first list, a list twice, or an empty list."
+}
+
+command CreateValueLists creates ValueLists {
+  source: ValueListsSource
+  label en "Create the value lists"
+  guard valid: listsValid(input.source) raises ListsInvalid
+  emits ListsCreated {
+    source <- input.source  names <- listNames(input.source)  listCount <- listCount(input.source)  valueCount <- valueCount(input.source)
+    savedAt <- now  savedBy <- currentUser
+  }
+}
+
+command SaveValueLists on ValueLists {
+  source: ValueListsSource
+  label en "Save lists"
+  skip when source == input.source
+  guard valid: listsValid(input.source) raises ListsInvalid
+  emits ListsSaved {
+    source <- input.source  names <- listNames(input.source)  listCount <- listCount(input.source)  valueCount <- valueCount(input.source)
+    savedAt <- now  savedBy <- currentUser
+  }
+}
+
+/// Whether the lists' text is valid: every value under a `# Name` heading, no name twice, no list without values (ValueListsText).
+rule listsValid(source: ValueListsSource) -> Bool implemented in code
+/// The lists' names in their order, joined with ", " (ValueListsText).
+rule listNames(source: ValueListsSource) -> String implemented in code
+/// How many lists the text has (ValueListsText).
+rule listCount(source: ValueListsSource) -> Int implemented in code
+/// How many values the text has, in all lists (ValueListsText).
+rule valueCount(source: ValueListsSource) -> Int implemented in code
+
+view ValueListsView of ValueLists {
+  shows source, names, listCount, valueCount, savedAt, savedBy
+}
+
+/// The tenant's value lists: one row, from which the start form and the admin page take its id.
+list ValueListsIndex of ValueLists version 1 {
+  columns names sort default, listCount, valueCount, savedAt
+}

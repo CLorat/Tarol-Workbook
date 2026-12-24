@@ -13,6 +13,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'start.openIntro': 'Checklists in progress',
     'start.reference': 'Delivery note or reference',
     'start.referenceHint': 'Type it, or scan the barcode on the delivery note.',
+    'start.noLists': 'The value lists are missing; an admin creates them under Value lists.',
     'start.referenceRules': 'Scan it from the delivery note or type it: {rules}.',
     'start.performedBy': 'Your name',
     'start.performedByHint': 'Printed on the PDF as who checked it; this phone remembers it.',
@@ -32,6 +33,15 @@ export const appEn: Readonly<Record<string, string>> = {
     'run.deviation': 'Deviation: expected {range}. Say what happened.',
     'run.duplicate': '{where} has this answer already. Scan or type it again, or keep it and say why.',
     'run.otherRun': 'Run {reference} ({day}, {who})',
+    'lists.title': 'Value lists',
+    'lists.intro':
+        'Lists a question takes its answers from (Carrier: text, from Carriers). Start a list with # and its name, then write one value per line. A run copies the values when it starts.',
+    'lists.label': 'Lists',
+    'lists.count': '{name}: {count} values',
+    'lists.save': 'Save lists',
+    'lists.create': 'Create the lists',
+    'lists.saved': 'The lists are saved; runs started from now on use them.',
+    'run.notInList': 'This is not in the list {list}. Pick one of its values.',
     'run.elsewhere': '{where} has this answer already. Scan or type it again, or keep it and say why.',
     'run.differs': 'Not the same as {other}. Scan or type it again, or keep it and say why.',
     'run.note': 'Note',
@@ -121,7 +131,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'editor.helpMore':
         'One question per line: the text, a colon, the kind of answer. Ranges and expect mark deviations, which need a note. The full description is below.',
     'editor.cheatSheet':
-        'Reference is like "LS-99999"\n\n# Arrival\n> Text right below a heading introduces the section.\nTruck licence plate: text, expect like "AA-AA 9999"\nDelivery note: text, pattern "LS-[0-9]{5}" (LS- and five digits)\nContainer: text, check ISO 6346, capitals\nSeal intact: yes / no, expect yes\n  > A note the worker reads with the question\n  If no:\n    Seal number: text, optional\n    Shift lead informed\nTemperature: number °C 2..7\n  If deviation:\n    Temperature log attached\nCarrier: DHL / DB Schenker / other\n\n# Unloading\nPallets on the delivery note: count 1..40\nPallets received: count, same as Pallets on the delivery note\nFor each pallet:\n  Pallet label: scan QR code, split by ";" into SSCC / Batch / Best before\n  GS1 label: scan, split GS1 into SSCC (00) / Batch (10) / Best before (15)\n  SSCC: text, check GS1, unique across runs\n  Batch: text\n  Best before: date today+14..\n  Condition: ok / damaged / rejected, expect ok\n    If damaged or rejected:\n      What is damaged: many of wrapping / goods / pallet\n      Photos of the damage: photo 1..3\nFor each photo, as many as needed:\n  What it shows: text\nRemarks: text, optional\n\nIf Seal intact is no:\n  # Incident\n  Incident number: text\n\n// a comment line is ignored',
+        'Reference is like "LS-99999"\n\n# Arrival\n> Text right below a heading introduces the section.\nTruck licence plate: text, expect like "AA-AA 9999"\nDelivery note: text, pattern "LS-[0-9]{5}" (LS- and five digits)\nContainer: text, check ISO 6346, capitals\nSeal intact: yes / no, expect yes\n  > A note the worker reads with the question\n  If no:\n    Seal number: text, optional\n    Shift lead informed\nTemperature: number °C 2..7\n  If deviation:\n    Temperature log attached\nCarrier: text, from Carriers\n\n# Unloading\nPallets on the delivery note: count 1..40\nPallets received: count, same as Pallets on the delivery note\nFor each pallet:\n  Pallet label: scan QR code, split by ";" into SSCC / Batch / Best before\n  GS1 label: scan, split GS1 into SSCC (00) / Batch (10) / Best before (15)\n  SSCC: text, check GS1, unique across runs\n  Batch: text\n  Best before: date today+14..\n  Condition: ok / damaged / rejected, expect ok\n    If damaged or rejected:\n      What is damaged: many of wrapping / goods / pallet\n      Photos of the damage: photo 1..3\nFor each photo, as many as needed:\n  What it shows: text\nRemarks: text, optional\n\nIf Seal intact is no:\n  # Incident\n  Incident number: text\n\n// a comment line is ignored',
     'editor.language': 'The whole language',
     'editor.copyPrompt': 'Copy for a chat AI',
     'editor.copyPromptHint': 'Paste it into a chat AI, describe the checklist below it, and paste the answer here.',

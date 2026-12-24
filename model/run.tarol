@@ -75,6 +75,7 @@ aggregate Run {
   error ChecklistNotPublished conflict en "Only a published checklist can be filled in."
   error UnknownItem invalid en "The checklist has no such item."
   error AnswerInvalid invalid en "This answer doesn't fit the item."
+  error ListMissing conflict en "The checklist takes answers from a value list that doesn't exist; an admin adds it under Value lists."
   error ReferenceInvalid invalid en "This reference doesn't look as the checklist says."
   error NoteRequired invalid en "The answer is a deviation: say what happened in a note."
   error ReasonRequired invalid en "The answer was saved already: say why it changes."
@@ -117,13 +118,17 @@ command StartRun creates Run {
   checklist: Checklist
   reference: Reference
   performedBy: PersonName
+  lists: ValueLists en "Value lists"
   label en "Start checklist"
   reads Checklist at input.checklist
+  // the tenant's value lists (W-27); one, created by the seed
+  reads ValueLists at input.lists
   guard isPublished: Checklist.state == Published raises ChecklistNotPublished
-  guard referenceFits: referenceFits(Checklist.definition, input.reference) raises ReferenceInvalid at reference
+  guard listsKnown: listsKnown(Checklist.definition, ValueLists.source) raises ListMissing
+  guard referenceFits: referenceFits(withLists(Checklist.definition, ValueLists.source), input.reference) raises ReferenceInvalid at reference
   emits Started {
     checklist <- input.checklist  title <- Checklist.title  customer <- Checklist.customer  checklistVersion <- Checklist.currentVersion
-    definition <- Checklist.definition  reference <- input.reference  performedBy <- input.performedBy
+    definition <- withLists(Checklist.definition, ValueLists.source)  reference <- input.reference  performedBy <- input.performedBy
     startedBy <- currentUser  startedAt <- now
   }
 }
@@ -178,6 +183,10 @@ command CancelRun on Run {
 /// Whether the delivery's reference looks as the checklist says (Reference is like "LS-99999"); any does when it says nothing
 /// (ChecklistAnswers).
 rule referenceFits(definition: Text, reference: Reference) -> Bool implemented in code
+/// Whether every value list the checklist names exists (ValueListsText).
+rule listsKnown(definition: Text, lists: ValueListsSource) -> Bool implemented in code
+/// The definition with the values of the lists it names copied in, as the run keeps it (ValueListsText).
+rule withLists(definition: Text, lists: ValueListsSource) -> Text implemented in code
 /// Whether the checklist has the item (ChecklistLanguage).
 rule hasItem(definition: Text, item: ItemKey) -> Bool implemented in code
 /// Whether the value is an answer the item takes: a number for a number, one of the options for a choice (ChecklistLanguage).

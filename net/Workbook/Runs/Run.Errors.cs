@@ -16,6 +16,9 @@ public static class RunErrors
     /// <summary>This answer doesn't fit the item.</summary>
     public const string AnswerInvalid = "Run.AnswerInvalid";
 
+    /// <summary>The checklist takes answers from a value list that doesn't exist; an admin adds it under Value lists.</summary>
+    public const string ListMissing = "Run.ListMissing";
+
     /// <summary>This reference doesn't look as the checklist says.</summary>
     public const string ReferenceInvalid = "Run.ReferenceInvalid";
 
