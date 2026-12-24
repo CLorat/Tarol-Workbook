@@ -2,7 +2,7 @@
 
 What the Tarol frameworks lacked while building Workbook (Tarol-Net and @clorat/tarol 0.1.0-preview.34, Tarol-Svelte
 0.1.0-preview.31; updated for Tarol 0.8.0-beta.1, all three parts in lockstep, on 2026-12-24). Each goes to the framework's own repository, following its rules; Workbook works around none of them
-silently. Every entry was met while building (an error, a refused check or a failing build), not read in the docs.
+silently. Entries not marked done or retested were not met again with 0.8.0-beta.1 and are left as they were. Every entry was met while building (an error, a refused check or a failing build), not read in the docs.
 
 ## Bugs: `tarol check` passes, something later fails
 
@@ -10,18 +10,18 @@ silently. Every entry was met while building (an error, a refused check or a fai
 |---|---|---|---|---|
 | WS-1 | Tarol-Language | (Done with 0.8.0-beta.1: `transitions Draft, Published -> Published` builds; PublishChecklist is in the model, W-31.) A self-loop in `transitions` (`Published -> Published`, publishing a new version) passes `tarol check`, but the generated C# fails to build (TPRM018). | `check` refuses it with the reason, or the generator supports a step that stays in its state. | model/checklist.tarol, PublishChecklist |
 | WS-7 | Tarol-Language | (Done with 0.8.0-beta.1: the skill and the generator's hole message say a code command's moving event needs its `transitions`; Workbook has no code command left, W-31.) A command implemented in code that raises an event outside its declared `transitions` passes `check` and the build, and is refused only at run time (`Lifecycle.ForbiddenStep`). | Say in the skill that a code command's events need a transition, or check it in the generated tests. | PublishChecklist |
-| WS-2 | Tarol-Language | A `route` override does not get the context's `routePrefix`: `route POST "/checklists/copy"` became `/checklists/copy`, not `/api/checklists/copy`. | Apply the prefix, or say in the skill that a route is absolute. | CopyChecklist |
+| WS-2 | Tarol-Language | (Done with 0.8.0-beta.1: `tarol check` warns that a written route outside the `routePrefix` doesn't get it, and the skill says so.) A `route` override does not get the context's `routePrefix`: `route POST "/checklists/copy"` became `/checklists/copy`, not `/api/checklists/copy`. | Apply the prefix, or say in the skill that a route is absolute. | CopyChecklist |
 
 ## Limits of the language
 
 | # | What can't be said | Workaround in Workbook | Suggestion |
 |---|---|---|---|
 | WS-8 | Replacing an entry of a list (a changed answer). A list column takes one statement per event, so remove and add can't happen in one event. | `AnswerItem` emits `Cleared when any(...)`, then `Answered`: two events per changed answer. | An upsert statement for lists (`replace answers where item = …`). |
-| WS-9 | Only an `emits … when` together with an unconditional `emits`. | The unconditional `Answered` above. | Allow a command whose every emit is conditional, if one always holds. |
-| WS-10 | One `frozen` declaration per aggregate, so one error for every frozen state. | `RunClosed` for both completed and cancelled runs, where `RunCompleted` and `RunCancelled` would tell the worker more. | One `frozen in X raises E` per state. |
-| WS-11 | Sorting a list by an optional column (e.g. *completed at*). | Runs sort by started at, reference, name or title only. | Sort optional columns with nulls last. |
+| WS-9 | (Done with 0.8.0-beta.1: `emits E when c` then `else emits F`.) Only an `emits … when` together with an unconditional `emits`. | The unconditional `Answered` above. | Allow a command whose every emit is conditional, if one always holds. |
+| WS-10 | (Retested with 0.8.0-beta.1, still open: "one frozen declaration".) One `frozen` declaration per aggregate, so one error for every frozen state. | `RunClosed` for both completed and cancelled runs, where `RunCompleted` and `RunCancelled` would tell the worker more. | One `frozen in X raises E` per state. |
+| WS-11 | (Retested with 0.8.0-beta.1, still open: "sort column completedAt must be required".) Sorting a list by an optional column (e.g. *completed at*). | Runs sort by started at, reference, name or title only. | Sort optional columns with nulls last. |
 | WS-12 | A `loads` loader can't read the command's input. | none needed yet | Pass the input to loaders, e.g. to load the checklist a run is started on. |
-| WS-13 | `published` is a keyword and `version` a reserved field name, both natural names for a versioned document. | `publishedSource`, `currentVersion`, `checklistVersion`. | Allow keywords as field names where the grammar can tell them apart, or list the reserved words in the skill. |
+| WS-13 | (Retested with 0.8.0-beta.1, still open: `published` is refused by the grammar, `version` is reserved.) `published` is a keyword and `version` a reserved field name, both natural names for a versioned document. | `publishedSource`, `currentVersion`, `checklistVersion`. | Allow keywords as field names where the grammar can tell them apart, or list the reserved words in the skill. |
 | WS-19 | A model with `reactsTo` generates `[OnEvent]` reactions, but nothing tells the host to run them: without `WithReactions(GeneratedReactions.Set)` and `AddReactionWorker()` they never run, silently (Tarol-Language's rentals host doesn't register them either). | Program.cs registers both; the e2e test fails without them. | `tarol generate` lists the host registration a model with reactions needs (as it lists holes), or the skill says it. |
 | WS-4 | (Done with 0.1.0-preview.35: W-17, W-18.) Photos and barcodes (`Photo`, `scan`): pictures of a broken seal or damaged pallet are what receiving goods needs most. | — | — |
 
