@@ -1,0 +1,34 @@
+name: Roll forward
+
+# Every night: when Tarol has a newer complete release (Tarol-Net, Tarol-Svelte and Tarol-Language, each with its SBOM), moves the
+# versions and lockfiles, regenerates what the model and the backend give, and opens or updates the one pull request "Move to
+# Tarol <version>" (W-39). It never merges. Described in Tarol-Language, docs/roll-forward.md. A new commit is pinned by hand.
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      to:
+        description: 'Version (default: the newest)'
+        type: string
+
+permissions: {}
+
+jobs:
+  tarol:
+    uses: CLorat/Tarol-Language/.github/workflows/roll-forward.yml@6dc69de7dee6ff75779dba554b6b262fffcb706a # v0.8.0-beta.5
+    permissions:
+      contents: write # the branch tarol/roll-forward
+      pull-requests: write
+      actions: write # start ci.yml on the branch: a pull request opened with GITHUB_TOKEN starts none
+      packages: read
+    with:
+      to: ${{ inputs.to }}
+      regenerate: |
+        npm ci --ignore-scripts
+        npm run model:generate
+        dotnet build net/Workbook.Host
+        cd ui
+        pnpm install --frozen-lockfile --ignore-scripts
+        pnpm api:generate
