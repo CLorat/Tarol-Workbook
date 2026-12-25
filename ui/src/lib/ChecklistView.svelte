@@ -187,7 +187,7 @@
     ul ul {
         margin: 0.35rem 0 0 0.5rem;
         padding-left: 0.75rem;
-        border-left: 2px dashed var(--t-color-border, #c4c9d0);
+        border-left: 2px dashed var(--t-color-border);
     }
     li {
         display: flex;
@@ -202,7 +202,7 @@
         margin-top: 0.25rem;
     }
     li.deviation > .line .answer {
-        color: #b71c1c;
+        color: var(--t-color-danger);
         font-weight: 600;
     }
     .line {
@@ -213,7 +213,7 @@
     .kind,
     .hint,
     .when {
-        color: var(--t-color-text-muted, #5f6368);
+        color: var(--t-color-fg-muted);
         font-size: 0.9em;
     }
     .when {
@@ -225,7 +225,7 @@
     }
     .note {
         font-style: italic;
-        background: #fff3e0;
+        background: var(--wb-warning-tint);
         padding: 0.15rem 0.4rem;
         border-radius: 4px;
     }

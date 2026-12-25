@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+    <title>Workbook</title>
+    <!-- an open workbook on navy: the checklist on the left page, the tick on the right; its edges run at 30° -->
+    <rect width="512" height="512" rx="112" fill="#0d2a50" />
+    <g id="mark" stroke-linejoin="round">
+        <path d="M242 408 L98 325 V139 L242 222 Z" fill="#9be3ff" stroke="#9be3ff" stroke-width="20" />
+        <path d="M270 408 L414 325 V139 L270 222 Z" fill="#f5f7fb" stroke="#f5f7fb" stroke-width="20" />
+        <g fill="none" stroke="#0d2a50" stroke-linecap="round">
+            <path d="M134 216 L206 257.5 M134 278 L206 319.5" stroke-width="22" />
+            <path d="M304 284 L332 308 L382 214" stroke-width="32" />
+        </g>
+    </g>
+</svg>

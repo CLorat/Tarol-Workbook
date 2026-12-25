@@ -693,9 +693,9 @@
         position: sticky;
         top: 0;
         z-index: 1;
-        background: var(--t-color-bg, #fff);
+        background: var(--wb-ground);
         padding: 0.25rem 0 0.5rem;
-        border-bottom: 1px solid var(--t-color-border, #d0d4da);
+        border-bottom: 1px solid var(--t-color-border);
     }
     h1 {
         font-size: 1.3rem;
@@ -708,18 +708,18 @@
     .meta,
     .intro {
         margin: 0.25rem 0;
-        color: var(--t-color-text-muted, #5f6368);
+        color: var(--t-color-fg-muted);
     }
     .progress {
         height: 6px;
-        background: #e3e6ea;
+        background: var(--t-color-bg-muted);
         border-radius: 3px;
         overflow: hidden;
         margin-top: 0.5rem;
     }
     .bar {
         height: 100%;
-        background: #2e7d32;
+        background: var(--t-color-success);
         transition: width 0.2s;
     }
     .items {
@@ -736,7 +736,7 @@
     /* below a question that shows it, or in an instance */
     .items > li.inner {
         padding-left: 0.6rem;
-        border-left: 3px dashed var(--t-color-border, #c4c9d0);
+        border-left: 3px dashed var(--t-color-border);
     }
     .instance h3 {
         font-size: 1rem;
@@ -759,12 +759,12 @@
         font-weight: 600;
     }
     .done {
-        background: #e8f5e9;
-        border: 1px solid #2e7d32;
+        background: var(--wb-success-tint);
+        border: 1px solid var(--t-color-success);
     }
     .cancelled {
-        background: #f5f5f5;
-        border: 1px solid #9e9e9e;
+        background: var(--t-color-bg-muted);
+        border: 1px solid var(--t-color-border-strong);
     }
     .actions {
         display: flex;
@@ -778,36 +778,36 @@
         min-height: 44px;
         padding: 0 1rem;
         border-radius: 8px;
-        border: 2px solid var(--t-color-accent, #b4500a);
-        color: var(--t-color-accent, #b4500a);
+        border: 2px solid var(--t-color-accent);
+        color: var(--t-color-accent);
         text-decoration: none;
         font-weight: 600;
     }
     .actions :global(.button.primary) {
-        background: var(--t-color-accent, #b4500a);
-        color: #fff;
+        background: var(--t-color-accent);
+        color: var(--t-color-accent-fg);
     }
     .finish {
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
         padding: 1rem;
-        border: 1px solid var(--t-color-border, #d0d4da);
+        border: 1px solid var(--t-color-border);
         border-radius: 8px;
-        background: #fafafa;
+        background: var(--t-color-bg);
     }
     .finish p {
         margin: 0;
     }
     .error {
-        color: #b71c1c;
+        color: var(--t-color-danger);
     }
     .outbox {
         margin-top: 0.4rem;
         padding: 0.4rem 0.6rem;
         border-radius: 6px;
-        border: 1px solid #b26a00;
-        background: #fff8e1;
+        border: 1px solid var(--t-color-warning);
+        background: var(--wb-warning-tint);
         font-size: 0.9rem;
     }
     .outbox p,
@@ -818,7 +818,7 @@
     .kept {
         font-size: 0.85rem;
         font-weight: 400;
-        color: #7a4a00;
+        color: var(--t-color-warning);
     }
     .kept::before {
         content: '↻ ';
@@ -827,7 +827,7 @@
         background: none;
         border: 0;
         padding: 0 0.25rem;
-        color: var(--t-color-accent, #b4500a);
+        color: var(--t-color-accent);
         text-decoration: underline;
         font: inherit;
         cursor: pointer;

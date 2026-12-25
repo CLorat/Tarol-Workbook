@@ -1,14 +1,103 @@
+/*
+  Workbook's look on Tarol-Svelte's components: blue, after ThermoSphere's design system (indigo accent, the logo's navy,
+  its moss, ochre and persimmon for the states, lines instead of shadows), on a cool pale ground where ThermoSphere has
+  stone. The page is the ground; cards, inputs and the menu are white on it. Components use these variables, never a colour
+  of their own.
+*/
 html,
 body {
     margin: 0;
 }
 
-/* Workbook's accent: a warehouse orange, dark enough for white text (contrast 4.6:1) */
 .t-root {
-    --t-color-accent: #b4500a;
+    --wb-navy: #0d2a50;
+    --wb-ground: #eef2f9;
+    --wb-success-tint: #e1ebdf;
+    --wb-warning-tint: #f6ecd3;
+    --wb-danger-tint: #f8e8e2;
+
+    --t-color-bg: #ffffff;
+    --t-color-bg-subtle: #f3f6fb;
+    --t-color-bg-muted: #dfe5f2;
+    --t-color-fg: #1e2433;
+    --t-color-fg-muted: #505a70;
+    --t-color-border: #c9d2e3;
+    --t-color-border-strong: #75809a;
+    --t-color-accent: #2c3d7f;
+    --t-color-accent-hover: #22306a;
+    --t-color-accent-fg: #ffffff;
+    --t-color-danger: #9b3a24;
+    --t-color-danger-hover: #7f2e1c;
+    --t-color-success: #3f6340;
+    --t-color-warning: #7f560b;
+    --t-color-focus: #2c3d7f;
+    --t-color-backdrop: rgb(13 42 80 / 0.5);
+    --t-shadow-1: none;
+    background: var(--wb-ground);
+}
+
+.t-root h1,
+.t-root h2 {
+    color: var(--wb-navy);
+}
+
+/* a plain link (the generated pages' too) in the accent instead of the browser's blue; any class of its own wins */
+:where(.t-root a) {
+    color: var(--t-color-accent);
 }
 
 /* the app's own menu entries' icons, aligned as ScreenApp aligns the screens' (its style is scoped to it) */
 .t-shell-nav .t-nav-icon {
     display: inline-flex;
+}
+
+/*
+  The shell: the logo and the name head the menu, so the header, which has nothing else in it, stays for assistive
+  technology only and the menu is as high as the viewport. The selectors start at .t-root .t-shell to win over
+  AppShell's scoped styles.
+*/
+.t-root .t-shell .t-shell-header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.t-root .t-shell .t-shell-nav {
+    background: var(--t-color-bg);
+}
+.t-root .t-shell .t-shell-nav a.wb-brand {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--wb-navy);
+    font-size: var(--t-text-lg);
+    font-weight: var(--t-weight-bold);
+}
+.wb-brand img {
+    display: block;
+}
+@media (min-width: 40.01rem) {
+    .t-root .t-shell .t-shell-nav {
+        grid-row: 1 / -1;
+        position: sticky;
+        top: 0;
+        height: 100dvh;
+        overflow-y: auto;
+    }
+    .t-root .t-shell .t-shell-main {
+        grid-column: 2;
+        grid-row: 1 / -1;
+    }
+    .t-root .t-shell[data-closed] .wb-brand-name {
+        display: none;
+    }
+}
+@media (max-width: 40rem) {
+    .t-root .t-shell .t-shell-nav {
+        padding-block: var(--t-space-2);
+    }
 }

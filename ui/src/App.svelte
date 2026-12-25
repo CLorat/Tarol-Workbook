@@ -138,6 +138,12 @@
     {icon}
     bind:navClosed
 >
+    {#snippet navHead()}
+        <a class="wb-brand" href="#/" aria-label={t('app.title')}>
+            <img src="./logo.svg" alt="" width="36" height="36" />
+            <span class="wb-brand-name">{t('app.title')}</span>
+        </a>
+    {/snippet}
     {#snippet nav()}
         {#if worker}
             <li>
@@ -179,19 +185,19 @@
         min-height: 44px;
         padding: 0 1rem;
         border-radius: 8px;
-        border: 2px solid var(--t-color-accent, #b4500a);
-        color: var(--t-color-accent, #b4500a);
+        border: 2px solid var(--t-color-accent);
+        color: var(--t-color-accent);
         text-decoration: none;
         font-weight: 600;
     }
     .aside :global(.link.primary) {
-        background: var(--t-color-accent, #b4500a);
-        color: #fff;
+        background: var(--t-color-accent);
+        color: var(--t-color-accent-fg);
     }
     .draft {
         white-space: pre-wrap;
         font-size: 13px;
-        background: #f4f5f7;
+        background: var(--t-color-bg-subtle);
         padding: 0.5rem;
         border-radius: 6px;
         max-height: 24rem;

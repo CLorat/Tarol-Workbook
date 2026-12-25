@@ -55,6 +55,6 @@
         aspect-ratio: 4 / 3;
         object-fit: cover;
         border-radius: 6px;
-        background: #eef0f3;
+        background: var(--t-color-bg-muted);
     }
 </style>

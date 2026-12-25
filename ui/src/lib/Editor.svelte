@@ -316,10 +316,10 @@
     }
     .meta {
         margin: 0.25rem 0 0;
-        color: var(--t-color-text-muted, #5f6368);
+        color: var(--t-color-fg-muted);
     }
     .dirty {
-        color: #b4500a;
+        color: var(--t-color-warning);
         font-weight: 600;
     }
     .buttons {
@@ -343,7 +343,7 @@
     }
     .code {
         display: flex;
-        border: 1px solid var(--t-color-border, #c4c9d0);
+        border: 1px solid var(--t-color-border);
         border-radius: 6px;
         height: 70vh;
         overflow: hidden;
@@ -357,8 +357,8 @@
     .gutter {
         overflow: hidden;
         padding: 0.5rem 0;
-        background: #f4f5f7;
-        color: #8a9099;
+        background: var(--t-color-bg-subtle);
+        color: var(--t-color-fg-muted);
         text-align: right;
         user-select: none;
         min-width: 3rem;
@@ -368,8 +368,8 @@
         padding: 0 0.5rem;
     }
     .gutter span.bad {
-        background: #ffcdd2;
-        color: #b71c1c;
+        background: var(--wb-danger-tint);
+        color: var(--t-color-danger);
         font-weight: 700;
     }
     textarea {
@@ -384,7 +384,8 @@
         tab-size: 2;
     }
     .preview {
-        border: 1px solid var(--t-color-border, #d0d4da);
+        background: var(--t-color-bg);
+        border: 1px solid var(--t-color-border);
         border-radius: 6px;
         padding: 0.75rem;
         max-height: 55vh;
@@ -405,33 +406,34 @@
         border: 0;
         padding: 0;
         margin-right: 0.4rem;
-        color: #b71c1c;
+        color: var(--t-color-danger);
         font: inherit;
         font-weight: 600;
         text-decoration: underline;
         cursor: pointer;
     }
     .ok {
-        color: #2e7d32;
+        color: var(--t-color-success);
         margin: 0;
     }
     .error {
-        color: #b71c1c;
+        color: var(--t-color-danger);
         margin: 0;
     }
     .ai {
+        background: var(--t-color-bg);
         display: flex;
         flex-direction: column;
         gap: 0.35rem;
         padding: 0.6rem;
-        border: 1px solid var(--t-color-border, #d0d4da);
+        border: 1px solid var(--t-color-border);
         border-radius: 6px;
     }
     .ai textarea {
         font: inherit;
         padding: 0.4rem;
         white-space: pre-wrap;
-        border: 1px solid var(--t-color-border, #c4c9d0);
+        border: 1px solid var(--t-color-border);
         border-radius: 4px;
         resize: vertical;
     }
@@ -447,7 +449,7 @@
         max-height: 60vh;
     }
     .help pre {
-        background: #f4f5f7;
+        background: var(--t-color-bg-subtle);
         padding: 0.75rem;
         border-radius: 6px;
         overflow: auto;

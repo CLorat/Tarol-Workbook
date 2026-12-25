@@ -219,9 +219,9 @@
         gap: 0.5rem;
     }
     .card {
-        border: 1px solid var(--t-color-border, #d0d4da);
+        border: 1px solid var(--t-color-border);
         border-radius: 8px;
-        background: var(--t-color-bg, #fff);
+        background: var(--t-color-bg);
     }
     .row {
         display: flex;
@@ -239,17 +239,17 @@
     }
     .row:hover,
     .row:focus-visible {
-        border-color: var(--t-color-accent, #b4500a);
+        border-color: var(--t-color-accent);
     }
     .title {
         font-weight: 600;
     }
     .meta {
-        color: var(--t-color-text-muted, #5f6368);
+        color: var(--t-color-fg-muted);
         margin: 0;
     }
     .go {
-        color: var(--t-color-accent, #b4500a);
+        color: var(--t-color-accent);
         font-weight: 600;
     }
     .form {
@@ -263,7 +263,7 @@
         gap: 0.5rem;
     }
     .error {
-        color: #b71c1c;
+        color: var(--t-color-danger);
         margin: 0;
     }
 </style>
