@@ -7,6 +7,42 @@ export const appEn: Readonly<Record<string, string>> = {
     // the store's refusals of a text it can't keep; tarol-design has no words for them (WS-36)
     'Text.Nul': 'The text holds a character that can’t be stored (U+0000). Type it again, or scan another code.',
     'Text.Reserved': 'A text can’t start with “tdp1.”. Put something before it.',
+    'signin.title': 'Sign in to Workbook',
+    'signin.button': 'Sign in with Microsoft',
+    'signin.again': 'Sign in again',
+    'signin.other': 'Sign in with another account',
+    'signin.out': 'Sign out',
+    'signin.as': 'Signed in as {user}',
+    'signin.redirecting': 'Signing in with Microsoft…',
+    'signin.intro': 'Workbook signs you in with your Microsoft work account.',
+    'signin.expired': 'Your sign-in has expired. Sign in again to go on.',
+    'signin.ended': 'Your sign-in has expired.',
+    'signin.noRole':
+        'Your account has no Workbook role. Ask the Workbook administrator for the role worker (to fill in checklists) or admin (to write them), then sign in again.',
+    'signin.error.access_denied':
+        'Microsoft did not sign you in to Workbook: the sign-in was cancelled, or your account is not allowed to use Workbook. If it should be, ask the Workbook administrator for the role worker or admin.',
+    'signin.error.consent_required':
+        'Workbook needs a Microsoft Entra administrator’s consent before anyone can sign in. Ask the administrator to grant it.',
+    'signin.error.invalid_client':
+        'Workbook’s registration in Microsoft Entra ID refused the sign-in (invalid_client). Tell the Workbook administrator: the app registration needs fixing.',
+    'signin.error.invalid_request':
+        'Microsoft refused Workbook’s sign-in request (invalid_request). Tell the Workbook administrator: the app registration (its redirect URI, its single-page application platform) needs checking.',
+    'signin.error.invalid_scope':
+        'Microsoft refused the scope Workbook asks for (invalid_scope). Tell the Workbook administrator: the API scope access_as_user needs checking.',
+    'signin.error.unauthorized_client':
+        'Workbook’s registration in Microsoft Entra ID may not sign people in this way (unauthorized_client). Tell the Workbook administrator.',
+    'signin.error.unsupported_response_type':
+        'Workbook’s registration in Microsoft Entra ID does not allow its sign-in (unsupported_response_type). Tell the Workbook administrator.',
+    'signin.error.server_error': 'Microsoft’s sign-in failed on its side. Try again in a moment.',
+    'signin.error.temporarily_unavailable': 'Microsoft’s sign-in is busy or down for a moment. Try again shortly.',
+    'signin.error.invalid_response': 'Workbook could not check Microsoft’s answer to the sign-in. Try again.',
+    'signin.error.state_mismatch': 'This sign-in was started in another tab or has run out. Sign in again from here.',
+    'signin.error.offline': 'Microsoft’s sign-in cannot be reached: check the network, then try again.',
+    'signin.error.start_failed':
+        'Workbook could not start the sign-in with Microsoft. Try again; if it keeps failing, tell the Workbook administrator.',
+    'signin.error.other': 'The sign-in did not complete. Microsoft answered: {error}.',
+    'signin.outWaiting':
+        'This phone still holds answers the server doesn’t have. They stay here and are sent when you sign in again on this phone. Sign out all the same?',
     'start.title': 'Start a checklist',
     'start.intro': 'Choose the checklist for the delivery in front of you.',
     'start.filter': 'Find a checklist',
@@ -19,6 +55,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'start.noLists': 'The value lists are missing; an admin saves them under Value lists.',
     'start.referenceRules': 'Scan it from the delivery note or type it: {rules}.',
     'start.performedBy': 'Your name',
+    'start.performedBySignedIn': 'Printed on the PDF as who checked it; from your sign-in.',
     'start.performedByHint': 'Printed on the PDF as who checked it; this phone remembers it.',
     'start.go': 'Start',
     'start.cancel': 'Back',
@@ -121,6 +158,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'run.discard': 'Dismiss',
     'run.sendFirst': 'Complete it once everything is sent.',
     'run.refusedFirst': 'Answer again what the server refused, or dismiss it, before you complete.',
+    'run.signInAgain': 'Your sign-in has expired. Your answers are kept on this phone and sent once you sign in again.',
     'run.signIn': 'The server asks for a new sign-in. Your answers are kept on this phone; reload the page.',
     'editor.title': 'Edit checklist',
     'editor.source': 'Checklist text',

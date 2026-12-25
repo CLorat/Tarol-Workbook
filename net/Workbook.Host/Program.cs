@@ -1,5 +1,6 @@
 using Workbook;
 using Workbook.Hosting;
+using Workbook.Hosting.Mcp;
 using Workbook.Language;
 using Tarol.Changes;
 using Tarol.Changes.AspNetCore;
@@ -30,8 +31,10 @@ var tarol = builder.Services.AddTarol(Workbook.GeneratedModule.Module.With(new S
     // so 1 MiB carries the longest; Tarol's default of 64 KiB refused a long checklist's draft with 413 (e2e/limits.spec.ts)
     .AddEndpoints(o => o.MaxBody = WorkbookLimits.MaxBody)
     // /health/live, /health/ready and /health/tarol (MapTarolHealth), after the store and the other parts, as it reads them
-    .AddOperations();
-builder.Services.AddWorkbookSignIn(builder.Environment, builder.Configuration);
+    .AddOperations()
+    // Entra ID where Workbook:EntraId is configured (W-41), else by environment; after AddEndpoints, whose actor rule it sets
+    .AddWorkbookSignIn(builder.Environment, builder.Configuration);
+builder.Services.AddWorkbookMcp(builder.Environment, builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddChecklistAi(builder.Configuration);
 // the operations' PDF: QuestPDF stays in the host (W-30)
@@ -51,11 +54,15 @@ app.UseAuthorization();
 app.MapOpenApi();
 app.MapModules();
 app.MapTarolMe("/api/me");
+// anonymous: how the app signs in, read before anyone has (W-42)
+app.MapWorkbookSignIn();
 // anonymous whatever the sign-in, so the image's health check passes in Production too (W-34); the host listens only once
 // the seed is in
 app.MapTarolHealth();
 // the preview, the language, the AI draft and the PDF are operations, mapped by MapModules (model/operations.tarol)
 app.MapRunsElsewhere();
+// /mcp for Claude and Microsoft Copilot, when Workbook:Mcp:Enabled says so (W-41)
+app.MapWorkbookMcp();
 
 if (args is ["openapi", var file])
 {

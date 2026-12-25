@@ -27,6 +27,7 @@
     "@clorat/tarol-client": "0.8.0-beta.8",
     "@clorat/tarol-components": "0.8.0-beta.8",
     "@clorat/tarol-design": "0.8.0-beta.8",
+    "@clorat/tarol-oidc": "0.8.0-beta.8",
     "@clorat/tarol-svelte": "0.8.0-beta.8"
   },
   "devDependencies": {

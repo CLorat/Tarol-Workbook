@@ -42,6 +42,8 @@ export default defineConfig({
             output: {
                 codeSplitting: {
                     groups: [
+                        // the sign-in with Entra ID on its own: loaded only where the host names a directory (W-42)
+                        { name: 'signin', test: /node_modules.*(tarol-oidc|oauth4webapi)/, priority: 1 },
                         { name: 'framework', test: /node_modules/ },
                         { name: 'model', test: /src[\\/]lib[\\/](tarol[\\/]|api\.ts)/ },
                     ],

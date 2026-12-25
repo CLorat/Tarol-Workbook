@@ -11,7 +11,7 @@
 <script lang="ts">
     import { Button, Dialog, getMessages, Spinner, TextField } from '@clorat/tarol-design';
     import type { OutboxEntry } from '@clorat/tarol-client/outbox';
-    import { action, query } from '@clorat/tarol-svelte';
+    import { action, getTarol, query } from '@clorat/tarol-svelte';
     import type { ChangeRequest } from '@clorat/tarol-client';
     import { requests, type RunDetails, type RunId, type RunPhotoId } from './api';
     import ChecklistView from './ChecklistView.svelte';
@@ -46,7 +46,15 @@
         type Item,
     } from './checklist';
 
-    const { id }: { id: string } = $props();
+    const {
+        id,
+        onsignin,
+    }: {
+        id: string;
+        /** Signs in again, back to this page (Entra ID, W-42); without it the page can only ask for a reload. */
+        onsignin?: (() => void) | undefined;
+    } = $props();
+    const { client } = getTarol();
     const t = getMessages();
 
     const run = query<RunDetails>(() => requests.runDetails({ run: id as RunId }));
@@ -300,13 +308,12 @@
     // the earliest other run of the checklist that gave a unique-across-runs answer, asked of the server: "Run TO-1 (2026-12-20, Kim)"
     async function elsewhereOf(key: string, value: string): Promise<string | undefined> {
         try {
-            const response = await fetch(
+            // through the client, which sends the sign-in's token (W-42)
+            const others = await client.read<{ reference: string; performedBy: string; startedAt: string }[]>(
                 `/api/runs/${encodeURIComponent(id)}/elsewhere?item=${encodeURIComponent(key)}&value=${encodeURIComponent(value)}`,
-                { credentials: 'same-origin', headers: { accept: 'application/json' } },
             );
-            if (!response.ok) return undefined;
-            const others = (await response.json()) as { reference: string; performedBy: string; startedAt: string }[];
-            const first = others[0];
+            if (!others.ok) return undefined;
+            const first = others.value[0];
             return first
                 ? t('run.otherRun', { reference: first.reference, day: dayOf(first.startedAt), who: first.performedBy })
                 : undefined;
@@ -486,7 +493,14 @@
                                 {/if}
                             </p>
                         {/if}
-                        {#if offline.needsSignIn}<p class="error">{t('run.signIn')}</p>{/if}
+                        {#if offline.needsSignIn}
+                            <p class="error">
+                                {#if onsignin}
+                                    {t('run.signInAgain')}
+                                    <button type="button" class="link" onclick={onsignin}>{t('signin.again')}</button>
+                                {:else}{t('run.signIn')}{/if}
+                            </p>
+                        {/if}
                         {#if refused.length > 0}
                             <p class="error">
                                 {t('run.refusedCount', { count: refused.length })}
