@@ -12,6 +12,6 @@
   },
   "devDependencies": {
     "@clorat/tarol": "0.8.0-beta.10",
-    "@clorat/tarol-lens": "0.8.0-beta.9"
+    "@clorat/tarol-lens": "0.8.0-beta.10"
   }
 }
