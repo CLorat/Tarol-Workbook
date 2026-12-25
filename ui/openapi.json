@@ -6074,11 +6074,30 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Refused by the endpoint policy or the change\u0027s authorization (problem details with code)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request\u0027s id (the problem\u0027s traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
           }
         },
         "x-tarol-kind": "me",
         "x-tarol-errors": [
           "Auth.Tenant",
+          "Auth.Subject",
           "Auth.Required"
         ]
       }
