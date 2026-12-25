@@ -48,13 +48,14 @@
 | Roll-forward (W-39): a nightly workflow opens the pull request to a newer Tarol release | added; its `regenerate` commands run on a copy from 0.8.0-beta.4 to beta.5 [verified]; the workflow on GitHub [unverified] until its first run on `main` |
 | Tarol 0.8.0-beta.6 (W-40): versions and lockfiles (the model generates the same code); AppShell's menu on phones in place of the drawer; the run's head below the header | done; 442 server tests, verify 141, e2e 29 [verified]; the two new e2e tests on a phone's screen fail with the header hidden and with the run's head at the top [verified]; a PostgreSQL database of 0.8.0-beta.4 shows the same checklists and runs on 0.8.0-beta.6 [verified]; screenshots looked at. A real phone, and the test site after its next deploy [unverified] |
 | MCP server for Claude and Microsoft Copilot (W-41): read checklists and runs, create a checklist as a draft; Entra ID in the host | done; 10 tests with the MCP SDK's client, tokens shaped like Entra ID's among them; running the entries as an admin instead of the caller fails two, allowing the test user fails one [verified]; Claude and Copilot against a real directory [unverified] |
+| Sign-in with Microsoft Entra ID in the app (W-42), off until configured | done; 4 browser tests against a fake Entra ID (refused, no role, signed in and out, a sign-in that ends mid-checklist loses nothing) [verified]; a real directory [unverified] |
 
 ## Not yet
 
 * **Opening the app without a network**: what waits is kept and a run in an open page goes on, but a closed browser needs the network to load the app (no service worker; WS-33). What waits is stored unencrypted and is not cleared, as there is no sign-out yet.
 * **The Value lists link in the menu's Admin group**: `ScreenApp`'s `navGroups` does it and Workbook overlooked it (WS-24); the link is still at the top of the menu.
 * **The open suggestions in the frameworks' own lists**: 14 of them are written down only in `docs/upstream-suggestions.md`.
-* **Sign-in**: one shared test user behind the proxy's password; who checked is the typed name (W-8). The host can use Entra ID (W-41), the web app has no sign-in for it yet; MCP on the test site waits for that.
+* **Sign-in**: one shared test user behind the proxy's password; who checked is the typed name (W-8). Entra ID is built (W-42) and waits for an app registration; the test user's data does not move to the directory's tenant.
 * A list of deviations across runs (per customer, per week), and search in the runs by reference.
 * German texts. The interface is English (W-2).
 * Integration with Tarol Atlas (W-1).

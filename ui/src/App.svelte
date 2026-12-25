@@ -5,25 +5,31 @@
   The route is the URL's hash (#/start, #/runs/<id>/fill).
 -->
 <script lang="ts">
-    import { createClient } from '@clorat/tarol-client';
+    import { createClient, type TokenProvider } from '@clorat/tarol-client';
     import { ScreenApp } from '@clorat/tarol-components';
     import { getMessages } from '@clorat/tarol-design';
     import { query, setTarol } from '@clorat/tarol-svelte';
     import { requests, rules, shapes, type Answer, type RunId } from './lib/api';
+    import AccountMenu from './lib/AccountMenu.svelte';
     import ChecklistView from './lib/ChecklistView.svelte';
     import Editor from './lib/Editor.svelte';
     import NavIcon from './lib/NavIcon.svelte';
     import { createOffline, setOffline } from './lib/offline.svelte';
     import Runner from './lib/Runner.svelte';
     import RunPdfLink from './lib/RunPdfLink.svelte';
+    import { access, type Account } from './lib/signin';
+    import SignInPage from './lib/SignInPage.svelte';
     import Start from './lib/Start.svelte';
     import ValueListsEditor from './lib/ValueListsEditor.svelte';
     import { parseDefinition } from './lib/checklist';
     import { app } from './lib/tarol/screens';
     import { en as texts } from './lib/tarol/messages';
 
-    // same origin: the generated paths start with /api; the host signs the requests in (Development, the test site)
-    const client = createClient({ baseUrl: '' });
+    // with Entra ID (W-42) the signed-in person's tokens; without, the host signs the requests in (Development, the test site)
+    const { tokens, account }: { tokens?: TokenProvider | undefined; account?: Account | undefined } = $props();
+    // same origin: the generated paths start with /api
+    // svelte-ignore state_referenced_locally
+    const client = createClient({ baseUrl: '', ...(tokens ? { tokens } : {}) });
     setTarol(client);
     // the worker's answers wait in the outbox when the network is gone (W-35); it is the signed-in person's
     let person: string | null = null;
@@ -46,6 +52,19 @@
         void offline.load();
     });
     const roles = $derived(me.value?.roles ?? []);
+    // with Entra ID: an account without a role, or a token the API never took, shows the sign-in page instead of empty lists
+    const gate = $derived(account ? access(me) : 'ok');
+    // a sign-in that ran out later leaves the page as it is, with what was typed, and the menu's foot asks to sign in again
+    let ended = $state(false);
+    $effect(() => account?.onEnded(() => (ended = true)));
+    const expired = $derived(ended || offline.needsSignIn);
+    const signInAgain = $derived(account ? () => void account.signIn() : undefined);
+
+    function signOut(): void {
+        // what waits is kept for this person only (the outbox's scope), so nobody else can send it from this phone
+        if (offline.entries.length > 0 && !confirm(t('signin.outWaiting'))) return;
+        void account?.signOut();
+    }
     const admin = $derived(roles.includes('admin'));
     const worker = $derived(roles.includes('worker'));
 
@@ -70,9 +89,9 @@
     }
 </script>
 
-{#snippet startPage()}<Start />{/snippet}
+{#snippet startPage()}<Start person={account?.user} />{/snippet}
 {#snippet fillPage(params: Readonly<Record<string, string>>)}
-    {#key params['id']}<Runner id={params['id'] ?? ''} />{/key}
+    {#key params['id']}<Runner id={params['id'] ?? ''} onsignin={signInAgain} />{/key}
 {/snippet}
 {#snippet editPage(params: Readonly<Record<string, string>>)}
     {#key params['id']}<Editor id={params['id'] ?? ''} />{/key}
@@ -110,63 +129,86 @@
     <pre class="draft">{typeof value === 'string' ? value : ''}</pre>
 {/snippet}
 
-<ScreenApp
-    {app}
-    api={{ requests, rules, shapes }}
-    {roles}
-    {texts}
-    {locale}
-    {notation}
-    title={t('app.title')}
-    navLabel={t('app.nav')}
-    home="/start"
-    routes={{
-        '/start': startPage,
-        '/runs/:id/fill': fillPage,
-        '/checklists/:id/edit': editPage,
-        '/value-lists': listsPage,
-    }}
-    asides={{ runDetails: runAside, checklistDetails: checklistAside }}
-    values={{
-        'runDetails.answers': answersValue,
-        'runDetails.definition': definitionValue,
-        'checklistDetails.definition': definitionValue,
-        'checklistDetails.draft': draftValue,
-    }}
-    {icon}
-    bind:navClosed
->
-    {#snippet navHead()}
-        <a class="wb-brand" href="#/" aria-label={t('app.title')}>
-            <img src="./logo.svg" alt="" width="36" height="36" />
-            <span class="wb-brand-name">{t('app.title')}</span>
-        </a>
-    {/snippet}
-    {#snippet nav()}
-        {#if worker}
-            <li>
-                <a href="#/start" aria-current={current === '#/start' ? 'page' : undefined}>
-                    <span class="t-nav-icon" aria-hidden="true"><NavIcon name="start" /></span><span
-                        class="t-nav-label"
-                    >
-                        {t('start.title')}
-                    </span>
-                </a>
-            </li>
-        {/if}
-        {#if admin}
-            <li>
-                <a href="#/value-lists" aria-current={current === '#/value-lists' ? 'page' : undefined}>
-                    <span class="t-nav-icon" aria-hidden="true"><NavIcon name="lists" /></span><span
-                        class="t-nav-label"
-                    >
-                        {t('lists.title')}
-                    </span>
-                </a>
-            </li>
-        {/if}
-    {/snippet}
-</ScreenApp>
+{#snippet accountMenu(closed: boolean)}
+    {#if account}
+        <AccountMenu
+            user={account.user}
+            {expired}
+            {closed}
+            onsignin={() => void account.signIn()}
+            onsignout={signOut}
+        />
+    {/if}
+{/snippet}
+
+{#if account && gate !== 'ok'}
+    <SignInPage
+        message={gate === 'expired' ? t('signin.expired') : t('signin.noRole')}
+        user={gate === 'no-role' ? account.user : undefined}
+        signInLabel={gate === 'expired' ? t('signin.again') : t('signin.other')}
+        onsignin={signInAgain}
+        onsignout={signOut}
+    />
+{:else}
+    <ScreenApp
+        {app}
+        api={{ requests, rules, shapes }}
+        {roles}
+        {texts}
+        {locale}
+        {notation}
+        title={t('app.title')}
+        navLabel={t('app.nav')}
+        home="/start"
+        routes={{
+            '/start': startPage,
+            '/runs/:id/fill': fillPage,
+            '/checklists/:id/edit': editPage,
+            '/value-lists': listsPage,
+        }}
+        asides={{ runDetails: runAside, checklistDetails: checklistAside }}
+        values={{
+            'runDetails.answers': answersValue,
+            'runDetails.definition': definitionValue,
+            'checklistDetails.definition': definitionValue,
+            'checklistDetails.draft': draftValue,
+        }}
+        {icon}
+        navFoot={account ? accountMenu : undefined}
+        bind:navClosed
+    >
+        {#snippet navHead()}
+            <a class="wb-brand" href="#/" aria-label={t('app.title')}>
+                <img src="./logo.svg" alt="" width="36" height="36" />
+                <span class="wb-brand-name">{t('app.title')}</span>
+            </a>
+        {/snippet}
+        {#snippet nav()}
+            {#if worker}
+                <li>
+                    <a href="#/start" aria-current={current === '#/start' ? 'page' : undefined}>
+                        <span class="t-nav-icon" aria-hidden="true"><NavIcon name="start" /></span><span
+                            class="t-nav-label"
+                        >
+                            {t('start.title')}
+                        </span>
+                    </a>
+                </li>
+            {/if}
+            {#if admin}
+                <li>
+                    <a href="#/value-lists" aria-current={current === '#/value-lists' ? 'page' : undefined}>
+                        <span class="t-nav-icon" aria-hidden="true"><NavIcon name="lists" /></span><span
+                            class="t-nav-label"
+                        >
+                            {t('lists.title')}
+                        </span>
+                    </a>
+                </li>
+            {/if}
+        {/snippet}
+    </ScreenApp>
+{/if}
 
 <style>
     .aside {

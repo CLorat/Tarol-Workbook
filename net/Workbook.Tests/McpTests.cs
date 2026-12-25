@@ -213,6 +213,24 @@ public sealed class McpTests
                 }));
             });
 
+    /// <summary>What the app reads before anyone signed in (W-42).</summary>
+    [Fact]
+    public async Task TheAppLearnsHowToSignIn()
+    {
+        using var key = RSA.Create(2048);
+        await using var host = EntraHost(key);
+        using var http = host.CreateClient();
+        var entra = JsonNode.Parse(await http.GetStringAsync("/api/sign-in", TestContext.Current.CancellationToken))!["entraId"]!;
+        Assert.Equal((Directory, ClientId, $"api://{ClientId}/access_as_user"), ((string)entra["tenantId"]!, (string)entra["clientId"]!, (string)entra["apiScope"]!));
+        using var refused = await http.GetAsync("/api/me", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+
+        // the test site as it is: nobody signs in, the app calls as before
+        await using var site = WorkbookHost.Start();
+        using var app = site.CreateClient();
+        Assert.Equal("""{"entraId":null}""", await app.GetStringAsync("/api/sign-in", TestContext.Current.CancellationToken));
+    }
+
     // the shape of an Entra ID v2.0 access token of a signed-in person
     private static string Token(RSA key, string role, string audience) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
     {

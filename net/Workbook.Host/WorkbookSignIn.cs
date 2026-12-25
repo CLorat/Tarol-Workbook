@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
 using Tarol.Persistence;
 using Tarol.Security.EntraId;
@@ -17,7 +18,7 @@ namespace Workbook.Hosting;
 /// <item>Every other environment: no scheme, every call is refused.</item>
 /// </list>
 /// Who filled in a checklist is the name the worker types when starting it (<c>performedBy</c>), since everybody shares the
-/// test user until a real sign-in comes.
+/// test user; with Entra ID the app fills in the signed-in person's name.
 /// </summary>
 public static class WorkbookSignIn
 {
@@ -94,6 +95,48 @@ public static class WorkbookSignIn
         }
         return services;
     }
+
+    /// <summary>Where the app reads how to sign in (<see cref="MapWorkbookSignIn"/>).</summary>
+    public const string BrowserSettingsPath = "/api/sign-in";
+
+    /// <summary>
+    /// What the app needs to sign in, as JSON: <c>{"entraId":null}</c> without Entra ID (the app then calls the API as
+    /// today), else the directory, the app registration and the API's scope (<c>Workbook:EntraId:ApiScope</c>, default
+    /// <c>api://&lt;client id&gt;/access_as_user</c>). Ids only, no secret: the browser login is a public client with PKCE.
+    /// Read at run time, so one image serves a site with and without Entra ID.
+    /// </summary>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>The JSON document.</returns>
+    public static string BrowserSettings(IConfiguration configuration)
+    {
+        JsonObject? entraId = null;
+        if (UsesEntraId(configuration))
+        {
+            var section = configuration.GetSection(EntraIdSection);
+            var clientId = section["ClientId"]!;
+            entraId = new JsonObject
+            {
+                ["tenantId"] = section["TenantId"],
+                ["clientId"] = clientId,
+                ["apiScope"] = section["ApiScope"] is { Length: > 0 } scope ? scope : $"api://{clientId}/access_as_user",
+            };
+            if (section["Instance"] is { Length: > 0 } instance)
+                entraId["instance"] = instance;
+        }
+        return new JsonObject { ["entraId"] = entraId }.ToJsonString();
+    }
+
+    /// <summary>
+    /// Maps <see cref="BrowserSettingsPath"/>: anonymous (the app reads it before anyone has signed in) and not in the
+    /// OpenAPI document (the app reads it before its typed client exists).
+    /// </summary>
+    /// <param name="endpoints">The host's endpoints.</param>
+    /// <returns>The endpoint.</returns>
+    public static IEndpointConventionBuilder MapWorkbookSignIn(this IEndpointRouteBuilder endpoints) =>
+        endpoints.MapGet(BrowserSettingsPath, (IConfiguration configuration) =>
+                Results.Text(BrowserSettings(configuration), "application/json"))
+            .AllowAnonymous()
+            .ExcludeFromDescription();
 
     /// <summary>The tenant the seed fills: the signed-in user's, or <see cref="DevelopmentSignInOptions.DefaultTenant" />.</summary>
     /// <param name="services">The built host's services.</param>

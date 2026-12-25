@@ -14,6 +14,9 @@
         checklist: 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7M9 19h4',
         // bullets with lines: the value lists
         lists: 'M5 6h.01M5 12h.01M5 18h.01M9 6h10M9 12h10M9 18h10',
+        // an arrow out of a door, and into one
+        signout: 'M14 4H5v16h9M10 12h10M16.5 8.5L20 12l-3.5 3.5',
+        signin: 'M10 4h9v16h-9M4 12h10M10.5 8.5L14 12l-3.5 3.5',
     };
 </script>
 

@@ -17,6 +17,9 @@ importers:
       '@clorat/tarol-design':
         specifier: 0.8.0-beta.8
         version: 0.8.0-beta.8(svelte@5.59.2(@typescript-eslint/types@8.74.0))
+      '@clorat/tarol-oidc':
+        specifier: 0.8.0-beta.8
+        version: 0.8.0-beta.8
       '@clorat/tarol-svelte':
         specifier: 0.8.0-beta.8
         version: 0.8.0-beta.8(svelte@5.59.2(@typescript-eslint/types@8.74.0))
@@ -106,6 +109,9 @@ packages:
     resolution: {integrity: sha512-QdNdnQHTQ2Jpi8u9gWaKva8Ic7lEaEJZihsvRVSaQYbIxD3RHldLueZYyEPphe/BQ9eZt0oPn2N8QZlBFiynhA==, tarball: https://npm.pkg.github.com/download/@clorat/tarol-design/0.8.0-beta.8/5db25174e8039b7423ecae674c9dbce70b314210}
     peerDependencies:
       svelte: ^5.58.0
+
+  '@clorat/tarol-oidc@0.8.0-beta.8':
+    resolution: {integrity: sha512-TBNWfgh/yMGpb+UJXyca1L7ucIwzjCMB9xzrsK+rld6WBQPzinvIit8KkmJ2EhqBWnBdRvGXXtmef1+9rxCnpg==, tarball: https://npm.pkg.github.com/download/@clorat/tarol-oidc/0.8.0-beta.8/c8df5f941dbd42909a33a5a4a163858e0bd9cb14}
 
   '@clorat/tarol-svelte@0.8.0-beta.8':
     resolution: {integrity: sha512-kV/5J9dkNla0MfGbteqkYsrpsVuqkX18hAW6zWgJO/xxmSVo+t3OONrjQ8nAkAYasdzkUiESgc2qY+EeKih4Xg==, tarball: https://npm.pkg.github.com/download/@clorat/tarol-svelte/0.8.0-beta.8/57af0c09b287980934685e2d7200bca572dfc387}
@@ -799,6 +805,9 @@ packages:
   natural-compare@1.4.0:
     resolution: {integrity: sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==}
 
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
+
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
@@ -1143,6 +1152,11 @@ snapshots:
   '@clorat/tarol-design@0.8.0-beta.8(svelte@5.59.2(@typescript-eslint/types@8.74.0))':
     dependencies:
       svelte: 5.59.2(@typescript-eslint/types@8.74.0)
+
+  '@clorat/tarol-oidc@0.8.0-beta.8':
+    dependencies:
+      '@clorat/tarol-client': 0.8.0-beta.8
+      oauth4webapi: 3.8.9
 
   '@clorat/tarol-svelte@0.8.0-beta.8(svelte@5.59.2(@typescript-eslint/types@8.74.0))':
     dependencies:
@@ -1756,6 +1770,8 @@ snapshots:
     optional: true
 
   natural-compare@1.4.0: {}
+
+  oauth4webapi@3.8.9: {}
 
   obug@3.0.0: {}
 

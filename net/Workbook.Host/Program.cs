@@ -54,6 +54,8 @@ app.UseAuthorization();
 app.MapOpenApi();
 app.MapModules();
 app.MapTarolMe("/api/me");
+// anonymous: how the app signs in, read before anyone has (W-42)
+app.MapWorkbookSignIn();
 // anonymous whatever the sign-in, so the image's health check passes in Production too (W-34); the host listens only once
 // the seed is in
 app.MapTarolHealth();

@@ -17,6 +17,7 @@
     } from './api';
     import { fits, parseDefinition, problems, readLists, textRules, withValues } from './checklist';
 
+    const { person }: { person?: string | undefined } = $props();
     const t = getMessages();
     const nameKey = 'workbook.name';
 
@@ -53,7 +54,9 @@
         });
     });
 
+    // the signed-in person's name (Entra ID, W-42) before the one this phone remembers, which may be a colleague's
     function readName(): string {
+        if (person) return person;
         try {
             return localStorage.getItem(nameKey) ?? '';
         } catch {
@@ -123,7 +126,7 @@
             />
             <TextField
                 label={t('start.performedBy')}
-                hint={t('start.performedByHint')}
+                hint={person ? t('start.performedBySignedIn') : t('start.performedByHint')}
                 bind:value={performedBy}
                 required
                 autocomplete="name"

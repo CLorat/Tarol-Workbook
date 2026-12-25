@@ -20,22 +20,19 @@ the person uses. Photos and the audit trail are left out.
 |---|---|
 | `Workbook:Mcp:Enabled` | `true` |
 | `Workbook:Mcp:Url` | the public address, `https://<host>/mcp`: no slash at the end |
-| `Workbook:EntraId:TenantId`, `Workbook:EntraId:ClientId` | the directory and the app registration below |
+| `Workbook:EntraId:TenantId`, `Workbook:EntraId:ClientId` | the directory and the app registration ([sign-in.md](sign-in.md)) |
 
-Outside Development the host doesn't start with MCP on and without Entra ID, nor without the address. **Not ready for the test
-site yet:** the web app has no sign-in with Entra ID, so with `Workbook:EntraId` set its own calls are refused (401); and the
-proxy's shared password would stop an assistant. With Entra ID the directory is the tenant: what was entered as the test user
-stays under the test tenant and is not seen.
+Outside Development the host doesn't start with MCP on and without Entra ID, nor without the address. The test site's shared
+password at the proxy would stop an assistant: `/mcp` and `/.well-known/oauth-protected-resource/mcp` have to pass it.
 
-## The app registration in Entra ID
+The app registration is the one people sign in to the app with: [sign-in.md](sign-in.md). For MCP it needs three things more:
 
-1. *App registrations → New registration*, single tenant. In the manifest set `requestedAccessTokenVersion` to `2`.
-2. *Expose an API*: the Application ID URI is the address, `https://<host>/mcp`, letter by letter and without a slash at the
+1. *Expose an API*: the address, `https://<host>/mcp`, as an Application ID URI, letter by letter and without a slash at the
    end. Claude names it as the OAuth resource, and Entra ID answers `AADSTS9010010` when it isn't registered. The domain has to
-   be verified in the directory. Add the scope `access_as_user`.
-3. *App roles*: `admin` and `worker`, for users and groups; assign them under *Enterprise applications*.
-4. *Authentication*, platform Web: the redirect addresses of the assistants, below.
-5. *Certificates & secrets*: a client secret for the assistants. It goes into their settings, never into Workbook's.
+   be verified in the directory. When it replaces `api://<client id>`, set `Workbook:EntraId:ApiScope` to
+   `https://<host>/mcp/access_as_user`, as the app asks for that scope too.
+2. *Authentication*, platform **Web**: the redirect addresses of the assistants, below.
+3. *Certificates & secrets*: a client secret for the assistants. It goes into their settings, never into Workbook's.
 
 ## Claude
 
