@@ -24,6 +24,9 @@ public static class WorkbookValueLists
     public static async Task<bool> CarryOver(IServiceProvider services, Id<ITenant> tenant, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(services);
+        // a new database has no tables yet, and without a seed nothing has made them: IsEmpty does, and an empty store has no lists
+        if (await TarolStore.IsEmpty(services, cancellationToken))
+            return false;
         using var scope = services.CreateScope();
         var clock = scope.ServiceProvider.GetService<TimeProvider>() ?? TimeProvider.System;
         return await CarryOver(
