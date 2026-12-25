@@ -1,9 +1,13 @@
 using Microsoft.Extensions.Options;
+using Tarol.Persistence;
+using Tarol.Security.EntraId;
 
 namespace Workbook.Hosting;
 
 /// <summary>
-/// How the host signs people in, by environment (as Tarol Atlas did before its identity provider):
+/// How the host signs people in. With <c>Workbook:EntraId</c> configured, Microsoft Entra ID is the identity provider in every
+/// environment (W-41, as in Tarol Atlas): a user is <c>Actor.User(oid)</c>, the roles are the app registration's app roles
+/// (<c>admin</c>, <c>worker</c>). Without it, by environment:
 /// <list type="bullet">
 /// <item><b>Development</b>: every request is <c>Workbook:Dev</c> (default <c>dev</c> with <c>admin,worker</c>); the header
 /// <c>X-Dev-Roles</c> asks for other roles.</item>
@@ -22,6 +26,36 @@ public static class WorkbookSignIn
 
     /// <summary>The configuration section of Staging's fixed test user.</summary>
     public const string TestUserSection = "Workbook:TestUser";
+
+    /// <summary>The configuration section of Microsoft Entra ID: <c>TenantId</c> and <c>ClientId</c> at least.</summary>
+    public const string EntraIdSection = "Workbook:EntraId";
+
+    /// <summary>Whether Entra ID is configured: its section names a client id.</summary>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool UsesEntraId(IConfiguration configuration) =>
+        !string.IsNullOrWhiteSpace(configuration.GetSection(EntraIdSection)["ClientId"]);
+
+    /// <summary>Registers sign-in: Entra ID when <c>Workbook:EntraId</c> is configured, else by environment.</summary>
+    /// <param name="tarol">The host's Tarol, after <c>AddEndpoints</c>: Entra ID sets the HTTP entries' actor rule.</param>
+    /// <param name="environment">The environment.</param>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>The builder.</returns>
+    /// <exception cref="InvalidOperationException">Entra ID without a directory (tenant) id that is a Guid.</exception>
+    public static TarolBuilder AddWorkbookSignIn(this TarolBuilder tarol, IHostEnvironment environment, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(tarol);
+        if (!UsesEntraId(configuration))
+        {
+            tarol.Services.AddWorkbookSignIn(environment, configuration);
+            return tarol;
+        }
+        var section = configuration.GetSection(EntraIdSection);
+        // Workbook has one tenant, the seed's: one directory, never "organizations"
+        if (!Guid.TryParse(section["TenantId"], out _))
+            throw new InvalidOperationException($"Entra ID signs in one directory: set {EntraIdSection}:TenantId to its tenant id.");
+        return tarol.AddEntraId(o => section.Bind(o));
+    }
 
     /// <summary>Registers authentication for the environment.</summary>
     /// <param name="services">The host's services.</param>
@@ -66,6 +100,9 @@ public static class WorkbookSignIn
     /// <returns>The tenant.</returns>
     public static Guid SeedTenant(IServiceProvider services)
     {
+        // with Entra ID, the directory is the tenant (Tarol's EntraIdTenants.Of)
+        if (services.GetService<IConfiguration>() is { } configuration && UsesEntraId(configuration))
+            return EntraIdTenants.Of(configuration.GetSection(EntraIdSection)["TenantId"]!).Value;
         var options = services.GetService<IOptionsMonitor<DevelopmentSignInOptions>>()?.Get(DevelopmentSignIn.SchemeName);
         return Guid.Parse(options?.Tenant ?? DevelopmentSignInOptions.DefaultTenant);
     }

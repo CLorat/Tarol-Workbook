@@ -29,6 +29,8 @@ For each pallet:
 The editor shows the whole language and copies it, as a prompt, for a chat AI; with an AI configured on the server
 (`Workbook:Ai`, e.g. a deployment in Azure AI Foundry) it can write the checklist itself.
 
+Claude and Microsoft Copilot can read checklists and runs and write new ones as drafts: [docs/mcp.md](docs/mcp.md).
+
 The test site is <https://check.dev.lorat.eu>, deployed by CLorat/tarol-deploy ([deploy/README.md](deploy/README.md)). Building and testing:
 [AGENTS.md](AGENTS.md). Where the work stands: [PROGRESS.md](PROGRESS.md).
 

@@ -12,6 +12,10 @@
     <PackageReference Include="Tarol.Persistence.Npgsql" />
     <PackageReference Include="Tarol.Files.Npgsql" />
     <PackageReference Include="Tarol.Queries.Npgsql" />
+    <!-- Microsoft Entra ID when Workbook:EntraId is set (WorkbookSignIn) -->
+    <PackageReference Include="Tarol.Security.EntraId" />
+    <!-- /mcp (Mcp/WorkbookMcp.cs) -->
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <!-- the PDF of a filled-in checklist (Pdf/RunReport.cs) -->
     <PackageReference Include="QuestPDF" />

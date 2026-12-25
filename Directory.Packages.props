@@ -14,6 +14,9 @@
     <PackageVersion Include="Tarol.Queries.Npgsql" Version="$(TarolVersion)" />
     <!-- the PDF of a filled-in checklist; QuestPDF Community licence (docs/decisions.md W-12) -->
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
+    <PackageVersion Include="Tarol.Security.EntraId" Version="$(TarolVersion)" />
+    <!-- the MCP server for Claude and Microsoft Copilot (W-41) -->
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <!-- the host in a test, as Program.cs builds it -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
