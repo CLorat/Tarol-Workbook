@@ -52,35 +52,42 @@ body {
 }
 
 /*
-  The shell: the logo and the name head the menu, so the header, which has nothing else in it, stays for assistive
-  technology only and the menu is as high as the viewport. The selectors start at .t-root .t-shell to win over
-  AppShell's scoped styles.
+  The shell. Beside the page the logo and the name head the menu, so the header, which has nothing else in it, stays for
+  assistive technology only and the menu is as high as the viewport. On a phone the header is AppShell's: the menu button and
+  the name, and the logo heads the menu it opens. The selectors start at .t-root .t-shell to win over AppShell's scoped styles.
 */
-.t-root .t-shell .t-shell-header {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    border: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
 .t-root .t-shell .t-shell-nav {
     background: var(--t-color-bg);
 }
-.t-root .t-shell .t-shell-nav a.wb-brand {
+.t-root .t-shell .t-shell-title {
+    color: var(--wb-navy);
+}
+.t-root .t-shell a.wb-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--t-space-2);
     padding: 0;
     background: none;
     box-shadow: none;
     color: var(--wb-navy);
     font-size: var(--t-text-lg);
     font-weight: var(--t-weight-bold);
+    text-decoration: none;
 }
 .wb-brand img {
     display: block;
 }
 @media (min-width: 40.01rem) {
+    .t-root .t-shell .t-shell-header {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
     .t-root .t-shell .t-shell-nav {
         grid-row: 1 / -1;
         position: sticky;
@@ -94,10 +101,5 @@ body {
     }
     .t-root .t-shell[data-closed] .wb-brand-name {
         display: none;
-    }
-}
-@media (max-width: 40rem) {
-    .t-root .t-shell .t-shell-nav {
-        padding-block: var(--t-space-2);
     }
 }

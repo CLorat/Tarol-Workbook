@@ -697,6 +697,12 @@
         padding: 0.25rem 0 0.5rem;
         border-bottom: 1px solid var(--t-color-border);
     }
+    /* on a phone the shell's header (3.5rem, AppShell) stays at the top: the run's head sticks below it */
+    @media (max-width: 40rem) {
+        .head {
+            top: 3.5rem;
+        }
+    }
     h1 {
         font-size: 1.3rem;
         margin: 0 0 0.25rem;

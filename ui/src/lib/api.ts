@@ -609,7 +609,7 @@ export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotenc
 export type StartRunInput = StartRun;
 
 /** The codes TarolMe answers with, as the backend declares them (x-tarol-errors). */
-export type TarolMeCode = "Auth.Tenant" | "Auth.Required";
+export type TarolMeCode = "Auth.Tenant" | "Auth.Subject" | "Auth.Required";
 
 /** The codes ValueListsView answers with, as the backend declares them (x-tarol-errors). */
 export type ValueListsViewCode = "Auth.Forbidden" | "Tenant.Required" | "ValueLists.NotFound";
@@ -1476,7 +1476,7 @@ export const errors = {
   saveDraft: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   saveValueLists: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "ValueLists.ListsInvalid"],
   startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
-  tarolMe: ["Auth.Tenant", "Auth.Required"],
+  tarolMe: ["Auth.Tenant", "Auth.Subject", "Auth.Required"],
   valueListsView: ["Auth.Forbidden", "Tenant.Required", "ValueLists.NotFound"],
 } as const;
 

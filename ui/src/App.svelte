@@ -49,15 +49,13 @@
     const admin = $derived(roles.includes('admin'));
     const worker = $derived(roles.includes('worker'));
 
-    // on a phone the menu is a drawer, closed so the checklist starts at the top; it closes again after a choice
-    const phone = matchMedia('(max-width: 40rem)');
-    let navClosed = $state(phone.matches);
+    // the menu can be closed to its icons beside the page; a phone's menu is AppShell's own, behind the header's button
+    let navClosed = $state(false);
     let route = $state(location.hash);
     const current = $derived(route === '' || route === '#/' ? '#/start' : route);
     $effect(() => {
         const hash = (): void => {
             route = location.hash;
-            if (phone.matches) navClosed = true;
             scrollTo({ top: 0 });
         };
         addEventListener('hashchange', hash);
