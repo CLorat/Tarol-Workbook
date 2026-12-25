@@ -22,6 +22,8 @@ cd ui && pnpm install --frozen-lockfile
 pnpm api:generate                                 # after a backend change: openapi.json → src/lib/api.ts
 pnpm verify                                       # format, lint, typecheck, unit tests, build (500 kB chunk budget)
 pnpm e2e                                          # Playwright on the seeded host: a phone for the worker, a laptop for the admin
+cd .. && npm run lens -- test .                   # the model's tests again, on the running host: sign-in, access, store, reactions, lists (3 s)
+npm run lens -- live .                            # the app beside its model: http://lens.localhost:4800
 ```
 
 GitHub Packages needs a token with `read:packages` in `NODE_AUTH_TOKEN` (npm) and for NuGet (`nuget.config`).
@@ -35,6 +37,8 @@ GitHub Packages needs a token with `read:packages` in `NODE_AUTH_TOKEN` (npm) an
 | `net/Workbook.Host/` | the host: sign-in, storage, the AI's settings, the other runs' answers endpoint, the PDF's layout (`Pdf/`: `RunPdf` is the `IRunReport`, `RunReportContent` says what, `RunReport` lays it out with QuestPDF) |
 | `net/Workbook.Tests/` | xUnit tests; `Workbook.Model.Tests.cs` is generated |
 | `ui/src/lib/` | `Start`, `Runner`, `ItemCard`/`ItemTree` (the phone), `Editor`, `ChecklistView`, `checklist.ts` (the rules' mirror), `offline.ts`/`offline.svelte.ts` (the answers that wait in tarol-client's outbox, W-35); `tarol/` and `api.ts` are generated |
+| `tarol-lens.json` | how Tarol Lens starts Workbook (W-43): the seeded host, the app, ada (admin), kim and lee (workers), and the AI service it plays; no secrets |
+| `model/scenarios/` | tests recorded in the lens, one file each; part of the model like `model/tests.tarol` |
 | `seed/checklists.json` | the example checklists and runs, loaded into an empty store |
 | `deploy/` | the image with PostgreSQL on your own machine; the test site is deployed by CLorat/tarol-deploy |
 
@@ -44,6 +48,9 @@ GitHub Packages needs a token with `read:packages` in `NODE_AUTH_TOKEN` (npm) an
   with `npm run model:generate` and commit the model and the generated files together.
 * The server decides. `ui/src/lib/checklist.ts` mirrors `net/Workbook/Language/ChecklistAnswers.cs` so the phone shows what
   the server will decide; change both together, with tests on both sides.
+* A mistake somebody saw in the app becomes a test of the model first: do it again in `npm run lens -- live .`, correct the recorded test to what
+  should have happened, save it (`model/scenarios/`), and run `npm run model:generate`. The skill comes with the package:
+  `node_modules/@clorat/tarol-lens/skills/tarol-lens/SKILL.md`.
 * A change to the checklist language updates `docs/checklist-language.md`, the parser's tests and the editor's cheat sheet
   (`editor.cheatSheet` in `ui/src/lib/messages.ts`).
 * Follow Tarol-Net's conventions for .NET and Tarol-Svelte's for the UI. What they lack goes into

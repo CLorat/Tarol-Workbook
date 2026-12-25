@@ -1,15 +1,17 @@
 {
   "name": "tarol-workbook-model",
   "private": true,
-  "description": "Workbook's model and its generated code (tarol.json); @clorat/tarol in lockstep with TarolVersion in Directory.Build.props",
+  "description": "Workbook's model and its generated code (tarol.json); @clorat/tarol and @clorat/tarol-lens in lockstep with TarolVersion in Directory.Build.props",
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
     "model:check": "tarol check .",
     "model:generate": "tarol generate .",
-    "model:verify": "tarol generate . --check"
+    "model:verify": "tarol generate . --check",
+    "lens": "tarol-lens"
   },
   "devDependencies": {
-    "@clorat/tarol": "0.8.0-beta.10"
+    "@clorat/tarol": "0.8.0-beta.10",
+    "@clorat/tarol-lens": "0.8.0-beta.9"
   }
 }

@@ -84,6 +84,10 @@ jobs:
             --password "$GITHUB_TOKEN" --store-password-in-clear-text
           dotnet build net/Workbook.slnx -c Release
           dotnet test --solution net/Workbook.slnx -c Release --no-build
+      - name: The model's tests on the running host (Tarol Lens, W-43)
+        run: |
+          dotnet build net/Workbook.Host
+          npm run --silent lens -- test .
 
   ui:
     name: web app
