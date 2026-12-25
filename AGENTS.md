@@ -17,7 +17,7 @@ Read `PROGRESS.md` (where the work stands), `docs/decisions.md` and `docs/checkl
 ```bash
 npm ci && npm run model:check                     # the model (tarol check); model:generate writes the generated files
 dotnet build net/Workbook.slnx                    # warnings are errors
-dotnet test --solution net/Workbook.slnx          # parser, answers, PDF, the model's generated tests
+dotnet test --solution net/Workbook.slnx          # parser, answers, PDF, the host over HTTP, the model's generated tests; PostgreSQL in a container (needs Docker)
 cd ui && pnpm install --frozen-lockfile
 pnpm api:generate                                 # after a backend change: openapi.json → src/lib/api.ts
 pnpm verify                                       # format, lint, typecheck, unit tests, build (500 kB chunk budget)

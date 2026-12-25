@@ -10,7 +10,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Tarol" />
     <PackageReference Include="xunit.v3.mtp-v2" />
-    <!-- StorageTests.cs: PostgreSQL in a container (needs Docker; Category=Integration) -->
+    <!-- WorkbookHost.cs: the host over HTTP -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- UntrustedTextTests.cs: PostgreSQL in a container (needs Docker; Category=Integration) -->
     <PackageReference Include="Testcontainers.PostgreSql" />
     <ProjectReference Include="../Workbook/Workbook.csproj" />
     <ProjectReference Include="../Workbook.Host/Workbook.Host.csproj" />
