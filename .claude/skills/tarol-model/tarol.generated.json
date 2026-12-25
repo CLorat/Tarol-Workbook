@@ -1,11 +1,11 @@
 {
   "generator": "tarol",
   "files": {
-    "SKILL.md": "2dbbec5eff9839d66a14e07cff6d4d101aa95c2332f4aa65d1a19001100f4cd2",
-    "reference/access.md": "9527bba98d8a521d1d611bf4e0ac377f42ecf5b5f0462d86be84c8314aa7acc3",
+    "SKILL.md": "264106008402661da46a46cd224047ae16754489b2d8b981d23de096aa055058",
+    "reference/access.md": "fdaa8ac000f275bad97bfae75a0e1ee6a6f10b75f59e7c25b3f0c9f5f984462a",
     "reference/aggregates.md": "3123efa497ca79def91575c0bbc51900261f6477efbcca5a3e63120b61557d69",
     "reference/calendars.md": "21b700145d65903a820187bd0e73148eb035409cb5e37b283c731cd34af92a76",
-    "reference/cannot-say.md": "78d93b46d49e955a68d10d55502bf5f0841ca85b579f56a74f3d4013033daa0d",
+    "reference/cannot-say.md": "95d5eef788a2754790b7e4d446b1cb830cd2425e5e6d05dbd2b5f5131ad3badb",
     "reference/choosing.md": "e97f3ddb76c4369e5e65b1f5a6985576dfcd1758c25f3967758040ac4575c388",
     "reference/commands.md": "f1f0f716c50510e7c783b7ad4abfca3fc14e96f7f2c4f570a0ab29cb879dd0d9",
     "reference/expressions.md": "bbbb235f4a720f1930e2066c87facf694271dc1b4149185ab957f1baad70abe2",
@@ -13,11 +13,12 @@
     "reference/findings.md": "10eec992125db9b3ea5067d61fb741692228098e9c5eb39fba4fec6041cfad13",
     "reference/lists.md": "76ff192a1ce7d40f641d1ea3f3a9ee76ddb5497e45f43a9f2f08a7940cb05697",
     "reference/mistakes.md": "77c19ac455343b525d255284cfb1b9f48d6eb69e98d804f4763144d7ef96d7ca",
+    "reference/navigation.md": "fcf74006a02e6e7dea7ac591917893578747e318a9e679e8589c23aac5996efd",
     "reference/operations.md": "0304a0a016a5d8c2cacf75815a9234d37cd5eddef8d00fb2eb199da102678220",
     "reference/photos.md": "04959d534385181ef22aadda81081fc0f5170da386dce3642b404af559e09e99",
-    "reference/screens.md": "672b7fc11964008a5176b19be93dc63c0af891b6ef6ccd9713fe20fa0a961a0e",
+    "reference/screens.md": "7ead4258915cc03b1e8f47e63ee18428ff10f1aa4aef25d8568f8f7e62da2b38",
     "reference/search.md": "46525879a1e955b50c807e81c9bcb681c23fbf36826c9486a09c4392f43e71fa",
     "reference/tasks.md": "64ade115f95e381e3b5c758d31d1b8295eb70472690ef67e25a22262a1a0cf54",
-    "reference/tests.md": "9d6a3e424061130eacd28129695ba343fa770960facd7b0ffbf474e4c4e25225"
+    "reference/tests.md": "9005c1462394d7c9a14ecad3e01c75e1356c1f853e2a78055105f17e934c9bbb"
   }
 }

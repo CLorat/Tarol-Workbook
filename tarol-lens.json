@@ -1,0 +1,28 @@
+{
+  "title": "Workbook",
+  "host": {
+    "run": "dotnet run --project net/Workbook.Host --no-launch-profile -v q",
+    "url": "http://127.0.0.1:5080",
+    "env": { "Workbook__Seed": "../../seed/checklists.json", "Workbook__Ai__Model": "lens" }
+  },
+  "page": { "run": "npm --prefix ui run --silent dev -- --host 127.0.0.1", "url": "http://127.0.0.1:5174" },
+  "people": { "ada": ["admin"], "kim": ["worker"], "lee": ["worker"] },
+  "systems": {
+    "ai": {
+      "title": "AI service",
+      "address": "Workbook__Ai__Endpoint",
+      "secret": "Workbook__Ai__Key",
+      "receives": {
+        "POST /openai/v1/chat/completions": {
+          "title": "Write a checklist",
+          "answers": {
+            "A checklist": { "status": 200, "body": { "choices": [{ "message": { "role": "assistant", "content": "```checklist\n# Arrival\nTruck licence plate: text\nSeal intact: yes / no, expect yes\n  If no:\n    Shift lead informed\nPallets received: count 1..40\nFor each pallet:\n  Pallet label: text\n```" } }] } },
+            "A text with a mistake": { "status": 200, "body": { "choices": [{ "message": { "role": "assistant", "content": "```checklist\nTemperature: number °C 8..2\n```" } }] } },
+            "Too many requests": { "status": 429, "body": { "error": { "message": "Rate limit reached" } } },
+            "Out of order": { "status": 503 }
+          }
+        }
+      }
+    }
+  }
+}
