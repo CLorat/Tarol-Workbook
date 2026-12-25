@@ -152,18 +152,9 @@ export type Sent =
 export interface SendOptions {
     /** How long the worker waits for the first attempt (ms) before the answer counts as kept. Default 4 s. */
     readonly patience?: number;
-    /** Whether the phone is online. Default `navigator.onLine`. */
-    readonly online?: () => boolean;
     /** Called with the stored entry's key before it is discarded (a refusal the worker sees at once). */
     readonly discarding?: (key: string) => void;
 }
-
-const failedOf = (entry: OutboxEntry): Failed => ({
-    ok: false,
-    violation: entry.violation ?? { kind: 'error', code: 'Unexpected' },
-    status: entry.status ?? 0,
-    ...(entry.requestId === undefined ? {} : { requestId: entry.requestId }),
-});
 
 /**
  * Sends a change through the outbox and says how it ended for the worker.
@@ -182,22 +173,22 @@ export async function send<T>(
     label: KeptKind,
     options: SendOptions = {},
 ): Promise<Sent> {
-    const online = options.online ?? (() => (navigator.onLine as boolean | undefined) !== false);
     // the outbox keeps the request object in its entry, which is how the entry is found again: submit doesn't return its key (WS-32)
     const stored = (): OutboxEntry | undefined => outbox.entries.find((e) => e.request === request);
     // false once the worker was told "kept": a refusal found after that stays in the outbox for the runner to show
     let watched = true;
     const outcome = async (): Promise<Sent> => {
+        // the outbox answers with this change's own attempt, also when it was stored while an earlier one was on its way
         const first = await outbox.submit(request, { label });
         if (first.state === 'sent') return { state: 'sent' };
-        // stored while an earlier send was running: that send doesn't take it, and nothing sends it afterwards (WS-32)
-        if (first.state === 'queued' && first.result === undefined && online()) await outbox.flush();
+        // queued: not attempted (no network, or an earlier change stopped the send); the outbox sends it later
+        if (first.state === 'queued' || !watched) return { state: 'kept' };
         const entry = stored();
-        if (entry === undefined) return { state: 'sent' };
-        if (entry.state !== 'failed' || !watched) return { state: 'kept' };
-        options.discarding?.(entry.key);
-        await outbox.discard(entry.key);
-        return { state: 'refused', failed: first.state === 'failed' ? first.result : failedOf(entry) };
+        if (entry !== undefined) {
+            options.discarding?.(entry.key);
+            await outbox.discard(entry.key);
+        }
+        return { state: 'refused', failed: first.result };
     };
     const attempt = outcome();
     let timer: ReturnType<typeof setTimeout> | undefined;

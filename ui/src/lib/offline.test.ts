@@ -52,20 +52,19 @@ const refusal = (code: string): Response =>
         headers: { 'content-type': 'application/problem+json' },
     });
 
-function setup(): { b: Backend; outbox: Outbox; online: () => boolean } {
+function setup(): { b: Backend; outbox: Outbox } {
     const b = backend();
-    const online = (): boolean => !b.down;
     const client = createClient({ baseUrl: '', fetch: b.fetch, retries: 0 });
     // no timers in a test: the delays never pass, a test flushes itself
     const outbox = createOutbox({
         client,
         store: memoryStore(),
         scope: () => 'tenant/kim',
-        online,
+        online: () => !b.down,
         delays: [3_600_000],
         flushOnOnline: false,
     });
-    return { b, outbox, online };
+    return { b, outbox };
 }
 
 const answerOf = (item: string, value: string, note: string | null = null, reason: string | null = null) =>
@@ -75,9 +74,9 @@ const server = new Map<string, Given>([['seal', { value: 'yes', note: null }]]);
 
 describe('an answer without a network', () => {
     it('is kept, shows among the answers as waiting, and is sent once with its key when the network is back', async () => {
-        const { b, outbox, online } = setup();
+        const { b, outbox } = setup();
         b.down = true;
-        expect(await send(outbox, answerOf('pallets', '12'), 'outbox.answer', { online })).toEqual({ state: 'kept' });
+        expect(await send(outbox, answerOf('pallets', '12'), 'outbox.answer')).toEqual({ state: 'kept' });
         expect(b.calls).toEqual([]);
         const kept = keptOf(run, outbox.entries);
         expect(kept).toMatchObject([
@@ -107,13 +106,11 @@ describe('an answer without a network', () => {
     });
 
     it('sends several in the order they were given, a later answer to the same question last', async () => {
-        const { b, outbox, online } = setup();
+        const { b, outbox } = setup();
         b.down = true;
-        await send(outbox, answerOf('pallets', '12'), 'outbox.answer', { online });
-        await send(outbox, requests.clearAnswer({ run, item: 'seal', reason: 'wrong door' }), 'outbox.clear', {
-            online,
-        });
-        await send(outbox, answerOf('pallets', '13', null, 'miscounted'), 'outbox.answer', { online });
+        await send(outbox, answerOf('pallets', '12'), 'outbox.answer');
+        await send(outbox, requests.clearAnswer({ run, item: 'seal', reason: 'wrong door' }), 'outbox.clear');
+        await send(outbox, answerOf('pallets', '13', null, 'miscounted'), 'outbox.answer');
         const kept = keptOf(run, outbox.entries);
         expect(kept.map((k) => [k.kind, k.item, k.state])).toEqual([
             ['outbox.answer', 'pallets', 'waiting'],
@@ -132,10 +129,10 @@ describe('an answer without a network', () => {
     });
 
     it('keeps the same key on every attempt, so the server applies it once', async () => {
-        const { b, outbox, online } = setup();
+        const { b, outbox } = setup();
         // the request arrives, the answer is lost: a 503 from the proxy
         b.replies.push(() => new Response(null, { status: 503 }));
-        expect(await send(outbox, answerOf('pallets', '12'), 'outbox.answer', { online })).toEqual({ state: 'kept' });
+        expect(await send(outbox, answerOf('pallets', '12'), 'outbox.answer')).toEqual({ state: 'kept' });
         await outbox.flush();
         expect(b.calls).toHaveLength(2);
         expect(b.calls[0]?.key).toBeTruthy();
@@ -144,17 +141,14 @@ describe('an answer without a network', () => {
     });
 
     it('leaves another run’s changes out', async () => {
-        const { b, outbox, online } = setup();
+        const { b, outbox } = setup();
         b.down = true;
         await send(
             outbox,
             requests.answerItem({ run: other, item: 'pallets', value: '7', note: null, reason: null }),
             'outbox.answer',
-            { online },
         );
-        await send(outbox, requests.addPhoto({ run: other, item: 'damage', photo: new Blob(['x']) }), 'outbox.photo', {
-            online,
-        });
+        await send(outbox, requests.addPhoto({ run: other, item: 'damage', photo: new Blob(['x']) }), 'outbox.photo');
         expect(outbox.entries).toHaveLength(2);
         expect(keptOf(run, outbox.entries)).toEqual([]);
         expect(keptOf(other, outbox.entries)).toHaveLength(2);
@@ -163,11 +157,10 @@ describe('an answer without a network', () => {
 
 describe('the server decides', () => {
     it('a refusal while the worker waits is the answer’s outcome, and nothing is kept', async () => {
-        const { b, outbox, online } = setup();
+        const { b, outbox } = setup();
         b.replies.push(() => refusal('Run.NoteRequired'));
         const discarded: string[] = [];
         const sent = await send(outbox, answerOf('pallets', '99'), 'outbox.answer', {
-            online,
             discarding: (key) => discarded.push(key),
         });
         expect(sent).toMatchObject({
@@ -179,10 +172,10 @@ describe('the server decides', () => {
     });
 
     it('a refusal after the network is back stays, is no answer, and doesn’t hold up the next one', async () => {
-        const { b, outbox, online } = setup();
+        const { b, outbox } = setup();
         b.down = true;
-        await send(outbox, answerOf('pallets', '99'), 'outbox.answer', { online });
-        await send(outbox, answerOf('carrier', 'DHL'), 'outbox.answer', { online });
+        await send(outbox, answerOf('pallets', '99'), 'outbox.answer');
+        await send(outbox, answerOf('carrier', 'DHL'), 'outbox.answer');
         b.down = false;
         b.replies.push(() => refusal('Run.NoteRequired'));
         const before = outbox.entries;
@@ -204,13 +197,13 @@ describe('the server decides', () => {
 
 describe('what the server took', () => {
     it('is told once per entry; a refused and a discarded entry are not among it', async () => {
-        const { b, outbox, online } = setup();
+        const { b, outbox } = setup();
         const left = departures(outbox);
         const sent: string[] = [];
         left.onSent((entries) => sent.push(...entries.map((e) => (e.request.body as { item: string }).item)));
         b.down = true;
-        await send(outbox, answerOf('pallets', '99'), 'outbox.answer', { online });
-        await send(outbox, answerOf('carrier', 'DHL'), 'outbox.answer', { online });
+        await send(outbox, answerOf('pallets', '99'), 'outbox.answer');
+        await send(outbox, answerOf('carrier', 'DHL'), 'outbox.answer');
         expect(sent).toEqual([]);
         b.down = false;
         b.replies.push(() => refusal('Run.NoteRequired'));
@@ -226,12 +219,11 @@ describe('what the server took', () => {
 
 describe('a network that doesn’t answer', () => {
     it('doesn’t keep the worker waiting: the answer is kept after the patience, a later refusal stays', async () => {
-        const { b, outbox, online } = setup();
+        const { b, outbox } = setup();
         let answer: (response: Response) => void = () => undefined;
         b.replies.push(() => new Promise<Response>((resolve) => (answer = resolve)));
         const discarded: string[] = [];
         const sent = await send(outbox, answerOf('pallets', '99'), 'outbox.answer', {
-            online,
             patience: 20,
             discarding: (key) => discarded.push(key),
         });
@@ -242,46 +234,77 @@ describe('a network that doesn’t answer', () => {
         expect(discarded).toEqual([]);
     });
 
-    it('sends an answer given while an earlier one is on its way (alone, the outbox leaves it waiting: WS-32)', async () => {
-        // the outbox by itself: the second submit joins the running send, which doesn't take it, and nothing sends it later
-        {
-            const { b, outbox } = setup();
-            let answer: (response: Response) => void = () => undefined;
-            b.replies.push(() => new Promise<Response>((resolve) => (answer = resolve)));
-            const first = outbox.submit(answerOf('pallets', '12'));
-            await expect.poll(() => b.calls.length).toBe(1);
-            const second = outbox.submit(answerOf('carrier', 'DHL'));
-            await expect.poll(() => outbox.entries.length).toBe(2);
-            answer(new Response(null, { status: 204 }));
-            expect((await first).state).toBe('sent');
-            expect((await second).state).toBe('queued');
-            expect(b.calls).toHaveLength(1);
-            expect(outbox.pending).toBe(1);
-        }
-        // through send: it is sent
-        const { b, outbox, online } = setup();
+    it('sends an answer given while an earlier one is on its way, with no further call (WS-32 (a))', async () => {
+        const { b, outbox } = setup();
         let answer: (response: Response) => void = () => undefined;
         b.replies.push(() => new Promise<Response>((resolve) => (answer = resolve)));
-        const first = send(outbox, answerOf('pallets', '12'), 'outbox.answer', { online });
+        const first = send(outbox, answerOf('pallets', '12'), 'outbox.answer');
         await expect.poll(() => b.calls.length).toBe(1);
-        const second = send(outbox, answerOf('carrier', 'DHL'), 'outbox.answer', { online });
+        const second = send(outbox, answerOf('carrier', 'DHL'), 'outbox.answer');
         await expect.poll(() => outbox.entries.length).toBe(2);
         answer(new Response(null, { status: 204 }));
         expect(await first).toEqual({ state: 'sent' });
         expect(await second).toEqual({ state: 'sent' });
+        // one request each, in the order given, each with a key of its own
         expect(b.calls.map((c) => (c.body as { item: string }).item)).toEqual(['pallets', 'carrier']);
+        expect(new Set(b.calls.map((c) => c.key)).size).toBe(2);
+        expect(outbox.entries).toEqual([]);
+    });
+
+    it('a refusal of an answer given while an earlier one is on its way is that answer’s outcome', async () => {
+        const { b, outbox } = setup();
+        let answer: (response: Response) => void = () => undefined;
+        b.replies.push(() => new Promise<Response>((resolve) => (answer = resolve)));
+        b.replies.push(() => refusal('Run.NoteRequired'));
+        const discarded: string[] = [];
+        const first = send(outbox, answerOf('pallets', '12'), 'outbox.answer');
+        await expect.poll(() => b.calls.length).toBe(1);
+        const second = send(outbox, answerOf('carrier', 'DHL'), 'outbox.answer', {
+            discarding: (key) => discarded.push(key),
+        });
+        await expect.poll(() => outbox.entries.length).toBe(2);
+        answer(new Response(null, { status: 204 }));
+        expect(await first).toEqual({ state: 'sent' });
+        expect(await second).toMatchObject({
+            state: 'refused',
+            failed: { status: 422, violation: { kind: 'error', code: 'Run.NoteRequired' } },
+        });
+        expect(b.calls).toHaveLength(2);
+        // shown at the question, so nothing of it is kept
+        expect(outbox.entries).toEqual([]);
+        expect(discarded).toHaveLength(1);
+    });
+
+    it('an answer given while an earlier one fails for the network waits behind it, and both go in order', async () => {
+        const { b, outbox } = setup();
+        let answer: (response: Response) => void = () => undefined;
+        b.replies.push(() => new Promise<Response>((resolve) => (answer = resolve)));
+        const first = send(outbox, answerOf('pallets', '12'), 'outbox.answer');
+        await expect.poll(() => b.calls.length).toBe(1);
+        const second = send(outbox, answerOf('carrier', 'DHL'), 'outbox.answer');
+        await expect.poll(() => outbox.entries.length).toBe(2);
+        answer(new Response(null, { status: 503 }));
+        expect(await first).toEqual({ state: 'kept' });
+        expect(await second).toEqual({ state: 'kept' });
+        // the later answer was not sent past the earlier one
+        expect(b.calls).toHaveLength(1);
+        expect(keptOf(run, outbox.entries).map((k) => [k.item, k.state])).toEqual([
+            ['pallets', 'waiting'],
+            ['carrier', 'waiting'],
+        ]);
+        await outbox.flush();
+        expect(b.calls.map((c) => (c.body as { item: string }).item)).toEqual(['pallets', 'pallets', 'carrier']);
+        expect(b.calls[1]?.key).toBe(b.calls[0]?.key);
         expect(outbox.entries).toEqual([]);
     });
 });
 
 describe('a photo without a network', () => {
     it('waits with its file, counts for its question, and is sent as multipart', async () => {
-        const { b, outbox, online } = setup();
+        const { b, outbox } = setup();
         b.down = true;
         const photo = new Blob(['jpeg'], { type: 'image/jpeg' });
-        expect(
-            await send(outbox, requests.addPhoto({ run, item: 'damage', photo }), 'outbox.photo', { online }),
-        ).toEqual({
+        expect(await send(outbox, requests.addPhoto({ run, item: 'damage', photo }), 'outbox.photo')).toEqual({
             state: 'kept',
         });
         const kept = keptOf(run, outbox.entries);

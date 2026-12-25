@@ -131,6 +131,41 @@ test('an answer the server can’t be reached for survives a reload and is sent 
     expect(await saved(request, run)).toEqual({ 'truck-licence-plate': 'HH-CD 456' });
 });
 
+test('an answer given while an earlier one is still on its way is sent after it, with nothing else done', async ({
+    page,
+    request,
+}) => {
+    const run = await start(page, 'LS-2026-00037');
+    // a network that is slow, not gone: the first answer's request gets no answer until the test lets it through
+    let through: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => (through = resolve));
+    const requests: string[] = [];
+    await page.route('**/api/runs/*/answer-item', async (route) => {
+        const body = route.request().postDataJSON() as { item: string };
+        requests.push(body.item);
+        if (requests.length === 1) await slow;
+        await route.continue();
+    });
+    await typeAnswer(page, 'truck-licence-plate', 'HH-EF 789');
+    // after a few seconds the worker isn't kept waiting any longer: the answer counts as kept, its request is still out
+    await expect(page.getByText('Waiting to send: 1')).toBeVisible({ timeout: 10_000 });
+    await typeAnswer(page, 'pallets-as-per-delivery-note', '14');
+    await expect(page.getByText('Waiting to send: 2')).toBeVisible({ timeout: 10_000 });
+    expect(requests).toEqual(['truck-licence-plate']);
+    expect(await saved(request, run)).toEqual({});
+
+    // the first answer arrives: the second follows by itself (no "Send now", no reload, no third answer, no online event)
+    through();
+    await expect(page.getByText('Waiting to send', { exact: false })).toHaveCount(0, { timeout: 4_000 });
+    await expect(page.getByText(kept)).toHaveCount(0);
+    expect(requests).toEqual(['truck-licence-plate', 'pallets-as-per-delivery-note']);
+    expect(await saved(request, run)).toEqual({
+        'truck-licence-plate': 'HH-EF 789',
+        'pallets-as-per-delivery-note': '14',
+    });
+    await expect(item(page, 'pallets-as-per-delivery-note').getByText('✓ 14')).toBeVisible();
+});
+
 test('a photo the server can’t be reached for waits with its file, survives a reload and is sent afterwards', async ({
     page,
     request,
