@@ -4,6 +4,9 @@ export const appEn: Readonly<Record<string, string>> = {
     'app.nav': 'Menu',
     'app.loading': 'Loading…',
     'app.retry': 'Try again',
+    // the store's refusals of a text it can't keep; tarol-design has no words for them (WS-36)
+    'Text.Nul': 'The text holds a character that can’t be stored (U+0000). Type it again, or scan another code.',
+    'Text.Reserved': 'A text can’t start with “tdp1.”. Put something before it.',
     'start.title': 'Start a checklist',
     'start.intro': 'Choose the checklist for the delivery in front of you.',
     'start.filter': 'Find a checklist',
