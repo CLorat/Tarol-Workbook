@@ -4,7 +4,8 @@ What the Tarol frameworks lacked while building Workbook. Each goes to the frame
 Workbook works around none of them silently. Every entry was met while building (an error, a refused check or a failing
 build), not read in the docs. First written for Tarol-Net and @clorat/tarol 0.1.0-preview.34 and Tarol-Svelte
 0.1.0-preview.31; gone through for 0.8.0-beta.1 and, entry by entry, for **0.8.0-beta.2** on 2026-12-24 (all three parts in
-lockstep). Workbook is on **0.8.0-beta.6** since 2026-12-25 (W-40, which closed WS-6; W-38 moved it to 0.8.0-beta.4). 0.8.0-beta.3 added the outbox's fix, WS-32 (a) (W-37);
+lockstep). Workbook is on **0.8.0-beta.10** since 2026-12-25 (W-43; 0.8.0-beta.6 closed WS-6, W-40). The open entries were not tried again with
+it, except WS-36: tarol-design still has no text for either code **[verified by reading]**. 0.8.0-beta.3 added the outbox's fix, WS-32 (a) (W-37);
 0.8.0-beta.4 closes five security findings and none of the entries below **[verified by reading]** (the three changelogs), and
 moving to it added WS-36 and WS-37.
 
