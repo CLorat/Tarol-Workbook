@@ -109,17 +109,17 @@
 
 <style>
     .item {
-        border: 1px solid var(--t-color-border, #d0d4da);
-        border-left: 4px solid var(--t-color-border, #d0d4da);
+        border: 1px solid var(--t-color-border);
+        border-left: 4px solid var(--t-color-border);
         border-radius: 8px;
         padding: 0.75rem 0.9rem;
-        background: var(--t-color-surface, #fff);
+        background: var(--t-color-bg);
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
     }
     .item.done {
-        border-left-color: #2e7d32;
+        border-left-color: var(--t-color-success);
     }
     header {
         display: flex;
@@ -134,17 +134,17 @@
     }
     .optional {
         font-weight: 400;
-        color: var(--t-color-text-muted, #5f6368);
+        color: var(--t-color-fg-muted);
         font-size: 0.9rem;
     }
     .check {
-        color: #2e7d32;
+        color: var(--t-color-success);
         font-size: 1.2rem;
     }
     .hint {
         margin: 0;
         font-size: 0.9rem;
-        color: var(--t-color-text-muted, #5f6368);
+        color: var(--t-color-fg-muted);
     }
     .photos {
         list-style: none;
@@ -166,10 +166,10 @@
         aspect-ratio: 4 / 3;
         object-fit: cover;
         border-radius: 6px;
-        background: #eef0f3;
+        background: var(--t-color-bg-muted);
     }
     .error {
         margin: 0;
-        color: #c62828;
+        color: var(--t-color-danger);
     }
 </style>

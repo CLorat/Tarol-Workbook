@@ -72,15 +72,15 @@
     li {
         display: flex;
         flex-direction: column;
-        border-left: 3px solid var(--t-color-border, #d0d4da);
+        border-left: 3px solid var(--t-color-border);
         padding: 0.15rem 0 0.15rem 0.6rem;
     }
     li.withdrawn {
-        border-left-color: var(--t-color-warning, #b26a00);
+        border-left-color: var(--t-color-warning);
     }
     .when {
         font-size: 0.8rem;
-        color: var(--t-color-muted, #5f6b7a);
+        color: var(--t-color-fg-muted);
     }
     .detail {
         font-size: 0.9rem;

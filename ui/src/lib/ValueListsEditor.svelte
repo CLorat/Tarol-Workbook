@@ -72,12 +72,12 @@
         font-size: 14px;
         padding: 0.5rem;
         border-radius: 6px;
-        border: 1px solid #c9ccd3;
+        border: 1px solid var(--t-color-border);
     }
     .meta {
-        color: #555;
+        color: var(--t-color-fg-muted);
     }
     .error {
-        color: #b3261e;
+        color: var(--t-color-danger);
     }
 </style>
