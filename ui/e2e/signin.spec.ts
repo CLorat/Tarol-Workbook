@@ -109,6 +109,18 @@ function withoutToken(page: Page): string[] {
     return paths;
 }
 
+test('without Entra ID the sign-in is not even loaded', async ({ page }) => {
+    const scripts: string[] = [];
+    page.on('request', (r) => {
+        if (r.url().endsWith('.js')) scripts.push(r.url());
+    });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Start a checklist', level: 1 })).toBeVisible();
+    expect(scripts.filter((s) => s.includes('/framework-'))).toHaveLength(1);
+    expect(scripts.filter((s) => s.includes('/signin-'))).toEqual([]);
+    await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+});
+
 test('a refused sign-in shows why and a button, and nothing of the app', async ({ page }) => {
     const fake = await fakeEntra(page, (silent) => (silent ? 'login_required' : 'access_denied'));
     const api: string[] = [];
@@ -143,7 +155,9 @@ test('an account without a role is told to ask for one', async ({ page }) => {
 test('a signed-in admin is back on the page they opened, with their name and a sign-out', async ({ page }) => {
     const fake = await fakeEntra(page, () => 'code', ['admin']);
     const bare = withoutToken(page);
+    const library = page.waitForRequest(/\/signin-.*\.js$/);
     await page.goto('/#/checklists');
+    await library;
     await expect(page.locator('tbody tr').first()).toBeVisible();
     expect(new URL(page.url()).hash).toBe('#/checklists');
     expect(fake.redirects).toEqual([root]);
