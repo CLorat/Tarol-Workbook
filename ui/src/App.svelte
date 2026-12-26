@@ -15,11 +15,14 @@
     import Editor from './lib/Editor.svelte';
     import NavIcon from './lib/NavIcon.svelte';
     import { createOffline, setOffline } from './lib/offline.svelte';
+    import Release from './lib/Release.svelte';
     import Runner from './lib/Runner.svelte';
     import RunPdfLink from './lib/RunPdfLink.svelte';
+    import RunSummary from './lib/RunSummary.svelte';
     import { access, type Account } from './lib/signin';
     import SignInPage from './lib/SignInPage.svelte';
     import Start from './lib/Start.svelte';
+    import TestPolicyEditor from './lib/TestPolicyEditor.svelte';
     import ValueListsEditor from './lib/ValueListsEditor.svelte';
     import { parseDefinition } from './lib/checklist';
     import { app } from './lib/tarol/screens';
@@ -67,11 +70,14 @@
     }
     const admin = $derived(roles.includes('admin'));
     const worker = $derived(roles.includes('worker'));
+    const it = $derived(roles.includes('it'));
+    // somebody from IT without another role has one page: the start page would only be refused
+    const home = $derived(it && !admin && !worker ? '/test-policy' : '/start');
 
     // the menu can be closed to its icons beside the page; a phone's menu is AppShell's own, behind the header's button
     let navClosed = $state(false);
     let route = $state(location.hash);
-    const current = $derived(route === '' || route === '#/' ? '#/start' : route);
+    const current = $derived(route === '' || route === '#/' ? `#${home}` : route);
     $effect(() => {
         const hash = (): void => {
             route = location.hash;
@@ -96,6 +102,13 @@
 {#snippet editPage(params: Readonly<Record<string, string>>)}
     {#key params['id']}<Editor id={params['id'] ?? ''} />{/key}
 {/snippet}
+{#snippet releasePage(params: Readonly<Record<string, string>>)}
+    {#key params['id']}<Release
+            id={params['id'] ?? ''}
+            subject={me.value?.subject ?? me.value?.actor.id ?? null}
+        />{/key}
+{/snippet}
+{#snippet policyPage()}<TestPolicyEditor />{/snippet}
 {#snippet listsPage()}<ValueListsEditor />{/snippet}
 {#snippet icon(name: string)}<NavIcon {name} />{/snippet}
 
@@ -113,14 +126,16 @@
     {#if admin && view['state'] !== 'Retired'}
         <div class="aside">
             <a class="link primary" href={`#/checklists/${text(view, 'id')}/edit`}>{t('detail.edit')}</a>
+            {#if view['inTest'] === true}
+                <a class="link" href={`#/checklists/${text(view, 'id')}/release`}>{t('detail.release')}</a>
+            {/if}
         </div>
     {/if}
 {/snippet}
 {#snippet answersValue(value: unknown, field: string, view: Readonly<Record<string, unknown>>)}
-    <ChecklistView
-        definition={parseDefinition(text(view, 'definition'))}
-        answers={field === 'answers' ? (value as Answer[]) : []}
-    />
+    {@const definition = parseDefinition(text(view, 'definition'))}
+    {#if field === 'answers' && definition.summary}<RunSummary run={text(view, 'id') as RunId} />{/if}
+    <ChecklistView {definition} answers={field === 'answers' ? (value as Answer[]) : []} />
 {/snippet}
 {#snippet definitionValue(value: unknown)}
     <ChecklistView definition={parseDefinition(typeof value === 'string' ? value : '')} />
@@ -159,18 +174,21 @@
         {notation}
         title={t('app.title')}
         navLabel={t('app.nav')}
-        home="/start"
+        {home}
         routes={{
             '/start': startPage,
             '/runs/:id/fill': fillPage,
             '/checklists/:id/edit': editPage,
+            '/checklists/:id/release': releasePage,
             '/value-lists': listsPage,
+            '/test-policy': policyPage,
         }}
         asides={{ runDetails: runAside, checklistDetails: checklistAside }}
         values={{
             'runDetails.answers': answersValue,
             'runDetails.definition': definitionValue,
             'checklistDetails.definition': definitionValue,
+            'checklistDetails.candidateDefinition': definitionValue,
             'checklistDetails.draft': draftValue,
         }}
         {icon}
@@ -202,6 +220,17 @@
                             class="t-nav-label"
                         >
                             {t('lists.title')}
+                        </span>
+                    </a>
+                </li>
+            {/if}
+            {#if it}
+                <li>
+                    <a href="#/test-policy" aria-current={current === '#/test-policy' ? 'page' : undefined}>
+                        <span class="t-nav-icon" aria-hidden="true"><NavIcon name="test" /></span><span
+                            class="t-nav-label"
+                        >
+                            {t('policy.title')}
                         </span>
                     </a>
                 </li>

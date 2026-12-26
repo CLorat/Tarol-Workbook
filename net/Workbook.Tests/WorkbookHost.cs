@@ -57,6 +57,80 @@ internal static class WorkbookHost
         return text.Length == 0 ? "" : JsonDocument.Parse(text).RootElement.GetProperty("id").GetString()!;
     }
 
+    /// <summary>Takes a checklist's draft through its way to work (W-45): IT asks for one test run, "tester" does it, "releaser" releases it.</summary>
+    /// <param name="client">The client.</param>
+    /// <param name="checklist">The checklist.</param>
+    /// <param name="answers">The test run's answers, as many as the checklist requires.</param>
+    /// <returns>The test run's id.</returns>
+    public static async Task<string> Release(this HttpClient client, string checklist, params (string Item, string Value)[] answers)
+    {
+        await client.ChangeAs("ida", "it", "/api/test-policies/set-required-test-runs", new JsonObject { ["requiredTestRuns"] = 1 });
+        await client.ChangeAs("ada", "admin", $"/api/checklists/{checklist}/release-for-testing", new JsonObject());
+        var version = (int)(await client.Checklist(checklist))["candidateVersion"]!;
+        var run = await client.CompleteTestRun("tester", checklist, answers);
+        await client.ChangeAs("releaser", "admin", $"/api/checklists/{checklist}/release-version", new JsonObject { ["version"] = version, ["seen"] = new JsonArray(run) });
+        return run;
+    }
+
+    /// <summary>Starts, answers and completes a test run, and waits until its checklist counts it (a reaction).</summary>
+    /// <param name="client">The client.</param>
+    /// <param name="user">Who tests.</param>
+    /// <param name="checklist">The checklist.</param>
+    /// <param name="answers">The answers.</param>
+    /// <returns>The run's id.</returns>
+    public static async Task<string> CompleteTestRun(this HttpClient client, string user, string checklist, params (string Item, string Value)[] answers)
+    {
+        var run = await client.ChangeAs(user, "worker", "/api/runs/test", new JsonObject { ["checklist"] = checklist, ["reference"] = "T-1", ["performedBy"] = user });
+        foreach (var (item, value) in answers)
+            await client.ChangeAs(user, "worker", $"/api/runs/{run}/answer-item", new JsonObject { ["item"] = item, ["value"] = value, ["note"] = null, ["reason"] = null });
+        await client.ChangeAs(user, "worker", $"/api/runs/{run}/complete-run", new JsonObject());
+        for (var i = 0; i < 100; i++)
+        {
+            if ((await client.Checklist(checklist))["testRuns"]!.AsArray().Any(t => (string?)t!["run"] == run))
+                return run;
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+        throw new InvalidOperationException("The test run was not counted within 10 s.");
+    }
+
+    /// <summary>The checklist's view, as an admin reads it.</summary>
+    /// <param name="client">The client.</param>
+    /// <param name="checklist">The checklist.</param>
+    /// <returns>The view.</returns>
+    public static async Task<JsonNode> Checklist(this HttpClient client, string checklist)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"/api/checklists/{checklist}", UriKind.Relative));
+        request.Headers.Add("X-Dev-Roles", "admin");
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        return JsonNode.Parse(await response.EnsureSuccessStatusCode().Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    /// <summary>Sends a change as another person, whatever the client's own headers say.</summary>
+    /// <param name="client">The client.</param>
+    /// <param name="user">Who.</param>
+    /// <param name="roles">With which roles.</param>
+    /// <param name="path">The entry.</param>
+    /// <param name="body">The input.</param>
+    /// <returns>The response.</returns>
+    public static async Task<HttpResponseMessage> PostAs(this HttpClient client, string user, string roles, string path, JsonObject body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative))
+        {
+            Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("X-Dev-User", user);
+        request.Headers.Add("X-Dev-Roles", roles);
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<string> ChangeAs(this HttpClient client, string user, string roles, string path, JsonObject body)
+    {
+        using var response = await client.PostAs(user, roles, path, body);
+        var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.True(response.IsSuccessStatusCode, $"{path} as {user}: {(int)response.StatusCode} {text}");
+        return text.Length == 0 ? "" : JsonDocument.Parse(text).RootElement.TryGetProperty("id", out var id) ? id.GetString()! : "";
+    }
+
     /// <summary>A published checklist with a text and a photo question, and a run of it.</summary>
     /// <param name="client">A client that may do both.</param>
     /// <param name="title">The checklist's title.</param>
@@ -67,7 +141,7 @@ internal static class WorkbookHost
         await client.Change("/api/value-lists/save-value-lists", new JsonObject { ["source"] = "# Docks\n1\n2\n" });
         var checklist = await client.Change("/api/checklists", new JsonObject { ["title"] = title, ["customer"] = null, ["description"] = null });
         await client.Change($"/api/checklists/{checklist}/save-draft", new JsonObject { ["draft"] = "Seal: text, unique across runs\nPhoto of the damage: photo, optional\n" });
-        await client.Change($"/api/checklists/{checklist}/publish-checklist", new JsonObject());
+        await client.Release(checklist, ("seal", "tested"));
         var run = await client.Change("/api/runs", new JsonObject { ["checklist"] = checklist, ["reference"] = "LS-1", ["performedBy"] = "Kim" });
         return (checklist, run);
     }

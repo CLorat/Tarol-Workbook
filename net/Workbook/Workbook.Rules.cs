@@ -7,6 +7,12 @@ public static partial class WorkbookRules
     /// <summary>Reads a draft with the checklist language's parser (ChecklistParser).</summary>
     public static partial ParsedDraft ParseDraft(ChecklistSource draft);
 
+    /// <summary>Whether the person took part in one of the test runs (WorkbookRules).</summary>
+    public static partial bool Tested(IReadOnlyList<TestRun> testRuns, string person);
+
+    /// <summary>Whether the runs are exactly the completed test runs (WorkbookRules).</summary>
+    public static partial bool SameRuns(IReadOnlyList<TestRun> testRuns, IReadOnlyList<Id<Run>> seen);
+
     /// <summary>Reads the lists' text (ValueListsText), once per command.</summary>
     public static partial ListsRead ReadLists(ValueListsSource source);
 
@@ -15,6 +21,9 @@ public static partial class WorkbookRules
 
     /// <summary>Whether the item is a photo question that takes one more photo (ChecklistLanguage).</summary>
     public static partial bool TakesPhoto(string definition, ItemKey item, IReadOnlyList<PhotoOf> photos);
+
+    /// <summary>Everybody who did a step of the run, the person completing it included (WorkbookRules).</summary>
+    public static partial IReadOnlyList<string> TestersOf(IReadOnlyList<TrailEntry> trail, string completedBy);
 
     /// <summary>
     /// Whether the delivery's reference looks as the checklist says (Reference is like "LS-99999"); any does when it says nothing

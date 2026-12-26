@@ -18,14 +18,23 @@
               "key": "open",
               "label": "tab.RunsScreen.open",
               "query": {
-                "state": "InProgress"
+                "state": "InProgress",
+                "test": false
               }
             },
             {
               "key": "completed",
               "label": "tab.RunsScreen.completed",
               "query": {
-                "state": "Completed"
+                "state": "Completed",
+                "test": false
+              }
+            },
+            {
+              "key": "tests",
+              "label": "tab.RunsScreen.tests",
+              "query": {
+                "test": true
               }
             }
           ]
@@ -83,6 +92,13 @@
               "query": {
                 "state": "Draft"
               }
+            },
+            {
+              "key": "tests",
+              "label": "tab.ChecklistsScreen.tests",
+              "query": {
+                "inTest": true
+              }
             }
           ]
         },
@@ -124,13 +140,6 @@
           "kind": "change"
         },
         {
-          "operation": "PublishChecklist",
-          "request": "publishChecklist",
-          "label": "command.PublishChecklist",
-          "aggregate": "Checklist",
-          "kind": "change"
-        },
-        {
           "operation": "RetireChecklist",
           "request": "retireChecklist",
           "label": "command.RetireChecklist",
@@ -160,7 +169,11 @@
     "checklistDetails": {
       "kind": "view",
       "aggregate": "Checklist",
-      "title": "title"
+      "title": "title",
+      "users": [
+        "publishedBy",
+        "candidateBy"
+      ]
     },
     "checklists": {
       "kind": "list",
@@ -171,6 +184,9 @@
         "currentVersion",
         "itemCount",
         "publishedAt",
+        "candidateVersion",
+        "candidateItemCount",
+        "inTest",
         "state"
       ]
     },
@@ -225,6 +241,7 @@
       "aggregate": "Run",
       "columns": [
         "title",
+        "test",
         "customer",
         "checklist",
         "checklistVersion",
@@ -240,6 +257,13 @@
       "references": {
         "checklist": "Checklist"
       }
+    },
+    "testPolicyView": {
+      "kind": "view",
+      "aggregate": "TestPolicy",
+      "users": [
+        "changedBy"
+      ]
     },
     "valueListsView": {
       "kind": "view",
@@ -348,10 +372,13 @@
       "admin": "always",
       "worker": "always"
     },
-    "publishChecklist": {
+    "reactivateChecklist": {
       "admin": "always"
     },
-    "reactivateChecklist": {
+    "releaseForTesting": {
+      "admin": "always"
+    },
+    "releaseVersion": {
       "admin": "always"
     },
     "removePhoto": {
@@ -389,8 +416,25 @@
     "saveValueLists": {
       "admin": "always"
     },
+    "setRequiredTestRuns": {
+      "it": "always"
+    },
+    "setTesterMayRelease": {
+      "it": "always"
+    },
     "startRun": {
       "worker": "always"
+    },
+    "startTestRun": {
+      "worker": "always"
+    },
+    "summarizeRun": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "testPolicyView": {
+      "admin": "always",
+      "it": "always"
     },
     "valueListsView": {
       "admin": "always",

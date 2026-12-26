@@ -46,10 +46,13 @@ export const access = {
     admin: "always",
     worker: "always"
   },
-  publishChecklist: {
+  reactivateChecklist: {
     admin: "always"
   },
-  reactivateChecklist: {
+  releaseForTesting: {
+    admin: "always"
+  },
+  releaseVersion: {
     admin: "always"
   },
   removePhoto: {
@@ -87,8 +90,25 @@ export const access = {
   saveValueLists: {
     admin: "always"
   },
+  setRequiredTestRuns: {
+    it: "always"
+  },
+  setTesterMayRelease: {
+    it: "always"
+  },
   startRun: {
     worker: "always"
+  },
+  startTestRun: {
+    worker: "always"
+  },
+  summarizeRun: {
+    admin: "always",
+    worker: "always"
+  },
+  testPolicyView: {
+    admin: "always",
+    it: "always"
   },
   valueListsView: {
     admin: "always",

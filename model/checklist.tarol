@@ -2,7 +2,9 @@ context Workbook
 
 /// A checklist: its title and customer, the text an admin is writing (the draft) and the version workers fill in (the
 /// published one). Publishing reads the draft with the checklist language's parser (hand-written, ChecklistLanguage); a draft
-/// with mistakes is refused with the lines they are on. Every publication is a new version; runs keep the one they started on.
+/// with mistakes is refused with the lines they are on. Every version is first in test (the candidate), while workers go on with
+/// the published one; once enough test runs are completed, somebody who took part in none of them releases it (W-45). Runs keep
+/// the version they started on.
 aggregate Checklist {
   title: ChecklistTitle
   customer: CustomerName?
@@ -14,6 +16,20 @@ aggregate Checklist {
   definition: Text = ""
   itemCount: Int = 0
   publishedAt: DateTime?
+  /// Who released the published version; none for one published before versions were tested.
+  publishedBy: User? en "Released by"
+  /// The highest version number given so far, so no number is given twice: the version in test has it while there is one.
+  lastVersion: Int = 0 en "Latest version"
+  /// The version in test: its number, text and definition; none while no version is in test.
+  inTest: Bool = false
+  candidateVersion: Int? en "Version in test"
+  candidateSource: ChecklistSource?
+  candidateDefinition: Text = "" en "Checklist in test"
+  candidateItemCount: Int = 0 en "Items in test"
+  candidateAt: DateTime? en "In test since"
+  candidateBy: User? en "Put in test by"
+  /// The completed test runs of the version last in test; they stay after its release, until the next version goes to test.
+  testRuns: List<TestRun>
   states en "Status" Draft initial, Published, Retired
   frozen in Retired raises ChecklistRetired
   unique title ignoring case raises TitleTaken released in Retired
@@ -22,14 +38,54 @@ aggregate Checklist {
   event Renamed en "Renamed" { title: ChecklistTitle }
   event Described en "Described" { customer: CustomerName?  description: Description? }
   event DraftSaved en "Draft saved" { draft: ChecklistSource }
-  event Published en "Published" { currentVersion: Int  publishedSource: ChecklistSource?  definition: Text  itemCount: Int  publishedAt: DateTime?  -> Published }
-  event Retired en "Retired" { -> Retired }
+  event TestStarted en "Released for testing" {
+    candidateVersion: Int?  candidateSource: ChecklistSource?  candidateDefinition: Text  candidateItemCount: Int  candidateAt: DateTime?  candidateBy: User?
+    lastVersion: Int
+    apply inTest <- true
+    remove testRuns where t => t.version != event.lastVersion
+  }
+  event TestRunNoted en "Test run completed" {
+    run: Run  version: Int  reference: Reference  performedBy: PersonName  testers: List<User>  deviations: Int  completedAt: DateTime
+    add testRuns {
+      run <- event.run  version <- event.version  reference <- event.reference  performedBy <- event.performedBy
+      testers <- event.testers  deviations <- event.deviations  completedAt <- event.completedAt
+    }
+  }
+  event Published version 2 en "Published" {
+    currentVersion: Int  publishedSource: ChecklistSource?  definition: Text  itemCount: Int  publishedAt: DateTime?  publishedBy: User?
+    apply lastVersion <- event.currentVersion
+    apply inTest <- false
+    apply candidateVersion <- null
+    apply candidateSource <- null
+    apply candidateDefinition <- ""
+    apply candidateItemCount <- 0
+    apply candidateAt <- null
+    apply candidateBy <- null
+    upcast from 1 { publishedBy <- null }
+    -> Published
+  }
+  /// Retiring ends a test too: a reactivated checklist has no version in test.
+  event Retired en "Retired" {
+    apply inTest <- false
+    apply candidateVersion <- null
+    apply candidateSource <- null
+    apply candidateDefinition <- ""
+    apply candidateItemCount <- 0
+    apply candidateAt <- null
+    apply candidateBy <- null
+    -> Retired
+  }
   event Reactivated en "Reactivated" { -> Published }
 
   error ChecklistRetired conflict en "The checklist is retired."
   error TitleTaken conflict en "A checklist with this title exists."
   error DraftInvalid unprocessable en "The checklist has mistakes; the editor shows them at their lines."
   error NothingToPublish conflict en "The draft is the published version."
+  error AlreadyInTest conflict en "This text is in test already."
+  error NotInTest conflict en "The checklist has no version in test."
+  error TestRunsMissing conflict en "Not enough test runs are completed yet."
+  error TesterReleases forbidden en "You took part in a test run of this version; somebody else has to release it."
+  error TestRunsNotSeen conflict en "A test run was completed since you opened this page. Look at it, then release."
   error NeverPublished conflict en "The checklist was never published."
 }
 
@@ -79,15 +135,80 @@ record ParsedDraft { definition: Text?  itemCount: Int }
 /// Reads a draft with the checklist language's parser (ChecklistParser).
 rule parseDraft(draft: ChecklistSource) -> ParsedDraft implemented in code
 
-/// Reads the draft with the checklist language's parser and publishes it as the next version; a retired checklist is refused
-/// (frozen), and so is a draft that is the published version already.
-command PublishChecklist on Checklist {
+/// A completed test run, as the person who releases sees it. Its testers are everybody who did a step of it.
+record TestRun {
+  run: Run
+  version: Int
+  reference: Reference
+  performedBy: PersonName
+  testers: List<User>
+  deviations: Int
+  completedAt: DateTime
+}
+
+/// Reads the draft with the checklist language's parser and makes it the version in test, in place of an earlier one, whose
+/// test runs no longer count. Workers go on with the published version.
+command ReleaseForTesting on Checklist {
+  label en "Release for testing"
+  let parsed = parseDraft(draft)
+  guard changed: not (publishedSource != null and publishedSource == draft) raises NothingToPublish
+  guard newText: not (candidateSource != null and candidateSource == draft) raises AlreadyInTest
+  guard readable: parsed.definition != null raises DraftInvalid
+  emits TestStarted {
+    candidateVersion <- lastVersion + 1  candidateSource <- draft  candidateDefinition <- parsed.definition  candidateItemCount <- parsed.itemCount
+    candidateAt <- now  candidateBy <- currentUser  lastVersion <- lastVersion + 1
+  }
+}
+
+/// Notes a completed test run. One of a version that is no longer in test (a newer one is, or it was released) counts for nothing.
+command NoteTestRun on Checklist internal unfreezes {
+  run: Run
+  version: Int
+  reference: Reference
+  performedBy: PersonName
+  testers: List<User>
+  deviations: Int
+  completedAt: DateTime
+  reactsTo Run.TestCompleted {
+    checklist <- event.checklist  run <- event.run  version <- event.version  reference <- event.reference
+    performedBy <- event.performedBy  testers <- event.testers  deviations <- event.deviations  completedAt <- event.completedAt
+  }
+  skip when not inTest or lastVersion != input.version or any(testRuns, t => t.run == input.run)
+  emits TestRunNoted from input
+}
+
+/// Whether the person took part in one of the test runs (WorkbookRules).
+rule tested(testRuns: List<TestRun>, person: User) -> Bool implemented in code
+/// Whether the runs are exactly the completed test runs (WorkbookRules).
+rule sameRuns(testRuns: List<TestRun>, seen: List<Run>) -> Bool implemented in code
+
+/// Publishes the version in test. IT says how many test runs it needs (TestPolicy); who took part in one can't release it,
+/// unless IT allows it; and
+/// `seen` names the test runs the person was shown, so none is released unseen.
+command ReleaseVersion on Checklist {
+  version: Int
+  seen: List<Run>
+  label en "Release"
+  reads TestPolicy
+  transitions Draft, Published -> Published
+  guard current: inTest and lastVersion == input.version raises NotInTest
+  guard enough: TestPolicy.requiredTestRuns >= 1 and count(testRuns) >= TestPolicy.requiredTestRuns raises TestRunsMissing
+  guard fourEyes: TestPolicy.testerMayRelease or not tested(testRuns, currentUser) raises TesterReleases
+  guard shown: sameRuns(testRuns, input.seen) raises TestRunsNotSeen
+  emits Published {
+    currentVersion <- input.version  publishedSource <- candidateSource  definition <- candidateDefinition  itemCount <- candidateItemCount
+    publishedAt <- now  publishedBy <- currentUser
+  }
+}
+
+/// Publishes the draft without test runs: only for the example data (WorkbookSeed), so it has no HTTP entry.
+command PublishChecklist on Checklist internal {
   label en "Publish"
   transitions Draft, Published -> Published
   let parsed = parseDraft(draft)
   guard changed: not (publishedSource != null and publishedSource == draft) raises NothingToPublish
   guard readable: parsed.definition != null raises DraftInvalid
-  emits Published { currentVersion <- currentVersion + 1  publishedSource <- draft  definition <- parsed.definition  itemCount <- parsed.itemCount  publishedAt <- now }
+  emits Published { currentVersion <- lastVersion + 1  publishedSource <- draft  definition <- parsed.definition  itemCount <- parsed.itemCount  publishedAt <- now  publishedBy <- currentUser }
 }
 
 command RetireChecklist on Checklist {
@@ -104,11 +225,11 @@ command ReactivateChecklist on Checklist unfreezes {
 }
 
 view ChecklistDetails of Checklist {
-  shows title, customer, description, currentVersion, itemCount, publishedAt, state, draft, definition
+  shows title, customer, description, currentVersion, itemCount, publishedAt, publishedBy, candidateVersion, candidateAt, candidateBy, inTest, lastVersion, state, draft, definition, candidateDefinition, testRuns
   title title
 }
 
-list Checklists of Checklist version 1 {
-  columns title sort default, customer, currentVersion, itemCount, publishedAt, state
-  filter state, customer
+list Checklists of Checklist version 2 {
+  columns title sort default, customer, currentVersion, itemCount, publishedAt, candidateVersion, candidateItemCount, inTest, state
+  filter state, customer, inTest
 }

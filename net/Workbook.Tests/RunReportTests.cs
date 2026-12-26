@@ -16,7 +16,7 @@ public sealed class RunReportTests
 {
     static RunReportTests() => RunReport.Configure(new ConfigurationBuilder().Build());
 
-    private static RunDetails Run(params (string Item, string Value, string? Note, bool Deviation)[] answers)
+    internal static RunDetails Run(params (string Item, string Value, string? Note, bool Deviation)[] answers)
     {
         var definition = ChecklistParser.Parse("""
             # Arrival
@@ -38,7 +38,7 @@ public sealed class RunReportTests
               Incident number: text, optional
             """).Definition!.ToJson();
         var at = new DateTimeOffset(2026, 3, 2, 9, 30, 0, TimeSpan.Zero);
-        return new RunDetails(Guid.Empty, ChecklistTitle.Create("Inbound – Müller GmbH").GetValueOrThrow(),
+        return new RunDetails(Guid.Empty, ChecklistTitle.Create("Inbound – Müller GmbH").GetValueOrThrow(), false,
             CustomerName.Create("Müller GmbH").GetValueOrThrow(), (Tarol.StronglyTypedId.Id<Checklist>)Guid.Empty, 3, Reference.Create("MÜ-88213").GetValueOrThrow(),
             PersonName.Create("Deniz Aydin").GetValueOrThrow(), "dev", at, at.AddMinutes(20), "dev", Option.None, Option.None, Option.None,
             answers.Length, answers.Count(a => a.Deviation), RunState.Completed,

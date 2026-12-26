@@ -13,6 +13,7 @@ import {
     deviatesAt,
     duplicateOf,
     keyOf,
+    measureText,
     rows,
     showingIn,
     sectionShows,
@@ -47,6 +48,17 @@ const definition: Definition = { sections: [{ title: 'Arrival', items: [temperat
 const answers = (entries: Record<string, Given>): Map<string, Given> => new Map(Object.entries(entries));
 
 describe('checklist', () => {
+    it('says what a summary’s line calculates', () => {
+        const pallet = item({ key: 'pallet', kind: 'Repeat', repeat: { source: 'Rows', noun: 'pallet' } });
+        const checklist: Definition = { sections: [{ title: '', items: [temperature, remarks, pallet] }] };
+        const text = (measure: Parameters<typeof measureText>[1]['measure'], of?: string, to?: string): string =>
+            measureText(checklist, { label: 'x', measure, line: 1, ...(of && { of }), ...(to && { to }) });
+        expect(text('Highest', 'temperature')).toBe('highest of “temperature”');
+        expect(text('Count', 'pallet')).toBe('count of each pallet');
+        expect(text('Deviations')).toBe('count of deviations');
+        expect(text('LongestTime', 'temperature', 'remarks')).toBe('longest time from “temperature” to “remarks”');
+    });
+
     it('reads what the server parser writes, and an empty definition', () => {
         expect(parseDefinition('')).toEqual({ sections: [] });
         expect(parseDefinition(JSON.stringify(definition)).sections[0]?.items).toHaveLength(3);

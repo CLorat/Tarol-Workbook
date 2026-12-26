@@ -53,7 +53,7 @@ public sealed class UntrustedTextTests : IAsyncLifetime
 
         // nothing of it is stored, and the lists' projections follow what comes after
         await client.Change($"/api/runs/{run}/answer-item", new JsonObject { ["item"] = "seal", ["value"] = "S-1", ["note"] = null, ["reason"] = null });
-        var row = await Row(client, $"/api/runs?checklist={checklist}", r => r.GetProperty("answerCount").GetInt32() == 1);
+        var row = await Row(client, $"/api/runs?test=false&checklist={checklist}", r => r.GetProperty("answerCount").GetInt32() == 1);
         Assert.Equal("LS-1", row.GetProperty("reference").GetString());
     }
 
@@ -68,7 +68,7 @@ public sealed class UntrustedTextTests : IAsyncLifetime
         const string scanned = "[)>\u001e06\u001dP123\u001dtdp1.4711\u001e\u0004";
         await client.Change($"/api/runs/{run}/answer-item", new JsonObject { ["item"] = "seal", ["value"] = scanned, ["note"] = null, ["reason"] = null });
 
-        var row = await Row(client, $"/api/runs?checklist={checklist}", r => r.GetProperty("answerCount").GetInt32() == 1);
+        var row = await Row(client, $"/api/runs?test=false&checklist={checklist}", r => r.GetProperty("answerCount").GetInt32() == 1);
         Assert.Equal(scanned, row.GetProperty("answers")[0].GetProperty("value").GetString());
     }
 
@@ -78,7 +78,7 @@ public sealed class UntrustedTextTests : IAsyncLifetime
         await using var host = Host();
         using var client = host.As("admin,worker");
         var (checklist, _) = await client.AddRun("Inbound");
-        await Row(client, $"/api/runs?checklist={checklist}", _ => true);
+        await Row(client, $"/api/runs?test=false&checklist={checklist}", _ => true);
 
         await using var connection = new NpgsqlConnection(database.GetConnectionString());
         await connection.OpenAsync(TestContext.Current.CancellationToken);

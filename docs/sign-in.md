@@ -18,14 +18,14 @@ In a container a colon is two underscores: `Workbook__EntraId__TenantId`.
    one, whatever page somebody opens.
 3. *Manifest*: `requestedAccessTokenVersion` is `2`.
 4. *Expose an API*: the Application ID URI `api://<client id>` with the scope `access_as_user`.
-5. *App roles*: `admin` and `worker`, for users and groups. Assign them under *Enterprise applications → Users and groups*.
+5. *App roles*: `admin`, `worker` and `it` (sets how many test runs a version needs and whether a tester may release it, W-45, W-46), for users and groups. Assign them under *Enterprise applications → Users and groups*.
 
 No secret is needed: the app is a public client with PKCE.
 
 ## What people see
 
 * Signed out, Microsoft's sign-in opens by itself. When it refuses, a page says why, with a button to try again.
-* An account without `admin` or `worker` is told to ask for a role, and sees nothing else.
+* An account without `admin`, `worker` or `it` is told to ask for a role, and sees nothing else.
 * The name and *Sign out* are at the foot of the menu. *Your name* on a new checklist starts with the signed-in name and can be
   changed.
 * When a sign-in runs out while somebody works, the page stays as it is. Answers are kept on the phone and sent after

@@ -20,14 +20,23 @@ export const screens = [
             key: "open",
             label: "tab.RunsScreen.open",
             query: {
-              state: "InProgress"
+              state: "InProgress",
+              test: false
             }
           },
           {
             key: "completed",
             label: "tab.RunsScreen.completed",
             query: {
-              state: "Completed"
+              state: "Completed",
+              test: false
+            }
+          },
+          {
+            key: "tests",
+            label: "tab.RunsScreen.tests",
+            query: {
+              test: true
             }
           }
         ]
@@ -85,6 +94,13 @@ export const screens = [
             query: {
               state: "Draft"
             }
+          },
+          {
+            key: "tests",
+            label: "tab.ChecklistsScreen.tests",
+            query: {
+              inTest: true
+            }
           }
         ]
       },
@@ -122,13 +138,6 @@ export const screens = [
         operation: "DescribeChecklist",
         request: "describeChecklist",
         label: "command.DescribeChecklist",
-        aggregate: "Checklist",
-        kind: "change"
-      },
-      {
-        operation: "PublishChecklist",
-        request: "publishChecklist",
-        label: "command.PublishChecklist",
         aggregate: "Checklist",
         kind: "change"
       },
@@ -181,7 +190,11 @@ export const reads = {
   checklistDetails: {
     kind: "view",
     aggregate: "Checklist",
-    title: "title"
+    title: "title",
+    users: [
+      "publishedBy",
+      "candidateBy"
+    ]
   },
   checklists: {
     kind: "list",
@@ -192,6 +205,9 @@ export const reads = {
       "currentVersion",
       "itemCount",
       "publishedAt",
+      "candidateVersion",
+      "candidateItemCount",
+      "inTest",
       "state"
     ]
   },
@@ -246,6 +262,7 @@ export const reads = {
     aggregate: "Run",
     columns: [
       "title",
+      "test",
       "customer",
       "checklist",
       "checklistVersion",
@@ -261,6 +278,13 @@ export const reads = {
     references: {
       checklist: "Checklist"
     }
+  },
+  testPolicyView: {
+    kind: "view",
+    aggregate: "TestPolicy",
+    users: [
+      "changedBy"
+    ]
   },
   valueListsView: {
     kind: "view",

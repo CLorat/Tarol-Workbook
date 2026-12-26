@@ -2,7 +2,8 @@
   @component
   The admin's editor for a checklist's text (a laptop page): the text on the left with line numbers, on the right what a
   worker will see and the mistakes by line, both from the server's parser as the admin types (the operation
-  PreviewChecklist, the same parser Publish uses). Save draft keeps the text; Publish makes it the version workers fill in. Below the text:
+  PreviewChecklist, the same parser a release uses). Save draft keeps the text; Release for testing makes it the version in test, which
+  somebody releases for work after its test runs (Release.svelte, W-45). Below the text:
   a cheat sheet, the language's full description with Copy for a chat AI, and, when the server has an AI configured,
   Write with AI (the operation DraftChecklist), whose text lands in the editor unsaved.
 -->
@@ -21,7 +22,7 @@
 
     const details = query<ChecklistDetails>(() => requests.checklistDetails({ checklist }));
     const save = action(requests.saveDraft);
-    const publish = action(requests.publishChecklist);
+    const publish = action(requests.releaseForTesting);
 
     let source = $state<string | null>(null);
     let preview = $state<ParseResult | null>(null);
@@ -127,13 +128,13 @@
         return false;
     }
 
-    async function publishDraft(): Promise<void> {
+    async function testDraft(): Promise<void> {
         if (!(await saveDraft())) return;
-        const version = (details.value?.currentVersion ?? 0) + 1;
+        const version = (details.value?.lastVersion ?? 0) + 1;
         const result = await publish.run({ checklist });
         if (result?.ok) {
             await details.refresh();
-            toasts.show(t('editor.published', { version }), { kind: 'success' });
+            toasts.show(t('editor.inTestNow', { version }), { kind: 'success' });
         }
     }
 
@@ -170,6 +171,11 @@
                     {#if retired}{t('editor.retired')}
                     {:else if d.currentVersion === 0}{t('editor.neverPublished')}
                     {:else}{t('editor.publishedVersion', { version: d.currentVersion })}{/if}
+                    {#if d.inTest}
+                        · <a href={`#/checklists/${d.id}/release`}>
+                            {t('editor.testVersion', { version: d.lastVersion })}
+                        </a>
+                    {/if}
                     · <span class:dirty>{dirty ? t('editor.unsaved') : t('editor.upToDate')}</span>
                 </p>
             </div>
@@ -186,9 +192,9 @@
                 <Button
                     disabled={retired || (preview?.diagnostics.length ?? 1) > 0}
                     loading={publish.pending}
-                    onclick={() => void publishDraft()}
+                    onclick={() => void testDraft()}
                 >
-                    {t('editor.publish', { version: d.currentVersion + 1 })}
+                    {t('editor.test', { version: d.lastVersion + 1 })}
                 </Button>
             </div>
         </header>

@@ -3,7 +3,8 @@ namespace Workbook;
 
 public partial class Run
 {
-    public sealed record Started(Id<Checklist> Checklist, ChecklistTitle Title, Option<CustomerName> Customer, int ChecklistVersion, string Definition, Reference Reference, PersonName PerformedBy, string StartedBy, DateTimeOffset StartedAt) : Event;
+    [EventType("run.started", 2)]
+    public sealed record Started(Id<Checklist> Checklist, ChecklistTitle Title, Option<CustomerName> Customer, int ChecklistVersion, string Definition, Reference Reference, PersonName PerformedBy, string StartedBy, DateTimeOffset StartedAt, bool Test) : Event;
     private void On(Started e)
     {
         Checklist = e.Checklist;
@@ -15,6 +16,7 @@ public partial class Run
         PerformedBy = e.PerformedBy;
         StartedBy = e.StartedBy;
         StartedAt = e.StartedAt;
+        Test = e.Test;
         Trail = [.. Trail, new TrailEntry(TrailAction.Started, e.StartedAt, e.StartedBy, Option.None, Option.None, Option.None, Option.None, Option.None)];
         State = RunState.InProgress;
     }
@@ -57,6 +59,16 @@ public partial class Run
         CompletedBy = e.CompletedBy;
         Trail = [.. Trail, new TrailEntry(TrailAction.Completed, e.CompletedAt, e.CompletedBy, Option.None, Option.None, Option.None, Option.None, Option.None)];
         State = RunState.Completed;
+    }
+
+    /// <summary>A test run was completed: its checklist counts it (NoteTestRun).</summary>
+    public sealed record TestCompleted(Id<Checklist> Checklist, Id<Run> Run, int Version, Reference Reference, PersonName PerformedBy, IReadOnlyList<string> Testers, int Deviations, DateTimeOffset CompletedAt) : Event;
+    private void On(TestCompleted e)
+    {
+        Checklist = e.Checklist;
+        Reference = e.Reference;
+        PerformedBy = e.PerformedBy;
+        CompletedAt = e.CompletedAt;
     }
 
     [EventType("run.cancelled", 2)]

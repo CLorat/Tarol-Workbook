@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Proves photos are kept in PostgreSQL: "add" starts a run of a one-question checklist and uploads a photo; after a new
+# Proves photos are kept in PostgreSQL: "add" starts a test run of a one-question checklist (W-45) and uploads a photo; after a new
 # container, "kept" finds the run by its reference, reads the photo back (the same bytes, so it was decrypted with the master
 # key) and checks that the run's PDF holds an image. CI runs it around a restart.
 #
@@ -25,9 +25,9 @@ case "$mode" in
   add)
     checklist=$(api -X POST "$base/api/checklists" -d '{"title":"Photo check","customer":null,"description":null}' | jq -r .id)
     api -X POST "$base/api/checklists/$checklist/save-draft" -d '{"draft":"Photo of the load: photo"}' >/dev/null
-    api -X POST "$base/api/checklists/$checklist/publish-checklist" -d '{}' >/dev/null
+    api -X POST "$base/api/checklists/$checklist/release-for-testing" -d '{}' >/dev/null
     # a run copies the tenant's value lists' values when it starts: the seed saved them before the host listened (W-27, W-33)
-    run=$(api -X POST "$base/api/runs" -d "{\"checklist\":\"$checklist\",\"reference\":\"$reference\",\"performedBy\":\"CI\"}" | jq -r .id)
+    run=$(api -X POST "$base/api/runs/test" -d "{\"checklist\":\"$checklist\",\"reference\":\"$reference\",\"performedBy\":\"CI\"}" | jq -r .id)
     curl -sf -X POST "$base/api/run-photos" -F "input={\"run\":\"$run\",\"item\":\"photo-of-the-load\"};type=application/json" \
       -F "photo=@$photo;type=image/jpeg" >/dev/null
     # a reaction notes the photo on the run

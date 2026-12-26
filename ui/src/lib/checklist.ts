@@ -1,4 +1,5 @@
 import { normalizeDate, readCode, type ReadError, type Split } from './codes';
+import type { Measure } from './api';
 // A published checklist as the runner reads it (the run's `definition`, JSON the server's parser wrote) and what answers
 // mean for it: the same rules as the server's ChecklistAnswers (net/Workbook/Language), so the phone shows what the server
 // will decide. The server decides: it refuses an answer that doesn't fit and a run that isn't complete.
@@ -93,6 +94,39 @@ export interface Definition {
     sections: Section[];
     /** What the delivery's reference on the start form looks like (`Reference is like "LS-99999"`); none: any. */
     reference?: Item;
+    /** What the report calculates at its top (`Summary:`, W-44); the server calculates it (the operation SummarizeRun). */
+    summary?: SummaryLine[];
+}
+
+/** A line of the summary: `Total weight: sum of Weight`; `of` and `to` are keys. */
+export interface SummaryLine {
+    label: string;
+    measure: Measure;
+    of?: string;
+    to?: string;
+    line: number;
+}
+
+/** What a summary's line calculates, as an admin reads it in the preview: `sum of “Weight”`. */
+export function measureText(definition: Definition, line: SummaryLine): string {
+    const name = (key: string | undefined): string => {
+        const item = allItems(definition).find((i) => i.key === key);
+        return item?.kind === 'Repeat' ? `each ${item.label}` : `“${item?.label ?? key ?? ''}”`;
+    };
+    const between = `time from ${name(line.of)} to ${name(line.to)}`;
+    switch (line.measure) {
+        case 'Deviations':
+            return 'count of deviations';
+        case 'Time':
+            return between;
+        case 'TotalTime':
+        case 'AverageTime':
+        case 'ShortestTime':
+        case 'LongestTime':
+            return `${line.measure.replace('Time', '').toLowerCase()} ${between}`;
+        default:
+            return `${line.measure.toLowerCase()} of ${name(line.of)}`;
+    }
 }
 
 export interface Diagnostic {

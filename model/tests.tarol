@@ -22,8 +22,8 @@ test AReferenceThatDoesntLookAsTheChecklistSaysIsRefused {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Reference is like \"LS-9999\"\nPlate: text\n" } on inbound by ada
-  given PublishChecklist on inbound by ada
-  when StartRun { checklist <- inbound  reference <- "4711"  performedBy <- "Kim" } by kim
+  given ReleaseForTesting on inbound by ada
+  when StartTestRun { checklist <- inbound  reference <- "4711"  performedBy <- "Kim" } by kim
   then error ReferenceInvalid
 }
 
@@ -31,32 +31,23 @@ test AReferenceThatLooksAsTheChecklistSaysStartsTheRun {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Reference is like \"LS-9999\"\nPlate: text\n" } on inbound by ada
-  given PublishChecklist on inbound by ada
-  when StartRun { checklist <- inbound  reference <- "ls-4711"  performedBy <- "Kim" } by kim
+  given ReleaseForTesting on inbound by ada
+  when StartTestRun { checklist <- inbound  reference <- "ls-4711"  performedBy <- "Kim" } by kim
   then state InProgress
 }
 
-test PublishingNumbersTheVersions {
-  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  given SaveDraft { draft <- "Plate: text\nSeal intact: yes / no, expect yes\n" } on inbound by ada
-  when PublishChecklist on inbound by ada
-  then state Published
-  then list Checklists row inbound { currentVersion <- 2  itemCount <- 2 }
-}
-
-test ADraftWithMistakesIsNotPublished {
+test ADraftWithMistakesIsNotTested {
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Temperature: number 8..2\n" } on inbound by ada
-  when PublishChecklist on inbound by ada
+  when ReleaseForTesting on inbound by ada
   then error DraftInvalid
 }
 
-test TheSameDraftIsPublishedOnce {
+test TheSameTextGoesToTestOnce {
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  when PublishChecklist on inbound by ada
-  then error NothingToPublish
+  given ReleaseForTesting on inbound by ada
+  when ReleaseForTesting on inbound by ada
+  then error AlreadyInTest
 }
 
 test ARetiredChecklistIsFrozen {
@@ -66,20 +57,11 @@ test ARetiredChecklistIsFrozen {
   then error ChecklistRetired
 }
 
-test ARunStartsOnThePublishedVersion {
-  given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
-  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  when StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim
-  then state InProgress
-  then list Runs where state == InProgress count 1
-}
-
 test AnAnswerMustBeAnItemOfTheChecklist {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   when AnswerItem { item <- "seal-number"  value <- "4711" } on run by kim
   then error UnknownItem
 }
@@ -88,8 +70,8 @@ test ADeviationNeedsANote {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Temperature: number °C 2..8\n" } on inbound by ada
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   when AnswerItem { item <- "temperature"  value <- "12" } on run by kim
   then error NoteRequired
 }
@@ -98,8 +80,8 @@ test ADeviationWithANoteIsCounted {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Temperature: number °C 2..8\n" } on inbound by ada
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   when AnswerItem { item <- "temperature"  value <- "12"  note <- "Reefer off; shift lead called" } on run by kim
   then list Runs row run { answerCount <- 1  deviations <- 1 }
 }
@@ -108,8 +90,8 @@ test ASecondPalletWithTheSameSsccNeedsANote {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n" } on inbound by ada
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   given AnswerItem { item <- "pallets"  value <- "2" } on run by kim
   given AnswerItem { item <- "pallet.1.sscc"  value <- "340123450000000017" } on run by kim
   when AnswerItem { item <- "pallet.2.sscc"  value <- "340123450000000017" } on run by kim
@@ -120,8 +102,8 @@ test ASecondPalletWithTheSameSsccAndANoteIsCounted {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Pallets: count\nFor each pallet:\n  SSCC: scan, unique\n" } on inbound by ada
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   given AnswerItem { item <- "pallets"  value <- "2" } on run by kim
   given AnswerItem { item <- "pallet.1.sscc"  value <- "340123450000000017" } on run by kim
   when AnswerItem { item <- "pallet.2.sscc"  value <- "340123450000000017"  note <- "Two labels with one SSCC; supplier told" } on run by kim
@@ -131,8 +113,8 @@ test ASecondPalletWithTheSameSsccAndANoteIsCounted {
 test AChangedAnswerReplacesTheEarlierOne {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   when AnswerItem { item <- "delivery-note-number"  value <- "4712"  reason <- "Typo: the note says 4712" } on run by kim
   then emits AnswerWithdrawn { item <- "delivery-note-number"  reason <- "Typo: the note says 4712"  by <- "kim" }
@@ -142,8 +124,8 @@ test AChangedAnswerReplacesTheEarlierOne {
 test ChangingASavedAnswerNeedsAReason {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   when AnswerItem { item <- "delivery-note-number"  value <- "4712" } on run by kim
   then error ReasonRequired
@@ -152,8 +134,8 @@ test ChangingASavedAnswerNeedsAReason {
 test TheSameAnswerAgainChangesNothing {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   when AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   then emits nothing
@@ -162,8 +144,8 @@ test TheSameAnswerAgainChangesNothing {
 test ClearingASavedAnswerNeedsAReason {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   when ClearAnswer { item <- "delivery-note-number" } on run by kim
   then error ReasonRequired
@@ -172,8 +154,8 @@ test ClearingASavedAnswerNeedsAReason {
 test AClearedAnswerKeepsWhyInTheTrail {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   when ClearAnswer { item <- "delivery-note-number"  reason <- "Wrong delivery" } on run by kim
   then emits AnswerWithdrawn { item <- "delivery-note-number"  reason <- "Wrong delivery"  by <- "kim" }
@@ -188,8 +170,8 @@ test ACompletionBeforeItsAuthorWasRecordedReadsWithoutOne {
 test AnIncompleteRunIsNotCompleted {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   when CompleteRun on run by kim
   then error Incomplete
 }
@@ -197,8 +179,8 @@ test AnIncompleteRunIsNotCompleted {
 test ACompletedRunIsFrozen {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
-  given PublishChecklist on inbound by ada
-  given StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim -> run
   given AnswerItem { item <- "delivery-note-number"  value <- "4711" } on run by kim
   given CompleteRun on run by kim
   when AnswerItem { item <- "delivery-note-number"  value <- "4712" } on run by kim
@@ -221,8 +203,8 @@ test SavingTheSameValueListsAgainChangesNothing {
 test WithoutValueListsNoChecklistIsStarted {
   given CreateChecklist { title <- "Inbound" } by ada at 2026-12-19T10:00 -> inbound
   given SaveDraft { draft <- "Seal intact?: yes/no\n" } on inbound by ada
-  given PublishChecklist on inbound by ada
-  when StartRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim
+  given ReleaseForTesting on inbound by ada
+  when StartTestRun { checklist <- inbound  reference <- "LS-4711"  performedBy <- "Kim" } by kim
   then error "ValueLists.NotFound"
 }
 
@@ -235,8 +217,8 @@ test AChecklistNamingAListThatDoesntExistIsNotStarted {
   given SaveValueLists { source <- "# Carriers\nDHL\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Outbound" } by ada at 2026-12-19T10:00 -> outbound
   given SaveDraft { draft <- "Dock: text, from Docks\n" } on outbound by ada
-  given PublishChecklist on outbound by ada
-  when StartRun { checklist <- outbound  reference <- "TO-1"  performedBy <- "Kim" } by kim
+  given ReleaseForTesting on outbound by ada
+  when StartTestRun { checklist <- outbound  reference <- "TO-1"  performedBy <- "Kim" } by kim
   then error ListMissing
 }
 
@@ -244,8 +226,8 @@ test AnAnswerFromAListIsOneOfItsValues {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Outbound" } by ada at 2026-12-19T10:00 -> outbound
   given SaveDraft { draft <- "Carrier: text, from Carriers\n" } on outbound by ada
-  given PublishChecklist on outbound by ada
-  given StartRun { checklist <- outbound  reference <- "TO-1"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on outbound by ada
+  given StartTestRun { checklist <- outbound  reference <- "TO-1"  performedBy <- "Kim" } by kim -> run
   when AnswerItem { item <- "carrier"  value <- "UPS" } on run by kim
   then error AnswerInvalid
 }
@@ -254,9 +236,166 @@ test AListChangedAfterTheStartLeavesTheRunAsItWas {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2026-12-19T09:00
   given CreateChecklist { title <- "Outbound" } by ada at 2026-12-19T10:00 -> outbound
   given SaveDraft { draft <- "Carrier: text, from Carriers\n" } on outbound by ada
-  given PublishChecklist on outbound by ada
-  given StartRun { checklist <- outbound  reference <- "TO-1"  performedBy <- "Kim" } by kim -> run
+  given ReleaseForTesting on outbound by ada
+  given StartTestRun { checklist <- outbound  reference <- "TO-1"  performedBy <- "Kim" } by kim -> run
   given SaveValueLists { source <- "# Carriers\nUPS\n" } by ada
   when AnswerItem { item <- "carrier"  value <- "db schenker" } on run by kim
   then emits Answered
+}
+
+/// A version in test is no version to work with: a real run needs a release (W-45).
+test AVersionInTestIsNotFilledInForReal {
+  given SaveValueLists { source <- "# Carriers\nDHL\n" } by ada at 2026-12-26T09:00
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-26T10:00 -> inbound
+  given ReleaseForTesting on inbound by ada
+  when StartRun { checklist <- inbound  reference <- "LS-1"  performedBy <- "Kim" } by kim
+  then error ChecklistNotPublished
+  then list Checklists row inbound { currentVersion <- 0  candidateVersion <- 1 }
+}
+
+test WithoutAVersionInTestThereIsNoTestRun {
+  given SaveValueLists { source <- "# Carriers\nDHL\n" } by ada at 2026-12-26T09:00
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-26T10:00 -> inbound
+  when StartTestRun { checklist <- inbound  reference <- "T-1"  performedBy <- "Kim" } by kim
+  then error NoVersionInTest
+}
+
+/// One completed test run by kim; IT wants one.
+test ACompletedTestRunIsCounted {
+  given SetRequiredTestRuns { requiredTestRuns <- 1 } by ida at 2026-12-26T08:00
+  given SaveValueLists { source <- "# Carriers\nDHL\n" } by ada at 2026-12-26T09:00
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-26T10:00 -> inbound
+  given SaveDraft { draft <- "Plate: text\n" } on inbound by ada
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "T-1"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "plate"  value <- "HH-1" } on run by kim
+  when CompleteRun on run by kim
+  then emits TestCompleted { version <- 1  testers <- ["kim"] }
+  then reactions
+  then emits TestRunNoted { version <- 1  reference <- "T-1" }
+}
+
+test ATestedVersionIsReleasedBySomebodyElse {
+  from ACompletedTestRunIsCounted
+  when ReleaseVersion { version <- 1  seen <- [run] } on inbound by ada
+  then state Published
+  then emits Published { currentVersion <- 1  publishedBy <- "ada" }
+  then list Checklists row inbound { currentVersion <- 1  itemCount <- 1  candidateVersion <- null }
+  when StartRun { checklist <- inbound  reference <- "LS-1"  performedBy <- "Kim" } by kim
+  then state InProgress
+  then list Runs where test == false count 1
+}
+
+test WhoTestedDoesNotRelease {
+  from ACompletedTestRunIsCounted
+  when ReleaseVersion { version <- 1  seen <- [run] } on inbound by kim
+  then error TesterReleases
+}
+
+/// IT turned the second person off (W-46); on again, it counts for the version in test now.
+test WhoTestedReleasesWhenITAllowsIt {
+  from ACompletedTestRunIsCounted
+  when SetTesterMayRelease { testerMayRelease <- true } by ida
+  then emits TesterReleaseSet { testerMayRelease <- true  changedBy <- "ida" }
+  when SetTesterMayRelease { testerMayRelease <- false } by ida
+  then ok
+  when ReleaseVersion { version <- 1  seen <- [run] } on inbound by kim
+  then error TesterReleases
+  when SetTesterMayRelease { testerMayRelease <- true } by ida
+  then ok
+  when ReleaseVersion { version <- 1  seen <- [run] } on inbound by kim
+  then emits Published { publishedBy <- "kim" }
+}
+
+/// Every step counts, not only completing: ada only gave an answer.
+test WhoGaveOneAnswerInATestDoesNotRelease {
+  given SetRequiredTestRuns { requiredTestRuns <- 1 } by ida at 2026-12-26T08:00
+  given SaveValueLists { source <- "# Carriers\nDHL\n" } by ada at 2026-12-26T09:00
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-26T10:00 -> inbound
+  given SaveDraft { draft <- "Plate: text\n" } on inbound by ada
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "T-1"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "plate"  value <- "HH-1" } on run by ada
+  when CompleteRun on run by kim
+  then reactions
+  when ReleaseVersion { version <- 1  seen <- [run] } on inbound by ada
+  then error TesterReleases
+}
+
+test ATestRunThatWasNotShownStopsTheRelease {
+  from ACompletedTestRunIsCounted
+  when ReleaseVersion { version <- 1  seen <- [] } on inbound by ada
+  then error TestRunsNotSeen
+}
+
+test TooFewTestRunsStopTheRelease {
+  from ACompletedTestRunIsCounted
+  when SetRequiredTestRuns { requiredTestRuns <- 2 } by ida
+  then ok
+  when ReleaseVersion { version <- 1  seen <- [run] } on inbound by ada
+  then error TestRunsMissing
+}
+
+test ANewVersionInTestStartsWithoutTestRuns {
+  from ACompletedTestRunIsCounted
+  when SaveDraft { draft <- "Plate: text\nSeal: text\n" } on inbound by ada
+  then ok
+  when ReleaseForTesting on inbound by ada
+  then emits TestStarted { candidateVersion <- 2 }
+  when ReleaseVersion { version <- 2  seen <- [] } on inbound by ada
+  then error TestRunsMissing
+}
+
+/// The run was started on version 1; version 2 went to test before it was completed.
+test ATestRunOfAnEarlierVersionCountsForNothing {
+  given SaveValueLists { source <- "# Carriers\nDHL\n" } by ada at 2026-12-26T09:00
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-26T10:00 -> inbound
+  given SaveDraft { draft <- "Plate: text\n" } on inbound by ada
+  given ReleaseForTesting on inbound by ada
+  given StartTestRun { checklist <- inbound  reference <- "T-1"  performedBy <- "Kim" } by kim -> run
+  given AnswerItem { item <- "plate"  value <- "HH-1" } on run by kim
+  given SaveDraft { draft <- "Seal: text\n" } on inbound by ada
+  given ReleaseForTesting on inbound by ada
+  when CompleteRun on run by kim
+  then reactions
+  then emits nothing
+}
+
+test WithoutITsNumberNothingIsReleased {
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-26T10:00 -> inbound
+  given ReleaseForTesting on inbound by ada
+  when ReleaseVersion { version <- 1  seen <- [] } on inbound by ada
+  then error "TestPolicy.NotFound"
+}
+
+/// The switch alone makes the policy exist, with no number: still nothing is released.
+test AllowingTestersIsNoNumber {
+  given SetTesterMayRelease { testerMayRelease <- true } by ida at 2026-12-26T08:00
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-26T10:00 -> inbound
+  given ReleaseForTesting on inbound by ada
+  when ReleaseVersion { version <- 1  seen <- [] } on inbound by ada
+  then error TestRunsMissing
+}
+
+test RetiringEndsTheTest {
+  from ACompletedTestRunIsCounted
+  when RetireChecklist on inbound by ada
+  then list Checklists row inbound { inTest <- false  candidateVersion <- null }
+  when StartTestRun { checklist <- inbound  reference <- "T-2"  performedBy <- "Kim" } by kim
+  then error NoVersionInTest
+}
+
+test AVersionNeedsAtLeastOneTestRun {
+  when SetRequiredTestRuns { requiredTestRuns <- 0 } by ida at 2026-12-26T08:00
+  then error TestRunsOutOfRange
+}
+
+test ARunFromBeforeTestRunsIsARealOne {
+  when upcast Run.Started from 1 { checklist <- "0193f3c2-5a00-7000-8000-000000000002"  title <- "Inbound"  checklistVersion <- 1  definition <- "{}"  reference <- "LS-1"  performedBy <- "Kim"  startedBy <- "kim"  startedAt <- "2026-12-19T10:00:00Z" }
+  then reads { test <- false }
+}
+
+test AVersionPublishedBeforeTestRunsHasNoReleaser {
+  when upcast Checklist.Published from 1 { currentVersion <- 1  definition <- "{}"  itemCount <- 1 }
+  then reads { publishedBy <- null }
 }

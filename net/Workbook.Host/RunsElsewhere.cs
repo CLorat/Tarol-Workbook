@@ -33,7 +33,7 @@ public static class RunsElsewhereEndpoint
                     return;
                 var store = http.RequestServices.GetRequiredService<IReadModels>().Store<RunsRow>();
                 var others = await RunsElsewhere.Find(store, RunsElsewhere.TenantOf(context.Tenant), run, details.Checklist.Value, ChecklistDefinition.FromJson(details.Definition),
-                    item, value, http.RequestAborted);
+                    item, value, details.Test, http.RequestAborted);
                 http.Response.Headers.CacheControl = "no-store";
                 await http.Response.WriteAsJsonAsync(others, ElsewhereJson.Default.IReadOnlyListOtherRun, cancellationToken: http.RequestAborted);
             })

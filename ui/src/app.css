@@ -15,6 +15,9 @@ body {
     --wb-success-tint: #e1ebdf;
     --wb-warning-tint: #f6ecd3;
     --wb-danger-tint: #f8e8e2;
+    /* a test run's mark: amber, with dark text (more than 7:1) */
+    --wb-test: #ffd666;
+    --wb-test-fg: #3b2a00;
 
     --t-color-bg: #ffffff;
     --t-color-bg-subtle: #f3f6fb;

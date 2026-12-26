@@ -11,6 +11,9 @@ public enum TrailAction { Started, Answered, Withdrawn, PhotoAdded, PhotoRemoved
 /// </summary>
 public sealed partial record ParsedDraft(Option<string> Definition, int ItemCount) : IValidatable;
 
+/// <summary>A completed test run, as the person who releases sees it. Its testers are everybody who did a step of it.</summary>
+public sealed partial record TestRun(Id<Run> Run, int Version, Reference Reference, PersonName PerformedBy, IReadOnlyList<string> Testers, int Deviations, DateTimeOffset CompletedAt) : IValidatable;
+
 /// <summary>
 /// What the lists' text says: whether it is valid (every value under a `# Name` heading, no name twice, no list without
 /// values), the names in their order joined with ", ", how many lists and how many values in all.

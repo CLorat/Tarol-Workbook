@@ -25,7 +25,7 @@ services:
       Tarol__Files__Links__Keys__0: ${WORKBOOK_LINK_KEY:?set WORKBOOK_LINK_KEY}
       # Staging signs every request in as this user: only behind a proxy that asks for a password
       Workbook__TestUser__User: ${WORKBOOK_TEST_USER:-test}
-      Workbook__TestUser__Roles: admin,worker
+      Workbook__TestUser__Roles: admin,worker,it
   postgres:
     image: ghcr.io/clorat/mirror/postgres:17-alpine
     restart: unless-stopped

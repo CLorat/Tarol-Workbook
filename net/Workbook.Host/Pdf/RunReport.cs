@@ -1,6 +1,7 @@
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using Workbook.Language;
 
 namespace Workbook.Hosting.Pdf;
 
@@ -76,11 +77,18 @@ public static class RunReport
         page.Size(PageSizes.A4);
         page.Margin(42);
         page.DefaultTextStyle(text => text.FontFamily("Lato").FontSize(10).LineHeight(1.25f));
+        if (content.Test)
+        {
+            page.Header().PaddingBottom(8).Background(Colors.Amber.Lighten3).Padding(5).AlignCenter()
+                .Text("TEST RUN – tries out a new version of the checklist, no record of a delivery").Bold();
+        }
         page.Content().Column(column =>
         {
             column.Spacing(4);
             column.Item().Text(content.Title).FontSize(17).Bold();
             column.Item().PaddingVertical(6).Element(box => Fields(box, content.Fields));
+            if (content.Summary is { Count: > 0 } summary)
+                column.Item().PaddingBottom(4).Element(part => Summary(part, summary));
             foreach (var section in content.Sections)
                 column.Item().Element(part => Section(part, section));
             if (content.Trail is { } trail)
@@ -114,6 +122,41 @@ public static class RunReport
                 table.Cell().PaddingVertical(1).Text(field.Value);
             }
         });
+
+    // what the checklist calculates, above the answers; a For each's times three to a row
+    private static void Summary(IContainer container, IReadOnlyList<SummaryResult> lines) => container.Column(column =>
+    {
+        column.Item().BorderBottom(0.8f).PaddingBottom(2).Text("Summary").FontSize(12).Bold();
+        foreach (var line in lines)
+        {
+            column.Item().ShowEntire().BorderBottom(0.3f).BorderColor(Rule).PaddingVertical(4).PaddingHorizontal(4).Row(row =>
+            {
+                row.RelativeItem().PaddingRight(8).Text(line.Label);
+                row.ConstantItem(AnswerWidth).Column(value =>
+                {
+                    if (line.Value is { } shown)
+                        value.Item().Text(shown).Bold();
+                    if (line.Detail is { } detail)
+                        value.Item().Text(detail).FontSize(8).FontColor(Muted);
+                });
+            });
+            foreach (var three in line.Parts.Chunk(3))
+                column.Item().ShowEntire().PaddingLeft(14).PaddingVertical(2).Row(row =>
+                {
+                    foreach (var part in three)
+                        row.RelativeItem().PaddingRight(6).Text(text =>
+                        {
+                            text.DefaultTextStyle(style => style.FontSize(9));
+                            text.Span(part.Where + ": ");
+                            text.Span(part.Value).Bold();
+                            if (part.Detail is { } why)
+                                text.Span($" ({why})").FontSize(8).FontColor(Muted);
+                        });
+                    for (var empty = three.Length; empty < 3; empty++)
+                        row.RelativeItem();
+                });
+        }
+    });
 
     private static void Section(IContainer container, ReportSection section) => container.Column(column =>
     {

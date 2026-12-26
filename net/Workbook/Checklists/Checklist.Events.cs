@@ -26,7 +26,25 @@ public partial class Checklist
     public sealed record DraftSaved(ChecklistSource Draft) : Event;
     private void On(DraftSaved e) => Draft = e.Draft;
 
-    public sealed record Published(int CurrentVersion, Option<ChecklistSource> PublishedSource, string Definition, int ItemCount, Option<DateTimeOffset> PublishedAt) : Event;
+    public sealed record TestStarted(Option<int> CandidateVersion, Option<ChecklistSource> CandidateSource, string CandidateDefinition, int CandidateItemCount, Option<DateTimeOffset> CandidateAt, Option<string> CandidateBy, int LastVersion) : Event;
+    private void On(TestStarted e)
+    {
+        CandidateVersion = e.CandidateVersion;
+        CandidateSource = e.CandidateSource;
+        CandidateDefinition = e.CandidateDefinition;
+        CandidateItemCount = e.CandidateItemCount;
+        CandidateAt = e.CandidateAt;
+        CandidateBy = e.CandidateBy;
+        LastVersion = e.LastVersion;
+        InTest = true;
+        TestRuns = [.. TestRuns.Where(t => !(t.Version != e.LastVersion))];
+    }
+
+    public sealed record TestRunNoted(Id<Run> Run, int Version, Reference Reference, PersonName PerformedBy, IReadOnlyList<string> Testers, int Deviations, DateTimeOffset CompletedAt) : Event;
+    private void On(TestRunNoted e) => TestRuns = [.. TestRuns, new TestRun(e.Run, e.Version, e.Reference, e.PerformedBy, e.Testers, e.Deviations, e.CompletedAt)];
+
+    [EventType("checklist.published", 2)]
+    public sealed record Published(int CurrentVersion, Option<ChecklistSource> PublishedSource, string Definition, int ItemCount, Option<DateTimeOffset> PublishedAt, Option<string> PublishedBy) : Event;
     private void On(Published e)
     {
         CurrentVersion = e.CurrentVersion;
@@ -34,11 +52,31 @@ public partial class Checklist
         Definition = e.Definition;
         ItemCount = e.ItemCount;
         PublishedAt = e.PublishedAt;
+        PublishedBy = e.PublishedBy;
+        LastVersion = e.CurrentVersion;
+        InTest = false;
+        CandidateVersion = default;
+        CandidateSource = default;
+        CandidateDefinition = "";
+        CandidateItemCount = 0;
+        CandidateAt = default;
+        CandidateBy = default;
         State = ChecklistState.Published;
     }
 
+    /// <summary>Retiring ends a test too: a reactivated checklist has no version in test.</summary>
     public sealed record Retired : Event;
-    private void On(Retired e) => State = ChecklistState.Retired;
+    private void On(Retired e)
+    {
+        InTest = false;
+        CandidateVersion = default;
+        CandidateSource = default;
+        CandidateDefinition = "";
+        CandidateItemCount = 0;
+        CandidateAt = default;
+        CandidateBy = default;
+        State = ChecklistState.Retired;
+    }
 
     public sealed record Reactivated : Event;
     private void On(Reactivated e) => State = ChecklistState.Published;

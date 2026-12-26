@@ -63,4 +63,14 @@ public static partial class WorkbookRules
     // a photo question at that answer key, below its most photos
     public static partial bool TakesPhoto(string definition, ItemKey item, IReadOnlyList<PhotoOf> photos) =>
         ChecklistAnswers.TakesPhoto(ChecklistDefinition.FromJson(definition), item.Value, photos.Select(p => p.Item.Value));
+
+    // the test runs (W-45): everybody in the run's trail tested, not only who started or completed it
+    public static partial IReadOnlyList<string> TestersOf(IReadOnlyList<TrailEntry> trail, string completedBy) =>
+        [.. trail.Select(t => t.By.GetValueOrDefault("")).Append(completedBy).Where(b => b.Length > 0).Distinct(StringComparer.Ordinal)];
+
+    public static partial bool Tested(IReadOnlyList<TestRun> testRuns, string person) =>
+        testRuns.Any(t => t.Testers.Contains(person, StringComparer.Ordinal));
+
+    public static partial bool SameRuns(IReadOnlyList<TestRun> testRuns, IReadOnlyList<Id<Run>> seen) =>
+        testRuns.Select(t => t.Run).ToHashSet().SetEquals(seen);
 }

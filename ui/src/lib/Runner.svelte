@@ -5,10 +5,12 @@
   nothing is. Without a network an answer, a clearing or a photo is kept on the phone and sent when the network is back
   (W-35): it shows as given, marked as waiting; what the server then refuses shows at its question. Questions an answer shows appear indented below it; a repeat's questions come once per instance, below a
   heading ("Pallet 2"); for rows the worker adds, buttons add and remove one. Changing or clearing a saved answer, taking a
-  row away and removing a photo ask for a reason first (decision W-19). A completed run shows its answers, the PDF (also
+  row away and removing a photo ask for a reason first (decision W-19). Complete first shows the report (the summary, then
+  every answer) and only its own button completes the run (W-44). A completed run shows its answers, the PDF (also
   with the changes) and the audit trail.
 -->
 <script lang="ts">
+    import { tick } from 'svelte';
     import { Button, Dialog, getMessages, Spinner, TextField } from '@clorat/tarol-design';
     import type { OutboxEntry } from '@clorat/tarol-client/outbox';
     import { action, getTarol, query } from '@clorat/tarol-svelte';
@@ -20,6 +22,7 @@
     import { getOffline } from './offline.svelte';
     import PhotoCard from './PhotoCard.svelte';
     import RunPdfLink from './RunPdfLink.svelte';
+    import RunSummary from './RunSummary.svelte';
     import TrailView from './TrailView.svelte';
     import {
         allItems,
@@ -394,12 +397,28 @@
         return text.charAt(0).toUpperCase() + text.slice(1);
     }
 
+    // the report is read before the run is completed: Complete opens it, its own button completes
+    let reviewing = $state(false);
+    let reviewTitle = $state<HTMLElement>();
+
+    async function review(open: boolean): Promise<void> {
+        reviewing = open;
+        await tick();
+        scrollTo({ top: 0 });
+        // the page changed under the button: say where the worker is now
+        reviewTitle?.focus({ preventScroll: true });
+    }
+
     async function finish(): Promise<void> {
         const result = await complete.run({ run: id as RunId });
         if (result?.ok) scrollTo({ top: 0 });
     }
 
-    function goTo(asked: { readonly key: string }): void {
+    async function goTo(asked: { readonly key: string }): Promise<void> {
+        if (reviewing) {
+            reviewing = false;
+            await tick();
+        }
         const element = document.getElementById(`item-${asked.key}`);
         element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         element?.querySelector<HTMLElement>('button, input, textarea')?.focus({ preventScroll: true });
@@ -464,6 +483,7 @@
     {@const r = run.value}
     <section class="runner">
         <header class="head">
+            {#if r.test}<p class="test">{t('run.testNotice')}</p>{/if}
             <h1>{r.title}</h1>
             <p class="meta">
                 <strong>{r.reference}</strong> · {r.performedBy}{r.customer ? ` · ${r.customer}` : ''}
@@ -509,7 +529,7 @@
                                     class="link"
                                     onclick={() => {
                                         const first = refused[0];
-                                        if (first) goTo({ key: first.item });
+                                        if (first) void goTo({ key: first.item });
                                     }}
                                 >
                                     {t('run.goTo')}
@@ -549,8 +569,13 @@
             </div>
         {/if}
         {#if closed}
+            {#if definition.summary}<RunSummary run={id as RunId} />{/if}
             <ChecklistView {definition} answers={r.answers} photos={r.photos} />
             <TrailView {definition} trail={r.trail} />
+        {:else if reviewing}
+            <h2 class="review" tabindex="-1" bind:this={reviewTitle}>{t('run.review')}</h2>
+            {#if definition.summary}<RunSummary run={id as RunId} />{/if}
+            <ChecklistView {definition} answers={r.answers} photos={r.photos} />
         {:else}
             {#each definition.sections as section, index (index)}
                 {@const asked = showingIn(definition, section, answers)}
@@ -649,7 +674,7 @@
                             class="link"
                             onclick={() => {
                                 const first = remaining.missing[0];
-                                if (first) goTo(first);
+                                if (first) void goTo(first);
                             }}
                         >
                             {t('run.goTo')}
@@ -664,7 +689,7 @@
                             class="link"
                             onclick={() => {
                                 const first = remaining.unexplained[0];
-                                if (first) goTo(first);
+                                if (first) void goTo(first);
                             }}
                         >
                             {t('run.goTo')}
@@ -681,10 +706,15 @@
                     variant="primary"
                     disabled={!ready || waiting.length > 0 || refused.length > 0}
                     loading={complete.pending}
-                    onclick={() => void finish()}
+                    onclick={() => void (reviewing ? finish() : review(true))}
                 >
-                    {t('run.complete')}
+                    {t(reviewing ? 'run.completeNow' : 'run.complete')}
                 </Button>
+                {#if reviewing}
+                    <Button variant="secondary" disabled={complete.pending} onclick={() => void review(false)}>
+                        {t('run.back')}
+                    </Button>
+                {/if}
             </footer>
         {/if}
     </section>
@@ -695,6 +725,14 @@
 {/if}
 
 <style>
+    .test {
+        margin: 0 0 0.25rem;
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+        background: var(--wb-test);
+        color: var(--wb-test-fg);
+        font-weight: 700;
+    }
     .runner {
         max-width: 42rem;
         margin: 0 auto;
@@ -818,6 +856,10 @@
     }
     .finish p {
         margin: 0;
+    }
+    .review {
+        margin: 0;
+        font-size: 1.15rem;
     }
     .error {
         color: var(--t-color-danger);
