@@ -10,7 +10,8 @@ checklist is kept and can be downloaded as a PDF.
   *Edit the checklist text*. Write it in the [checklist language](docs/checklist-language.md), check the preview and the
   mistakes, then *Save draft* and *Release for testing*. Once enough test runs are
   completed (IT sets the number under *Test runs needed*), somebody who took part in none of them releases the version
-  (IT can allow a tester to do it). Runs keep the version they started on.
+  (IT can allow a tester to do it), confirmed with a second factor or a code by e-mail. Runs keep the version they started on.
+* **IT**: *Test runs needed*, and *Technical settings*: the mail server for the codes, how long people's names are kept.
 * **Everyone**: *Filled-in checklists* lists the runs (open, completed), with their deviations and the PDF.
 
 ```text

@@ -11,7 +11,7 @@ development VM beside Tarol Atlas. The private repository **CLorat/tarol-deploy*
 its `README.md`): CI here publishes the tested image as `tarol-workbook:sha-<commit>` and `:main`, and tarol-deploy runs
 `:main` by digest, deploying a new one within the hour (by hand at once). It dumps the database before every upgrade (the
 last 10 kept on the VM), fails the deploy when the store holds fewer events than before, resets only by hand after a
-backup, and rolls back by tag. The test user is `test` with both roles; who filled in a checklist is the name typed when
+backup, and rolls back by tag. The test user is `test`; it needs the roles `admin,worker,it` (W-45, W-47), set in tarol-deploy, and counts as signed in with a second factor. Who filled in a checklist is the name typed when
 starting it.
 
 Until W-13 this repository deployed itself (`deploy/staging`, `deploy.yml`; in git's history) to check.lorat.eu on Atlas's

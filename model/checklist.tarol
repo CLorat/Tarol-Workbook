@@ -189,6 +189,7 @@ command ReleaseVersion on Checklist {
   version: Int
   seen: List<Run>
   label en "Release"
+  signIn within 5 min with hwk, mfa, email
   reads TestPolicy
   transitions Draft, Published -> Published
   guard current: inTest and lastVersion == input.version raises NotInTest

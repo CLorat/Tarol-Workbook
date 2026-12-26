@@ -23,6 +23,13 @@ export type TestPolicyId = Id<'TestPolicy'>;
 export type ValueListsId = Id<'ValueLists'>;
 
 const enc = encodeURIComponent;
+/** The query string of a change (the admin entry takes `tenant` there). */
+const qs = (q: Readonly<Record<string, QueryValue>>): string => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null) p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : '';
+};
 
 export interface AddPhoto {
   run: IdOfRun;
@@ -129,6 +136,22 @@ export interface CreateChecklist {
 
 export type CustomerName = string;
 
+export interface DeadLetterPageView {
+  items: DeadLetterView[];
+  next: number | null;
+}
+
+export interface DeadLetterView {
+  id: number;
+  kind: string;
+  name: string;
+  tenant: string | null;
+  subject: string;
+  attempts: number;
+  error: string | null;
+  deadAt: string;
+}
+
 export interface DescribeChecklist {
   customer: CustomerName | null;
   description: Description | null;
@@ -227,9 +250,22 @@ export interface PreviewChecklist {
   source: ChecklistSource;
 }
 
+export interface ProjectionVersion {
+  name: string;
+  version: number;
+  state: string;
+  rows: number;
+  bytes: number;
+  superseded: boolean;
+}
+
 export type ReactivateChecklist = object;
 
 export type Reason = string;
+
+export interface RedriveView {
+  redriven: number;
+}
 
 export type Reference = string;
 
@@ -348,6 +384,26 @@ export interface SetRequiredTestRuns {
 
 export interface SetTesterMayRelease {
   testerMayRelease: boolean;
+}
+
+export interface SettingView {
+  key: string;
+  group: string;
+  kind: string;
+  value: string | null;
+  default: string | null;
+  isSet: boolean;
+  locked: boolean;
+  testable: boolean;
+  min: number | null;
+  max: number | null;
+  zeroTurnsOff: boolean;
+  changedBy: string | null;
+  changedAt: string | null;
+}
+
+export interface SettingsChange {
+  values: Record<string, string>;
 }
 
 export interface Split {
@@ -733,8 +789,77 @@ export type StartTestRunInput = StartTestRun;
 /** The codes SummarizeRun answers with, as the backend declares them (x-tarol-errors). */
 export type SummarizeRunCode = "Auth.Forbidden" | "Run.NotFound";
 
+/** The codes TarolAdminChangeSettings answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminChangeSettingsCode = "Admin.Query" | "Settings.Unknown" | "Settings.Value" | "Settings.Locked" | "Settings.SecretAgain" | "Settings.NoKeyStore" | "Auth.Forbidden";
+
+/** The input of TarolAdminChangeSettings. */
+export type TarolAdminChangeSettingsInput = SettingsChange;
+
+/** The codes TarolAdminDeadLetters answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminDeadLettersCode = "Admin.Query" | "Admin.Kind" | "Auth.Forbidden";
+
+/** The query-string parameters of TarolAdminDeadLetters. */
+export type TarolAdminDeadLettersQuery = {
+  /** The next of the previous page */
+  readonly after?: number | undefined;
+  /** At most 200 */
+  readonly limit?: number | undefined;
+  /** Only this tenant's */
+  readonly tenant?: string | undefined;
+  /** Only this reaction, job or subscription */
+  readonly name?: string | undefined;
+};
+
+/** The codes TarolAdminDiscard answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminDiscardCode = "Admin.Kind" | "Admin.NotFound" | "Auth.Forbidden";
+
+/** The input of TarolAdminDiscard. */
+export type TarolAdminDiscardInput = { readonly kind: string; readonly id: number };
+
+/** The codes TarolAdminDropProjection answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminDropProjectionCode = "Projection.Drop" | "Auth.Forbidden";
+
+/** The input of TarolAdminDropProjection. */
+export type TarolAdminDropProjectionInput = { readonly name: string; readonly version: number };
+
+/** The codes TarolAdminKinds answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminKindsCode = "Auth.Forbidden";
+
+/** The codes TarolAdminProjections answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminProjectionsCode = "Auth.Forbidden";
+
+/** The codes TarolAdminRedrive answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminRedriveCode = "Admin.Kind" | "Admin.NotFound" | "Auth.Forbidden";
+
+/** The input of TarolAdminRedrive. */
+export type TarolAdminRedriveInput = { readonly kind: string; readonly id: number };
+
+/** The codes TarolAdminRedriveMany answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminRedriveManyCode = "Admin.Query" | "Admin.Kind" | "Auth.Forbidden";
+
+/** The input of TarolAdminRedriveMany. */
+export type TarolAdminRedriveManyInput = { readonly kind: string } & { readonly tenant?: string | undefined; readonly name?: string | undefined; readonly max?: number | undefined };
+
+/** The codes TarolAdminSettings answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminSettingsCode = "Auth.Forbidden";
+
+/** The codes TarolAdminTestSettings answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminTestSettingsCode = "Settings.Unknown" | "Settings.Test" | "Auth.Forbidden";
+
+/** The input of TarolAdminTestSettings. */
+export type TarolAdminTestSettingsInput = { readonly group?: string | undefined };
+
 /** The codes TarolMe answers with, as the backend declares them (x-tarol-errors). */
 export type TarolMeCode = "Auth.Tenant" | "Auth.Subject" | "Auth.Required";
+
+/** The codes TarolUsers answers with, as the backend declares them (x-tarol-errors). */
+export type TarolUsersCode = "Auth.Tenant" | "Auth.Subject" | "Auth.Required";
+
+/** The query-string parameters of TarolUsers. */
+export type TarolUsersQuery = {
+  /** The user ids (each an Actor.User id, the identity provider's subject) */
+  readonly id?: readonly string[] | undefined;
+};
 
 /** The codes TestPolicyView answers with, as the backend declares them (x-tarol-errors). */
 export type TestPolicyViewCode = "Auth.Forbidden" | "Tenant.Required" | "TestPolicy.NotFound";
@@ -1672,8 +1797,30 @@ export const requests = {
   startTestRun: (body: StartTestRunInput): ChangeRequest<Created<RunId>> => ({ method: 'POST', path: `/api/runs/test`, body }),
   /** GET /api/runs/{run}/summary */
   summarizeRun: ({ run }: { readonly run: RunId }): ReadRequest => ({ path: `/api/runs/${enc(run)}/summary` }),
+  /** PUT /api/admin/settings */
+  tarolAdminChangeSettings: (body: TarolAdminChangeSettingsInput): ChangeRequest => ({ method: 'PUT', path: `/api/admin/settings`, body }),
+  /** GET /api/admin/dead/{kind} */
+  tarolAdminDeadLetters: ({ kind }: { readonly kind: string }, query: TarolAdminDeadLettersQuery = {}): ReadRequest => ({ path: `/api/admin/dead/${enc(kind)}`, query }),
+  /** DELETE /api/admin/dead/{kind}/{id} */
+  tarolAdminDiscard: ({ kind, id }: TarolAdminDiscardInput): ChangeRequest => ({ method: 'DELETE', path: `/api/admin/dead/${enc(kind)}/${enc(String(id))}` }),
+  /** DELETE /api/admin/projections/{name}/{version} */
+  tarolAdminDropProjection: ({ name, version }: TarolAdminDropProjectionInput): ChangeRequest => ({ method: 'DELETE', path: `/api/admin/projections/${enc(name)}/${enc(String(version))}` }),
+  /** GET /api/admin/dead */
+  tarolAdminKinds: (): ReadRequest => ({ path: `/api/admin/dead` }),
+  /** GET /api/admin/projections */
+  tarolAdminProjections: (): ReadRequest => ({ path: `/api/admin/projections` }),
+  /** POST /api/admin/dead/{kind}/{id}/redrive */
+  tarolAdminRedrive: ({ kind, id }: TarolAdminRedriveInput): ChangeRequest => ({ method: 'POST', path: `/api/admin/dead/${enc(kind)}/${enc(String(id))}/redrive` }),
+  /** POST /api/admin/dead/{kind}/redrive */
+  tarolAdminRedriveMany: ({ kind, tenant, name, max }: TarolAdminRedriveManyInput): ChangeRequest<RedriveView> => ({ method: 'POST', path: `/api/admin/dead/${enc(kind)}/redrive` + qs({ tenant, name, max }) }),
+  /** GET /api/admin/settings */
+  tarolAdminSettings: (): ReadRequest => ({ path: `/api/admin/settings` }),
+  /** POST /api/admin/settings/test */
+  tarolAdminTestSettings: ({ group }: TarolAdminTestSettingsInput): ChangeRequest => ({ method: 'POST', path: `/api/admin/settings/test` + qs({ group }) }),
   /** GET /api/me */
   tarolMe: (): ReadRequest => ({ path: `/api/me` }),
+  /** GET /api/users */
+  tarolUsers: (query: TarolUsersQuery = {}): ReadRequest => ({ path: `/api/users`, query }),
   /** GET /api/test-policies */
   testPolicyView: (): ReadRequest => ({ path: `/api/test-policies` }),
   /** GET /api/value-lists */
@@ -1754,6 +1901,9 @@ export const rules = {
     "reference": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
     "performedBy": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
   },
+  tarolAdminChangeSettings: {
+    "values": [{"rule":"Required","code":"Required"}],
+  },
 } as const;
 
 /** The bounds of each read's query values (minItems, maxItems, minimum, maximum), e.g. `changeHistory(…, { limits: limits.tarolAudit })`. */
@@ -1761,6 +1911,7 @@ export const limits = {
   checklists: { facets: { maxItems: 8 } },
   runPhotos: { facets: { maxItems: 8 } },
   runs: { facets: { maxItems: 8 } },
+  tarolUsers: { id: { maxItems: 100 } },
 } as const;
 
 /** The codes each operation answers with (x-tarol-errors), e.g. to check that a message catalogue has them all. */
@@ -1797,7 +1948,18 @@ export const errors = {
   startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   startTestRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ListMissing", "Run.NoVersionInTest", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   summarizeRun: ["Auth.Forbidden", "Run.NotFound"],
+  tarolAdminChangeSettings: ["Admin.Query", "Settings.Unknown", "Settings.Value", "Settings.Locked", "Settings.SecretAgain", "Settings.NoKeyStore", "Auth.Forbidden"],
+  tarolAdminDeadLetters: ["Admin.Query", "Admin.Kind", "Auth.Forbidden"],
+  tarolAdminDiscard: ["Admin.Kind", "Admin.NotFound", "Auth.Forbidden"],
+  tarolAdminDropProjection: ["Projection.Drop", "Auth.Forbidden"],
+  tarolAdminKinds: ["Auth.Forbidden"],
+  tarolAdminProjections: ["Auth.Forbidden"],
+  tarolAdminRedrive: ["Admin.Kind", "Admin.NotFound", "Auth.Forbidden"],
+  tarolAdminRedriveMany: ["Admin.Query", "Admin.Kind", "Auth.Forbidden"],
+  tarolAdminSettings: ["Auth.Forbidden"],
+  tarolAdminTestSettings: ["Settings.Unknown", "Settings.Test", "Auth.Forbidden"],
   tarolMe: ["Auth.Tenant", "Auth.Subject", "Auth.Required"],
+  tarolUsers: ["Auth.Tenant", "Auth.Subject", "Auth.Required"],
   testPolicyView: ["Auth.Forbidden", "Tenant.Required", "TestPolicy.NotFound"],
   valueListsView: ["Auth.Forbidden", "Tenant.Required", "ValueLists.NotFound"],
 } as const;
@@ -1866,6 +2028,24 @@ export function tarol(client: TarolClient) {
       /** POST /api/runs/test */
       startTestRun: (input: StartTestRunInput, options?: ChangeOptions): Promise<Result<Created<RunId>, StartTestRunCode>> =>
         client.change<Created<RunId>>(requests.startTestRun(input), options) as Promise<Result<Created<RunId>, StartTestRunCode>>,
+      /** PUT /api/admin/settings */
+      tarolAdminChangeSettings: (input: TarolAdminChangeSettingsInput, options?: ChangeOptions): Promise<Result<undefined, TarolAdminChangeSettingsCode>> =>
+        client.change(requests.tarolAdminChangeSettings(input), options) as Promise<Result<undefined, TarolAdminChangeSettingsCode>>,
+      /** DELETE /api/admin/dead/{kind}/{id} */
+      tarolAdminDiscard: (input: TarolAdminDiscardInput, options?: ChangeOptions): Promise<Result<undefined, TarolAdminDiscardCode>> =>
+        client.change(requests.tarolAdminDiscard(input), options) as Promise<Result<undefined, TarolAdminDiscardCode>>,
+      /** DELETE /api/admin/projections/{name}/{version} */
+      tarolAdminDropProjection: (input: TarolAdminDropProjectionInput, options?: ChangeOptions): Promise<Result<undefined, TarolAdminDropProjectionCode>> =>
+        client.change(requests.tarolAdminDropProjection(input), options) as Promise<Result<undefined, TarolAdminDropProjectionCode>>,
+      /** POST /api/admin/dead/{kind}/{id}/redrive */
+      tarolAdminRedrive: (input: TarolAdminRedriveInput, options?: ChangeOptions): Promise<Result<undefined, TarolAdminRedriveCode>> =>
+        client.change(requests.tarolAdminRedrive(input), options) as Promise<Result<undefined, TarolAdminRedriveCode>>,
+      /** POST /api/admin/dead/{kind}/redrive */
+      tarolAdminRedriveMany: (input: TarolAdminRedriveManyInput, options?: ChangeOptions): Promise<Result<RedriveView, TarolAdminRedriveManyCode>> =>
+        client.change<RedriveView>(requests.tarolAdminRedriveMany(input), options) as Promise<Result<RedriveView, TarolAdminRedriveManyCode>>,
+      /** POST /api/admin/settings/test */
+      tarolAdminTestSettings: (input: TarolAdminTestSettingsInput, options?: ChangeOptions): Promise<Result<undefined, TarolAdminTestSettingsCode>> =>
+        client.change(requests.tarolAdminTestSettings(input), options) as Promise<Result<undefined, TarolAdminTestSettingsCode>>,
     },
     queries: {
       /** GET /api/checklists/{checklist} */
@@ -1908,6 +2088,26 @@ export function tarol(client: TarolClient) {
         const r = requests.summarizeRun(p);
         return client.read<RunSummary>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<RunSummary, SummarizeRunCode>>;
       },
+      /** GET /api/admin/dead/{kind} */
+      tarolAdminDeadLetters: (p: { readonly kind: string }, query?: TarolAdminDeadLettersQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<DeadLetterPageView, TarolAdminDeadLettersCode>> => {
+        const r = requests.tarolAdminDeadLetters(p, query);
+        return client.read<DeadLetterPageView>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<DeadLetterPageView, TarolAdminDeadLettersCode>>;
+      },
+      /** GET /api/admin/dead */
+      tarolAdminKinds: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<string[], TarolAdminKindsCode>> => {
+        const r = requests.tarolAdminKinds();
+        return client.read<string[]>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<string[], TarolAdminKindsCode>>;
+      },
+      /** GET /api/admin/projections */
+      tarolAdminProjections: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<ProjectionVersion[], TarolAdminProjectionsCode>> => {
+        const r = requests.tarolAdminProjections();
+        return client.read<ProjectionVersion[]>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<ProjectionVersion[], TarolAdminProjectionsCode>>;
+      },
+      /** GET /api/admin/settings */
+      tarolAdminSettings: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<SettingView[], TarolAdminSettingsCode>> => {
+        const r = requests.tarolAdminSettings();
+        return client.read<SettingView[]>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<SettingView[], TarolAdminSettingsCode>>;
+      },
       /** GET /api/me */
       tarolMe: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<{
   /** The subject claim */
@@ -1942,6 +2142,56 @@ export function tarol(client: TarolClient) {
   tenant: string | null;
   roles: string[];
 }, TarolMeCode>>;
+      },
+      /** GET /api/users */
+      tarolUsers: (query?: TarolUsersQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<{
+  items: {
+  /** The user id, as asked */
+  id: string;
+  /** The name to show */
+  name: string;
+  /** The name they sign in with; only for callers of the application's profile policy */
+  userName?: string;
+  /** The e-mail address; only for callers of the application's profile policy */
+  email?: string;
+  /** The first name; only for callers of the application's profile policy */
+  firstName?: string;
+  /** The last name; only for callers of the application's profile policy */
+  lastName?: string;
+}[];
+}, TarolUsersCode>> => {
+        const r = requests.tarolUsers(query);
+        return client.read<{
+  items: {
+  /** The user id, as asked */
+  id: string;
+  /** The name to show */
+  name: string;
+  /** The name they sign in with; only for callers of the application's profile policy */
+  userName?: string;
+  /** The e-mail address; only for callers of the application's profile policy */
+  email?: string;
+  /** The first name; only for callers of the application's profile policy */
+  firstName?: string;
+  /** The last name; only for callers of the application's profile policy */
+  lastName?: string;
+}[];
+}>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<{
+  items: {
+  /** The user id, as asked */
+  id: string;
+  /** The name to show */
+  name: string;
+  /** The name they sign in with; only for callers of the application's profile policy */
+  userName?: string;
+  /** The e-mail address; only for callers of the application's profile policy */
+  email?: string;
+  /** The first name; only for callers of the application's profile policy */
+  firstName?: string;
+  /** The last name; only for callers of the application's profile policy */
+  lastName?: string;
+}[];
+}, TarolUsersCode>>;
       },
       /** GET /api/test-policies */
       testPolicyView: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<TestPolicyView, TestPolicyViewCode>> => {

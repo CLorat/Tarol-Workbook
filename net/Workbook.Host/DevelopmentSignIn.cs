@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
@@ -20,7 +21,19 @@ public sealed class DevelopmentSignInOptions : AuthenticationSchemeOptions
     /// <summary>The tenant claim (a Guid).</summary>
     public string Tenant { get; set; } = DefaultTenant;
 
-    /// <summary>Whether the headers <c>X-Dev-Roles</c> and <c>X-Dev-User</c> may ask for other roles and another person: in Development only, never in Staging (set by
+    /// <summary>
+    /// How the user signed in (<c>amr</c>), comma-separated; default <c>mfa</c>, as a release asks for a second factor (W-47) and nobody really
+    /// signs in here. Empty: only a code by e-mail helps.
+    /// </summary>
+    public string Factors { get; set; } = "mfa";
+
+    /// <summary>The user's name (<c>name</c>); none: people see the id.</summary>
+    public string? Name { get; set; }
+
+    /// <summary>The user's e-mail address (<c>email</c>), where a code goes; none: no code can be sent.</summary>
+    public string? Email { get; set; }
+
+    /// <summary>Whether the headers <c>X-Dev-*</c> (<see cref="DevelopmentSignIn" />) may ask for other roles and another person: in Development only, never in Staging (set by
     /// <see cref="WorkbookSignIn" />, not by configuration).</summary>
     public bool RolesHeader { get; set; }
 }
@@ -28,8 +41,8 @@ public sealed class DevelopmentSignInOptions : AuthenticationSchemeOptions
 /// <summary>
 /// Signs every request in as the configured user, so the app runs without an identity provider: in Development, where a request
 /// may ask for other roles with the header <c>X-Dev-Roles</c> (a worker's screenshots use it) and be another person with
-/// <c>X-Dev-User</c> (who tested a version can't release it, W-45), and in Staging as a fixed test
-/// user without those headers (<see cref="WorkbookSignIn" />). Never registered in any other environment.
+/// <c>X-Dev-User</c> (who tested a version can't release it, W-45), with <c>X-Dev-Name</c>, <c>X-Dev-Email</c> and <c>X-Dev-Factors</c>
+/// (<c>none</c>: without a second factor); and in Staging as a fixed test user without those headers (<see cref="WorkbookSignIn" />). Never registered in any other environment.
 /// </summary>
 public sealed class DevelopmentSignIn(IOptionsMonitor<DevelopmentSignInOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<DevelopmentSignInOptions>(options, logger, encoder)
@@ -40,11 +53,26 @@ public sealed class DevelopmentSignIn(IOptionsMonitor<DevelopmentSignInOptions> 
     /// <inheritdoc />
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var roles = Options.RolesHeader && Request.Headers["X-Dev-Roles"].ToString() is { Length: > 0 } asked ? asked : Options.Roles;
-        var user = Options.RolesHeader && Request.Headers["X-Dev-User"].ToString() is { Length: > 0 } other ? other : Options.User;
-        var claims = new List<Claim> { new("sub", user), new("tenant", Options.Tenant) };
-        claims.AddRange(roles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(r => new Claim("role", r)));
+        var roles = Asked("X-Dev-Roles") ?? Options.Roles;
+        var factors = Asked("X-Dev-Factors") ?? Options.Factors;
+        var claims = new List<Claim>
+        {
+            new("sub", Asked("X-Dev-User") ?? Options.User),
+            new("tenant", Options.Tenant),
+            // every request is a sign-in of its own
+            new("auth_time", TimeProvider.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)),
+        };
+        claims.AddRange(Parts(factors).Where(f => f != "none").Select(f => new Claim("amr", f)));
+        if ((Asked("X-Dev-Name") ?? Options.Name) is { Length: > 0 } name)
+            claims.Add(new("name", name));
+        if ((Asked("X-Dev-Email") ?? Options.Email) is { Length: > 0 } email)
+            claims.Add(new("email", email));
+        claims.AddRange(Parts(roles).Select(r => new Claim("role", r)));
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName, "sub", "role"));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));
     }
+
+    private string? Asked(string header) => Options.RolesHeader && Request.Headers[header].ToString() is { Length: > 0 } asked ? asked : null;
+
+    private static string[] Parts(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }

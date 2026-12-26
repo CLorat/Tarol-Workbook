@@ -16,6 +16,9 @@
         lists: 'M5 6h.01M5 12h.01M5 18h.01M9 6h10M9 12h10M9 18h10',
         // a flask: the test runs IT asks for
         test: 'M9 3h6M10 3v6l-5 9.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9',
+        // two sliders: the technical settings
+        settings:
+            'M4 8h8M18 8h2M4 16h2M12 16h8M15 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5zM9 13.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5z',
         // an arrow out of a door, and into one
         signout: 'M14 4H5v16h9M10 12h10M16.5 8.5L20 12l-3.5 3.5',
         signin: 'M10 4h9v16h-9M4 12h10M10.5 8.5L14 12l-3.5 3.5',

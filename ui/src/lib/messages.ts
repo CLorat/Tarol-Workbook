@@ -18,7 +18,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'signin.expired': 'Your sign-in has expired. Sign in again to go on.',
     'signin.ended': 'Your sign-in has expired.',
     'signin.noRole':
-        'Your account has no Workbook role. Ask the Workbook administrator for the role worker (to fill in checklists), admin (to write them) or it (to set the test runs), then sign in again.',
+        'Your account has no Workbook role. Ask the Workbook administrator for the role worker (to fill in checklists), admin (to write them) or it (to set the test runs and the technical settings), then sign in again.',
     'signin.error.access_denied':
         'Microsoft did not sign you in to Workbook: the sign-in was cancelled, or your account is not allowed to use Workbook. If it should be, ask the Workbook administrator for the role worker or admin.',
     'signin.error.consent_required':
@@ -79,7 +79,12 @@ export const appEn: Readonly<Record<string, string>> = {
     'release.by': '{name}, {when}',
     'release.deviations': '{count} deviations',
     'release.go': 'Release version {version}',
+    'release.signIn':
+        'A release needs a sign-in with a second factor from the last five minutes. Without one, confirm it with a code by e-mail.',
     'release.done': 'Version {version} is released: workers fill it in from now on.',
+    'settings.title': 'Technical settings',
+    'settings.intro':
+        'The mail server that sends the codes for a release, how long people’s names and addresses are kept after their last visit, and work that got stuck.',
     'policy.title': 'Test runs needed',
     'policy.intro': 'Every new version of a checklist is tried out before workers get it.',
     'policy.missing': 'Not set yet: until it is, no version can be released.',

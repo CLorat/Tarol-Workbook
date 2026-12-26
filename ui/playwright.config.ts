@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 
 // End-to-end tests on the real backend: Workbook.Host on the in-memory store, seeded with seed/checklists.json (the seed runs
 // before the host listens, so /api/me answering means the data is in), and the built app (`vite preview`, which proxies /api
-// to the host). The host's AI is e2e/fake-ai.ts, a stand-in on loopback. PW_CHROMIUM points at a preinstalled Chromium where this Playwright version's browsers are not installed.
+// to the host). The host's AI is e2e/fake-ai.ts, a stand-in on loopback, as is
+// the mail server e2e/fake-mail.ts, which a test sets in the app as IT does. PW_CHROMIUM points at a preinstalled Chromium where this Playwright version's browsers are not installed.
 const executablePath = process.env['PW_CHROMIUM'];
 
 export default defineConfig({
@@ -24,6 +25,11 @@ export default defineConfig({
         {
             command: 'node --experimental-strip-types --no-warnings e2e/fake-ai.ts',
             port: 5099,
+            reuseExistingServer: false,
+        },
+        {
+            command: 'node --experimental-strip-types --no-warnings e2e/fake-mail.ts',
+            port: 5026,
             reuseExistingServer: false,
         },
         {

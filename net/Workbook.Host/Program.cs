@@ -32,10 +32,11 @@ var tarol = builder.Services.AddTarol(Workbook.GeneratedModule.Module.With(new S
     .AddEndpoints(o => o.MaxBody = WorkbookLimits.MaxBody)
     // /health/live, /health/ready and /health/tarol (MapTarolHealth), after the store and the other parts, as it reads them
     .AddOperations()
+    // who a recorded user id is, codes by e-mail for a release, and what IT sets while Workbook runs (WorkbookPeople)
+    .AddWorkbookPeople()
     // Entra ID where Workbook:EntraId is configured (W-41), else by environment; after AddEndpoints, whose actor rule it sets
     .AddWorkbookSignIn(builder.Environment, builder.Configuration);
 builder.Services.AddWorkbookMcp(builder.Environment, builder.Configuration);
-builder.Services.AddAuthorization();
 builder.Services.AddChecklistAi(builder.Configuration);
 // the operations' PDF: QuestPDF stays in the host (W-30)
 builder.Services.AddSingleton<IRunReport, RunPdf>();
@@ -50,10 +51,13 @@ if (Directory.Exists(app.Environment.WebRootPath))
     app.UseStaticFiles();
 }
 app.UseAuthentication();
+app.UseTarolUserNames();
+app.UseTarolSignInCodes();
 app.UseAuthorization();
 app.MapOpenApi();
 app.MapModules();
 app.MapTarolMe("/api/me");
+app.MapWorkbookPeople();
 // anonymous: how the app signs in, read before anyone has (W-42)
 app.MapWorkbookSignIn();
 // anonymous whatever the sign-in, so the image's health check passes in Production too (W-34); the host listens only once

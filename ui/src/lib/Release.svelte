@@ -2,12 +2,15 @@
   @component
   A version in test and its release (W-45): how many test runs are completed and how many IT asks for, each test run with its
   summary and every answer, and Release once there are enough. The server decides: somebody who did a step of a test run is
-  refused unless IT allows it (W-46), and so is a release that doesn't name every completed test run, as this page shows them.
+  refused unless IT allows it (W-46), and so is a release that doesn't name every completed test run, as this page shows them. It also
+  asks for a sign-in of the last minutes with a second factor (W-47): ChangeForm offers to sign in again, or a code by e-mail.
 -->
 <script lang="ts">
+    import { ChangeForm } from '@clorat/tarol-components';
     import { Button, getMessages, getToasts, Spinner } from '@clorat/tarol-design';
-    import { action, query } from '@clorat/tarol-svelte';
-    import { requests, type ChecklistDetails, type ChecklistId, type TestPolicyView } from './api';
+    import { changeForm, query } from '@clorat/tarol-svelte';
+    import { requests, type ChecklistDetails, type ChecklistId, type RunId, type TestPolicyView } from './api';
+    import { untrack } from 'svelte';
     import TestRunCard from './TestRunCard.svelte';
 
     const { id, subject }: { id: string; subject: string | null } = $props();
@@ -17,22 +20,33 @@
 
     const details = query<ChecklistDetails>(() => requests.checklistDetails({ checklist }));
     const policy = query<TestPolicyView>(() => requests.testPolicyView());
-    const release = action(requests.releaseVersion);
-
     const required = $derived(policy.value?.requiredTestRuns ?? 0);
     const runs = $derived(details.value?.testRuns ?? []);
     const enough = $derived(required > 0 && runs.length >= required);
     const tested = $derived(subject !== null && runs.some((r) => r.testers.includes(subject)));
     const barred = $derived(tested && policy.value?.testerMayRelease !== true);
 
-    async function go(version: number): Promise<void> {
-        const result = await release.run({ checklist, version, seen: runs.map((r) => r.run) });
-        await details.refresh();
-        if (result?.ok) {
-            toasts.show(t('release.done', { version }), { kind: 'success' });
-            location.hash = `#/checklists/${id}`;
-        }
-    }
+    // what is released is what this page shows: its version and the test runs on it
+    // svelte-ignore state_referenced_locally
+    const release = changeForm(
+        requests.releaseVersion,
+        { checklist, version: 0, seen: [] as RunId[] },
+        {
+            awaitRevalidation: true,
+            onSuccess: () => {
+                toasts.show(t('release.done', { version: release.values.version }), { kind: 'success' });
+                location.hash = `#/checklists/${id}`;
+            },
+        },
+    );
+    $effect(() => {
+        release.values.version = details.value?.lastVersion ?? 0;
+        release.values.seen = runs.map((r) => r.run);
+    });
+    // refused, though the page offered it: somebody else was faster, or another test run was completed; show what is there now
+    $effect(() => {
+        if (release.formError && !release.signIn && !release.signInCode) void untrack(() => details.refresh());
+    });
 </script>
 
 {#if details.value && policy.ready}
@@ -58,16 +72,13 @@
             {#if runs.length === 0}<p>{t('release.none')}</p>{/if}
             {#each runs as run (run.run)}<TestRunCard {run} />{/each}
             {#if barred}<p class="notice" role="note">{t('Checklist.TesterReleases')}</p>{/if}
-            {#if release.code}<p class="error" role="alert">
-                    {release.code === 'TestPolicy.NotFound'
-                        ? t('release.noPolicy', { count: runs.length })
-                        : t(release.code)}
-                </p>{/if}
-            <div>
-                <Button disabled={!enough || barred} loading={release.pending} onclick={() => void go(version)}>
-                    {t('release.go', { version })}
-                </Button>
-            </div>
+            {#if enough && !barred}
+                <ChangeForm form={release} submitLabel={t('release.go', { version })}>
+                    <p class="meta">{t('release.signIn')}</p>
+                </ChangeForm>
+            {:else}
+                <div><Button disabled>{t('release.go', { version })}</Button></div>
+            {/if}
         {/if}
     </section>
 {:else if details.violation}
@@ -104,8 +115,5 @@
         padding: 0.75rem 1rem;
         border: 1px solid var(--t-color-border);
         border-radius: 8px;
-    }
-    .error {
-        color: var(--t-color-danger);
     }
 </style>

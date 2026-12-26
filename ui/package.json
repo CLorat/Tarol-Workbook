@@ -24,15 +24,16 @@
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
-    "@clorat/tarol-client": "0.8.0-beta.10",
-    "@clorat/tarol-components": "0.8.0-beta.10",
-    "@clorat/tarol-design": "0.8.0-beta.10",
-    "@clorat/tarol-oidc": "0.8.0-beta.10",
-    "@clorat/tarol-svelte": "0.8.0-beta.10"
+    "@clorat/tarol-admin": "0.8.0-beta.13",
+    "@clorat/tarol-client": "0.8.0-beta.13",
+    "@clorat/tarol-components": "0.8.0-beta.13",
+    "@clorat/tarol-design": "0.8.0-beta.13",
+    "@clorat/tarol-oidc": "0.8.0-beta.13",
+    "@clorat/tarol-svelte": "0.8.0-beta.13"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@clorat/tarol-codegen": "0.8.0-beta.10",
+    "@clorat/tarol-codegen": "0.8.0-beta.13",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@sveltejs/vite-plugin-svelte": "7.3.2",

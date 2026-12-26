@@ -84,7 +84,8 @@ public interface IRunReport
 /// <param name="reader">Reads the photos.</param>
 /// <param name="files">Opens the photos' files.</param>
 /// <param name="readModels">The runs read model, for the other runs.</param>
-public sealed partial class PrintRunOperation(IRunReport report, IAggregateReader reader, IFileStore files, IReadModels readModels)
+/// <param name="people">Names the users of the answers and the trail.</param>
+public sealed partial class PrintRunOperation(IRunReport report, IAggregateReader reader, IFileStore files, IReadModels readModels, IUserNames people)
 {
     /// <inheritdoc />
     public async partial Task<Result<FileAnswer>> Run(PrintRun input, ChangeContext context, CancellationToken cancellationToken)
@@ -93,7 +94,21 @@ public sealed partial class PrintRunOperation(IRunReport report, IAggregateReade
         var run = RunDetails.From(context.Read<Run>());
         var photos = await Photos(run, context, cancellationToken);
         var elsewhere = await RunsElsewhere.Of(readModels, context.Operation, run, cancellationToken);
-        return new FileAnswer(report.Write(run, photos, input.Trail, elsewhere), FileName(run, input.Trail));
+        return new FileAnswer(report.Write(await Named(run, context, cancellationToken), photos, input.Trail, elsewhere), FileName(run, input.Trail));
+    }
+
+    // the people's names instead of their ids, where the users directory knows them (W-47): forgotten since, it is the id again
+    private async Task<RunDetails> Named(RunDetails run, ChangeContext context, CancellationToken cancellationToken)
+    {
+        string[] ids = [.. run.Trail.Select(t => t.By.GetValueOrDefault("")).Concat(run.Answers.Select(a => a.By)).Where(id => id.Length > 0).Distinct(StringComparer.Ordinal)];
+        if (ids.Length == 0)
+            return run;
+        var names = (await people.Find(context.Operation.Tenant, ids, cancellationToken)).ToDictionary(n => n.Id, n => n.Name, StringComparer.Ordinal);
+        return run with
+        {
+            Answers = [.. run.Answers.Select(a => a with { By = names.GetValueOrDefault(a.By, a.By) })],
+            Trail = [.. run.Trail.Select(t => t with { By = t.By.Map(by => names.GetValueOrDefault(by, by)) })],
+        };
     }
 
     // the run's photos, read and decrypted for the caller's tenant: reading the run was allowed, and its photos are part of it

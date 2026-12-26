@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
     import { createClient, type TokenProvider } from '@clorat/tarol-client';
-    import { ScreenApp } from '@clorat/tarol-components';
+    import { ScreenApp, usersFrom } from '@clorat/tarol-components';
     import { getMessages } from '@clorat/tarol-design';
     import { query, setTarol } from '@clorat/tarol-svelte';
     import { requests, rules, shapes, type Answer, type RunId } from './lib/api';
@@ -22,6 +22,7 @@
     import { access, type Account } from './lib/signin';
     import SignInPage from './lib/SignInPage.svelte';
     import Start from './lib/Start.svelte';
+    import TechnicalSettings from './lib/TechnicalSettings.svelte';
     import TestPolicyEditor from './lib/TestPolicyEditor.svelte';
     import ValueListsEditor from './lib/ValueListsEditor.svelte';
     import { parseDefinition } from './lib/checklist';
@@ -34,6 +35,8 @@
     // svelte-ignore state_referenced_locally
     const client = createClient({ baseUrl: '', ...(tokens ? { tokens } : {}) });
     setTarol(client);
+    // people's names instead of their ids (W-47), from the host's users directory
+    const users = usersFrom(client, '/api/users');
     // the worker's answers wait in the outbox when the network is gone (W-35); it is the signed-in person's
     let person: string | null = null;
     const offline = createOffline(client, () => person);
@@ -109,6 +112,7 @@
         />{/key}
 {/snippet}
 {#snippet policyPage()}<TestPolicyEditor />{/snippet}
+{#snippet settingsPage()}<TechnicalSettings />{/snippet}
 {#snippet listsPage()}<ValueListsEditor />{/snippet}
 {#snippet icon(name: string)}<NavIcon {name} />{/snippet}
 
@@ -169,6 +173,7 @@
         {app}
         api={{ requests, rules, shapes }}
         {roles}
+        {users}
         {texts}
         {locale}
         {notation}
@@ -182,6 +187,7 @@
             '/checklists/:id/release': releasePage,
             '/value-lists': listsPage,
             '/test-policy': policyPage,
+            '/technical-settings': settingsPage,
         }}
         asides={{ runDetails: runAside, checklistDetails: checklistAside }}
         values={{
@@ -231,6 +237,18 @@
                             class="t-nav-label"
                         >
                             {t('policy.title')}
+                        </span>
+                    </a>
+                </li>
+                <li>
+                    <a
+                        href="#/technical-settings"
+                        aria-current={current === '#/technical-settings' ? 'page' : undefined}
+                    >
+                        <span class="t-nav-icon" aria-hidden="true"><NavIcon name="settings" /></span><span
+                            class="t-nav-label"
+                        >
+                            {t('settings.title')}
                         </span>
                     </a>
                 </li>

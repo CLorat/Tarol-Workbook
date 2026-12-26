@@ -2,15 +2,21 @@
   @component
   A run's audit trail (decision W-19), as the PDF with changes prints it: every step in order with when, who and what, the
   question it concerns (with its instance: "Label · pallet 3"), the value given or the reason a saved answer was withdrawn or
-  a photo removed. Who and when read "not recorded" only for steps stored before they were.
+  a photo removed. Who is the person's name where the host knows it (W-47), else the id. Who and when read "not recorded" only for steps stored before they were.
 -->
 <script lang="ts">
+    import { getScreenContext } from '@clorat/tarol-components';
     import { getMessages } from '@clorat/tarol-design';
     import type { TrailEntry } from './api';
     import { allItems, shown, type Definition } from './checklist';
 
     const { definition, trail }: { definition: Definition; trail: readonly TrailEntry[] } = $props();
     const t = getMessages();
+    const screens = getScreenContext();
+    $effect(() => {
+        screens.wantUsers?.(trail.flatMap((e) => (e.by === null ? [] : [e.by])));
+    });
+    const who = (id: string): string => screens.format?.user?.(id) ?? id;
     const items = $derived(new Map(allItems(definition).map((i) => [i.key, i])));
     const time = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' });
 
@@ -41,8 +47,9 @@
         {#each trail as entry, index (index)}
             <li class:withdrawn={entry.action === 'Withdrawn' || entry.action === 'PhotoRemoved'}>
                 <span class="when">
-                    {entry.at ? time.format(new Date(entry.at)) : t('trail.notRecorded')} · {entry.by ??
-                        t('trail.notRecorded')}
+                    {entry.at ? time.format(new Date(entry.at)) : t('trail.notRecorded')} · {entry.by === null
+                        ? t('trail.notRecorded')
+                        : who(entry.by)}
                 </span>
                 <span class="what">
                     {t(`enum.TrailAction.${entry.action}`)}{entry.item ? `: ${question(entry.item)}` : ''}
