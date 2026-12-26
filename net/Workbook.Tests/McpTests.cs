@@ -198,10 +198,87 @@ public sealed class McpTests
         Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
     }
 
+    /// <summary>
+    /// The history of a checklist (W-47): the person, by name, and the assistant they used. Claude signs people in with the
+    /// app's own registration here, so only the way the change came tells it from the app; Copilot has one of its own.
+    /// </summary>
+    [Fact]
+    public async Task TheHistorySaysWhatCameThroughAnAssistant()
+    {
+        const string copilot = "22222222-2222-4333-8444-555555555555";
+        using var key = RSA.Create(2048);
+        await using var host = EntraHost(key, ("Workbook:Mcp:Clients:Claude", ClientId), ("Workbook:Mcp:Clients:Microsoft Copilot", copilot));
+        using var app = host.CreateClient();
+        app.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(key, "admin", ClientId));
+        // a caller can't say it themselves
+        app.DefaultRequestHeaders.Add("X-Client", "mcp");
+        await using var claude = await Connect(app);
+        var throughClaude = (string)(await Read(claude, "create_checklist", new() { ["title"] = "By Claude", ["text"] = Text }))["id"]!;
+        await app.Change($"/api/checklists/{throughClaude}/rename-checklist", new JsonObject { ["title"] = "By Claude, renamed" });
+        using var other = host.CreateClient();
+        other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(key, "admin", ClientId, copilot));
+        await using var assistant = await Connect(other);
+        var throughCopilot = (string)(await Read(assistant, "create_checklist", new() { ["title"] = "By Copilot", ["text"] = Text }))["id"]!;
+
+        var rows = await History(app, throughClaude, "checklist.renamed");
+        // creating saves the text as a second step, through the assistant too
+        Assert.Equal($"mcp:{ClientId}", Client(rows, "checklist.created"));
+        Assert.Equal($"mcp:{ClientId}", Client(rows, "checklist.draft_saved"));
+        Assert.Equal(ClientId, Client(rows, "checklist.renamed"));
+        Assert.Equal($"mcp:{copilot}", Client(await History(app, throughCopilot, "checklist.draft_saved"), "checklist.created"));
+
+        var names = JsonNode.Parse(await app.GetStringAsync("/api/assistants", TestContext.Current.CancellationToken))!.AsArray();
+        Assert.Equal([($"mcp:{ClientId}", "Claude"), ($"mcp:{copilot}", "Microsoft Copilot")],
+            names.Select(n => ((string)n!["client"]!, (string)n["name"]!)).OrderBy(n => n.Item2, StringComparer.Ordinal));
+        var who = (string)rows[0]!["actor"]!["id"]!;
+        var people = JsonNode.Parse(await app.GetStringAsync($"/api/users?id={who}", TestContext.Current.CancellationToken))!;
+        Assert.Equal("Kim", (string?)people["items"]![0]!["name"]);
+    }
+
+    [Fact]
+    public async Task OnlyAdminsReadTheHistory()
+    {
+        await using var host = WorkbookHost.Start();
+        using var admin = host.As("admin");
+        using var worker = host.As("worker,it");
+        foreach (var path in new[] { "/api/history", "/api/users?id=dev", "/api/assistants" })
+        {
+            using var read = await admin.GetAsync(path, TestContext.Current.CancellationToken);
+            Assert.True(read.IsSuccessStatusCode, $"{path}: {(int)read.StatusCode}");
+            using var refused = await worker.GetAsync(path, TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+    }
+
+    [Fact]
+    public void TwoAssistantsWithOneClientIdDoNotStart()
+    {
+        using var host = WorkbookHost.Start(("Workbook:Mcp:Clients:Claude", ClientId), ("Workbook:Mcp:Clients:Copilot", ClientId));
+        var refused = Assert.Throws<InvalidOperationException>(() => host.CreateClient());
+        Assert.Contains("Claude and Copilot", refused.Message, StringComparison.Ordinal);
+    }
+
+    // the checklist's rows once the change log has reached the event
+    private static async Task<JsonArray> History(HttpClient http, string checklist, string until)
+    {
+        for (var tries = 0; ; tries++)
+        {
+            var rows = JsonNode.Parse(await http.GetStringAsync($"/api/history?target={checklist}", TestContext.Current.CancellationToken))!["items"]!.AsArray();
+            if (rows.Any(r => (string?)r!["event"] == until))
+                return rows;
+            Assert.True(tries < 100, $"no {until} in {rows.ToJsonString()}");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+    }
+
+    // the one application of an event's rows
+    private static string? Client(JsonArray rows, string alias) =>
+        Assert.Single(rows.Where(r => (string?)r!["event"] == alias).Select(r => (string?)r!["client"]).Distinct());
+
     // Production with Entra ID; its signing keys are the test's instead of the directory's
-    private static WebApplicationFactory<Program> EntraHost(RSA key) =>
-        WorkbookHost.Start(("Workbook:Mcp:Enabled", "true"), ("Workbook:Mcp:Url", Address), ("Workbook:InMemory", "true"),
-                ("Workbook:EntraId:TenantId", Directory), ("Workbook:EntraId:ClientId", ClientId))
+    private static WebApplicationFactory<Program> EntraHost(RSA key, params (string Key, string Value)[] settings) =>
+        WorkbookHost.Start([("Workbook:Mcp:Enabled", "true"), ("Workbook:Mcp:Url", Address), ("Workbook:InMemory", "true"),
+                ("Workbook:EntraId:TenantId", Directory), ("Workbook:EntraId:ClientId", ClientId), .. settings])
             .WithWebHostBuilder(b =>
             {
                 b.UseEnvironment("Production");
@@ -232,7 +309,7 @@ public sealed class McpTests
     }
 
     // the shape of an Entra ID v2.0 access token of a signed-in person
-    private static string Token(RSA key, string role, string audience) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+    private static string Token(RSA key, string role, string audience, string? client = null) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
     {
         Issuer = $"https://login.microsoftonline.com/{Directory}/v2.0",
         Audience = audience,
@@ -246,6 +323,7 @@ public sealed class McpTests
             ["scp"] = "access_as_user",
             ["ver"] = "2.0",
             ["roles"] = new[] { role },
+            ["azp"] = client ?? audience,
         },
         SigningCredentials = new SigningCredentials(new RsaSecurityKey(key), SecurityAlgorithms.RsaSha256),
     });

@@ -19,6 +19,7 @@ public sealed record TarolAnswer(int Status, JsonNode? Body)
 /// <summary>
 /// Runs one of the host's own HTTP entries within the current request, as its caller. The MCP tools have no way to the data but
 /// this: roles, input checks, refusals and the change history are those of <c>/api</c>, and none of them is written twice (W-41).
+/// The history says that a change came this way (W-47).
 /// </summary>
 /// <param name="endpoints">The host's endpoints.</param>
 /// <param name="current">The current request: its caller and services.</param>
@@ -52,7 +53,7 @@ public sealed class TarolCalls(EndpointDataSource endpoints, IHttpContextAccesso
 
         using var answer = new MemoryStream();
         using var input = new MemoryStream(body is null ? [] : Encoding.UTF8.GetBytes(body.ToJsonString()));
-        var http = new DefaultHttpContext { RequestServices = caller.RequestServices, User = caller.User, RequestAborted = cancellationToken };
+        var http = new DefaultHttpContext { RequestServices = caller.RequestServices, User = WorkbookHistory.ThroughAssistant(caller.User), RequestAborted = cancellationToken };
         http.TraceIdentifier = caller.TraceIdentifier;
         http.Request.Method = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods[0] ?? HttpMethods.Get;
         http.Request.Scheme = caller.Request.Scheme;
