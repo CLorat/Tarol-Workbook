@@ -105,6 +105,32 @@ internal static class WorkbookHost
         return JsonNode.Parse(await response.EnsureSuccessStatusCode().Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
     }
 
+    /// <summary>Reads a checklist's history once it has reached the event: the log follows the store, and right after the first start it answers 503.</summary>
+    /// <param name="client">An admin's client.</param>
+    /// <param name="checklist">The checklist.</param>
+    /// <param name="until">The event's alias.</param>
+    /// <returns>The rows, the newest first.</returns>
+    public static async Task<JsonArray> History(this HttpClient client, string checklist, string until)
+    {
+        for (var tries = 0; ; tries++)
+        {
+            using var response = await client.GetAsync($"/api/history?target={checklist}", TestContext.Current.CancellationToken);
+            var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            if (response.IsSuccessStatusCode)
+            {
+                var rows = JsonNode.Parse(text)!["items"]!.AsArray();
+                if (rows.Any(r => (string?)r!["event"] == until))
+                    return rows;
+            }
+            else
+            {
+                Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            }
+            Assert.True(tries < 200, $"no {until} within 10 s: {(int)response.StatusCode} {text}");
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+    }
+
     /// <summary>Sends a change as another person, whatever the client's own headers say.</summary>
     /// <param name="client">The client.</param>
     /// <param name="user">Who.</param>

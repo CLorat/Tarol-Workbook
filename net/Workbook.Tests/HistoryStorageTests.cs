@@ -31,14 +31,8 @@ public sealed class HistoryStorageTests : IAsyncLifetime
         await using var second = Host();
         using var admin = second.As("admin");
         await admin.Change($"/api/checklists/{checklist}/rename-checklist", new JsonObject { ["title"] = "Inbound, chilled" });
-        for (var tries = 0; ; tries++)
-        {
-            var rows = JsonNode.Parse(await admin.GetStringAsync($"/api/history?target={checklist}", TestContext.Current.CancellationToken))!["items"]!.AsArray();
-            if (rows.Select(r => (string)r!["event"]!).Distinct().Order().SequenceEqual(["checklist.created", "checklist.renamed"]))
-                break;
-            Assert.True(tries < 100, rows.ToJsonString());
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-        }
+        var rows = await admin.History(checklist, "checklist.renamed");
+        Assert.Equal(["checklist.created", "checklist.renamed"], rows.Select(r => (string)r!["event"]!).Distinct().Order());
     }
 
     private WebApplicationFactory<Program> Host() => WorkbookHost.Start(

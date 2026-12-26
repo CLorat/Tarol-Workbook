@@ -71,7 +71,8 @@
         {#snippet change(c, texts)}
             <p class="what">{texts.event}</p>
             <p class="who">
-                {texts.actor}{through(c.rows as readonly TarolAuditRow[])}, <time datetime={c.at}>{time.format(new Date(c.at))}</time>
+                {texts.actor}{through(c.rows as readonly TarolAuditRow[])},
+                <time datetime={c.at}>{time.format(new Date(c.at))}</time>
             </p>
             {#each shownFields(c.fields) as field (field.field)}
                 <p class="field">{texts.field(field.field)}: {changed(field, c.created)}</p>
