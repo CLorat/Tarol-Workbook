@@ -81,8 +81,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'release.go': 'Release version {version}',
     'release.done': 'Version {version} is released: workers fill it in from now on.',
     'policy.title': 'Test runs needed',
-    'policy.intro':
-        'Every new version of a checklist is tried out before workers get it.',
+    'policy.intro': 'Every new version of a checklist is tried out before workers get it.',
     'policy.missing': 'Not set yet: until it is, no version can be released.',
     'policy.label': 'Test runs before a release',
     'policy.hint': 'From 1 to 20, for every checklist; versions in test now need as many too.',
