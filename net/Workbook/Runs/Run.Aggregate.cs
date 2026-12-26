@@ -17,6 +17,8 @@ public partial class Run : AggregateRoot<Run>
     public PersonName PerformedBy { get; private set; }
     public string StartedBy { get; private set; } = "";
     public DateTimeOffset StartedAt { get; private set; }
+    /// <summary>A test run tries out a version in test: it is no record of a delivery and is marked as a test everywhere (W-45).</summary>
+    public bool Test { get; private set; } = false;
     public IReadOnlyList<Answer> Answers { get; private set; } = [];
     public IReadOnlyList<PhotoOf> Photos { get; private set; } = [];
     public Option<DateTimeOffset> CompletedAt { get; private set; }
@@ -47,7 +49,19 @@ public partial class Run : AggregateRoot<Run>
         if (!WorkbookRules.ListsKnown(checklistAggregate.Definition, valueLists.Source)) return Error.Conflict(RunErrors.ListMissing);
         if (!WorkbookRules.ReferenceFits(withValues, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
         var run = new Run(Id<Run>.New(now));
-        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.CurrentVersion, withValues, reference, performedBy, actor, now));
+        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.CurrentVersion, withValues, reference, performedBy, actor, now, false));
+        return run;
+    }
+
+    /// <summary>Starts a test run on the checklist's version in test, with the same checks as a real one.</summary>
+    public static Result<Run> StartTestRun(Id<Checklist> checklist, Reference reference, PersonName performedBy, Checklist checklistAggregate, ValueLists valueLists, string actor, DateTimeOffset now)
+    {
+        var withValues = WorkbookRules.WithLists(checklistAggregate.CandidateDefinition, valueLists.Source);
+        if (!checklistAggregate.InTest) return Error.Conflict(RunErrors.NoVersionInTest);
+        if (!WorkbookRules.ListsKnown(checklistAggregate.CandidateDefinition, valueLists.Source)) return Error.Conflict(RunErrors.ListMissing);
+        if (!WorkbookRules.ReferenceFits(withValues, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
+        var run = new Run(Id<Run>.New(now));
+        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.LastVersion, withValues, reference, performedBy, actor, now, true));
         return run;
     }
 
@@ -78,7 +92,9 @@ public partial class Run : AggregateRoot<Run>
         if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
         if (State.RequireTransitionTo(RunState.Completed).TryGetValue(out Violation? notAllowed)) return notAllowed;
         if (!WorkbookRules.IsComplete(Definition, Answers, Photos, StartedAt)) return Error.Conflict(RunErrors.Incomplete);
-        return Raise(new Completed(now, actor));
+        Raise(new Completed(now, actor));
+        if (Test) Raise(new TestCompleted(Checklist, Id, ChecklistVersion, Reference, PerformedBy, WorkbookRules.TestersOf(Trail, actor), Deviations, now));
+        return Result.Success();
     }
 
     public Result CancelRun(Reason reason, string actor, DateTimeOffset now)

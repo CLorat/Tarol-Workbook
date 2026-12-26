@@ -483,6 +483,7 @@
     {@const r = run.value}
     <section class="runner">
         <header class="head">
+            {#if r.test}<p class="test">{t('run.testNotice')}</p>{/if}
             <h1>{r.title}</h1>
             <p class="meta">
                 <strong>{r.reference}</strong> · {r.performedBy}{r.customer ? ` · ${r.customer}` : ''}
@@ -724,6 +725,14 @@
 {/if}
 
 <style>
+    .test {
+        margin: 0 0 0.25rem;
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+        background: var(--wb-test);
+        color: var(--wb-test-fg);
+        font-weight: 700;
+    }
     .runner {
         max-width: 42rem;
         margin: 0 auto;

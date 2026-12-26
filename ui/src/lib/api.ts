@@ -17,6 +17,8 @@ export type ChecklistId = Id<'Checklist'>;
 export type RunId = Id<'Run'>;
 /** The id of a RunPhoto (a UUID string). */
 export type RunPhotoId = Id<'RunPhoto'>;
+/** The id of a TestPolicy (a UUID string). */
+export type TestPolicyId = Id<'TestPolicy'>;
 /** The id of a ValueLists (a UUID string). */
 export type ValueListsId = Id<'ValueLists'>;
 
@@ -65,9 +67,17 @@ export interface ChecklistDetails {
   currentVersion: number;
   itemCount: number;
   publishedAt: string | null;
+  publishedBy: string | null;
+  candidateVersion: number | null;
+  candidateAt: string | null;
+  candidateBy: string | null;
+  inTest: boolean;
+  lastVersion: number;
   state: ChecklistState;
   draft: ChecklistSource;
   definition: string;
+  candidateDefinition: string;
+  testRuns: TestRun[];
 }
 
 export type ChecklistSource = string;
@@ -83,6 +93,9 @@ export interface ChecklistsRow {
   currentVersion: number;
   itemCount: number;
   publishedAt: string | null;
+  candidateVersion: number | null;
+  candidateItemCount: number;
+  inTest: boolean;
   state: ChecklistState;
 }
 
@@ -214,13 +227,18 @@ export interface PreviewChecklist {
   source: ChecklistSource;
 }
 
-export type PublishChecklist = object;
-
 export type ReactivateChecklist = object;
 
 export type Reason = string;
 
 export type Reference = string;
+
+export type ReleaseForTesting = object;
+
+export interface ReleaseVersion {
+  version: number;
+  seen: IdOfRun[];
+}
 
 export interface RemovePhoto {
   run: IdOfRun;
@@ -244,6 +262,7 @@ export type RetireChecklist = object;
 export interface RunDetails {
   id: string;
   title: ChecklistTitle;
+  test: boolean;
   customer: CustomerName | null;
   checklist: IdOfChecklist;
   checklistVersion: number;
@@ -294,6 +313,7 @@ export interface RunSummary {
 export interface RunsRow {
   id: string;
   title: string;
+  test: boolean;
   customer: string | null;
   checklist: string;
   checklistVersion: number;
@@ -322,6 +342,10 @@ export interface Section {
   when?: Condition | null;
 }
 
+export interface SetRequiredTestRuns {
+  requiredTestRuns: number;
+}
+
 export interface Split {
   format: SplitFormat;
   into: SplitPart[];
@@ -338,6 +362,12 @@ export interface SplitPart {
 }
 
 export interface StartRun {
+  checklist: IdOfChecklist;
+  reference: Reference;
+  performedBy: PersonName;
+}
+
+export interface StartTestRun {
   checklist: IdOfChecklist;
   reference: Reference;
   performedBy: PersonName;
@@ -362,6 +392,23 @@ export interface SummaryResult {
   value: string | null;
   detail: string | null;
   parts: SummaryPart[];
+}
+
+export interface TestPolicyView {
+  id: string;
+  requiredTestRuns: number;
+  changedAt: string | null;
+  changedBy: string | null;
+}
+
+export interface TestRun {
+  run: IdOfRun;
+  version: number;
+  reference: Reference;
+  performedBy: PersonName;
+  testers: string[];
+  deviations: number;
+  completedAt: string;
 }
 
 export type TrailAction = "Started" | "Answered" | "Withdrawn" | "PhotoAdded" | "PhotoRemoved" | "Completed" | "Cancelled";
@@ -425,6 +472,8 @@ export type ChecklistsQuery = {
   readonly state?: "Draft" | "Published" | "Retired" | undefined;
   /** Equal to the row's customer; absent: any */
   readonly customer?: string | undefined;
+  /** Equal to the row's in_test; absent: any */
+  readonly inTest?: boolean | undefined;
   /** The order (default Title); the id breaks ties */
   readonly sort?: "Title" | undefined;
   /** The cursor of the previous page (its next) */
@@ -434,7 +483,7 @@ export type ChecklistsQuery = {
   /** Also count every row of the filters (total) */
   readonly count?: boolean | undefined;
   /** Also count the rows of the filters per value of these filters (facets); repeat the key or separate by commas */
-  readonly facets?: readonly "state"[] | undefined;
+  readonly facets?: readonly ("state" | "inTest")[] | undefined;
 };
 
 /** The facet counts of Checklists (`facets: [...]`): per facet the values held, the most frequent first. */
@@ -443,6 +492,13 @@ export type ChecklistsFacets = {
   state?: ({
   /** A value of state (null: the rows without one) */
   value: "Draft" | "Published" | "Retired" | null;
+  /** The rows that hold the value */
+  count: number;
+})[];
+  /** The values of inTest held by the rows of the filters, the most frequent first (an array column: per element) */
+  inTest?: ({
+  /** A value of inTest (null: the rows without one) */
+  value: boolean | null;
   /** The rows that hold the value */
   count: number;
 })[];
@@ -499,17 +555,23 @@ export type PrintRunCode = "Auth.Forbidden" | "Run.NotFound";
 /** The input of PrintRun. */
 export type PrintRunInput = { readonly run: RunId } & { readonly trail?: boolean | undefined };
 
-/** The codes PublishChecklist answers with, as the backend declares them (x-tarol-errors). */
-export type PublishChecklistCode = "Auth.Forbidden" | "Checklist.ChecklistRetired" | "Checklist.DraftInvalid" | "Checklist.NotFound" | "Checklist.NothingToPublish" | "Checklist.TitleTaken" | "ChecklistState.NotAllowed" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
-
-/** The input of PublishChecklist. */
-export type PublishChecklistInput = { readonly checklist: ChecklistId } & PublishChecklist;
-
 /** The codes ReactivateChecklist answers with, as the backend declares them (x-tarol-errors). */
 export type ReactivateChecklistCode = "Auth.Forbidden" | "Checklist.NeverPublished" | "Checklist.NotFound" | "Checklist.TitleTaken" | "ChecklistState.NotAllowed" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
 
 /** The input of ReactivateChecklist. */
 export type ReactivateChecklistInput = { readonly checklist: ChecklistId } & ReactivateChecklist;
+
+/** The codes ReleaseForTesting answers with, as the backend declares them (x-tarol-errors). */
+export type ReleaseForTestingCode = "Auth.Forbidden" | "Checklist.AlreadyInTest" | "Checklist.ChecklistRetired" | "Checklist.DraftInvalid" | "Checklist.NotFound" | "Checklist.NothingToPublish" | "Checklist.TitleTaken" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+
+/** The input of ReleaseForTesting. */
+export type ReleaseForTestingInput = { readonly checklist: ChecklistId } & ReleaseForTesting;
+
+/** The codes ReleaseVersion answers with, as the backend declares them (x-tarol-errors). */
+export type ReleaseVersionCode = "Auth.Forbidden" | "Checklist.ChecklistRetired" | "Checklist.NotFound" | "Checklist.NotInTest" | "Checklist.TestRunsMissing" | "Checklist.TestRunsNotSeen" | "Checklist.TesterReleases" | "Checklist.TitleTaken" | "ChecklistState.NotAllowed" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict" | "TestPolicy.NotFound";
+
+/** The input of ReleaseVersion. */
+export type ReleaseVersionInput = { readonly checklist: ChecklistId } & ReleaseVersion;
 
 /** The codes RemovePhoto answers with, as the backend declares them (x-tarol-errors). */
 export type RemovePhotoCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.NotFound" | "Run.RunClosed" | "RunPhoto.NotFound" | "RunPhoto.OtherRun" | "RunPhoto.PhotoGone" | "RunPhotoState.NotAllowed" | "Stream.VersionConflict";
@@ -588,6 +650,8 @@ export type RunsQuery = {
   readonly customer?: string | undefined;
   /** Equal to the row's checklist; absent: any */
   readonly checklist?: string | undefined;
+  /** Equal to the row's test; absent: any */
+  readonly test?: boolean | undefined;
   /** The order (default StartedAt); the id breaks ties */
   readonly sort?: "Title" | "Reference" | "PerformedBy" | "StartedAt" | undefined;
   /** The cursor of the previous page (its next) */
@@ -597,7 +661,7 @@ export type RunsQuery = {
   /** Also count every row of the filters (total) */
   readonly count?: boolean | undefined;
   /** Also count the rows of the filters per value of these filters (facets); repeat the key or separate by commas */
-  readonly facets?: readonly ("state" | "checklist")[] | undefined;
+  readonly facets?: readonly ("state" | "checklist" | "test")[] | undefined;
 };
 
 /** The facet counts of Runs (`facets: [...]`): per facet the values held, the most frequent first. */
@@ -616,6 +680,13 @@ export type RunsFacets = {
   /** The rows that hold the value */
   count: number;
 })[];
+  /** The values of test held by the rows of the filters, the most frequent first (an array column: per element) */
+  test?: ({
+  /** A value of test (null: the rows without one) */
+  value: boolean | null;
+  /** The rows that hold the value */
+  count: number;
+})[];
 };
 
 /** The codes SaveDraft answers with, as the backend declares them (x-tarol-errors). */
@@ -630,17 +701,32 @@ export type SaveValueListsCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" |
 /** The input of SaveValueLists. */
 export type SaveValueListsInput = SaveValueLists;
 
+/** The codes SetRequiredTestRuns answers with, as the backend declares them (x-tarol-errors). */
+export type SetRequiredTestRunsCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict" | "Tenant.Required" | "TestPolicy.TestRunsOutOfRange";
+
+/** The input of SetRequiredTestRuns. */
+export type SetRequiredTestRunsInput = SetRequiredTestRuns;
+
 /** The codes StartRun answers with, as the backend declares them (x-tarol-errors). */
 export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.ChecklistNotPublished" | "Run.ListMissing" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
 
 /** The input of StartRun. */
 export type StartRunInput = StartRun;
 
+/** The codes StartTestRun answers with, as the backend declares them (x-tarol-errors). */
+export type StartTestRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.ListMissing" | "Run.NoVersionInTest" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
+
+/** The input of StartTestRun. */
+export type StartTestRunInput = StartTestRun;
+
 /** The codes SummarizeRun answers with, as the backend declares them (x-tarol-errors). */
 export type SummarizeRunCode = "Auth.Forbidden" | "Run.NotFound";
 
 /** The codes TarolMe answers with, as the backend declares them (x-tarol-errors). */
 export type TarolMeCode = "Auth.Tenant" | "Auth.Subject" | "Auth.Required";
+
+/** The codes TestPolicyView answers with, as the backend declares them (x-tarol-errors). */
+export type TestPolicyViewCode = "Auth.Forbidden" | "Tenant.Required" | "TestPolicy.NotFound";
 
 /** The codes ValueListsView answers with, as the backend declares them (x-tarol-errors). */
 export type ValueListsViewCode = "Auth.Forbidden" | "Tenant.Required" | "ValueLists.NotFound";
@@ -797,16 +883,6 @@ export const shapes = {
         },
       },
     },
-    publishChecklist: {
-      kind: "change",
-      params: {
-        checklist: {
-          type: "id",
-          id: "Checklist",
-        },
-      },
-      fields: {},
-    },
     reactivateChecklist: {
       kind: "change",
       params: {
@@ -816,6 +892,37 @@ export const shapes = {
         },
       },
       fields: {},
+    },
+    releaseForTesting: {
+      kind: "change",
+      params: {
+        checklist: {
+          type: "id",
+          id: "Checklist",
+        },
+      },
+      fields: {},
+    },
+    releaseVersion: {
+      kind: "change",
+      params: {
+        checklist: {
+          type: "id",
+          id: "Checklist",
+        },
+      },
+      fields: {
+        version: {
+          type: "integer",
+        },
+        seen: {
+          type: "list",
+          of: {
+            type: "id",
+            id: "Run",
+          },
+        },
+      },
     },
     removePhoto: {
       kind: "change",
@@ -882,7 +989,32 @@ export const shapes = {
         },
       },
     },
+    setRequiredTestRuns: {
+      kind: "change",
+      params: {},
+      fields: {
+        requiredTestRuns: {
+          type: "integer",
+        },
+      },
+    },
     startRun: {
+      kind: "creation",
+      params: {},
+      fields: {
+        checklist: {
+          type: "id",
+          id: "Checklist",
+        },
+        reference: {
+          type: "text",
+        },
+        performedBy: {
+          type: "text",
+        },
+      },
+    },
+    startTestRun: {
       kind: "creation",
       params: {},
       fields: {
@@ -933,6 +1065,28 @@ export const shapes = {
           type: "datetime",
           nullable: true,
         },
+        publishedBy: {
+          type: "text",
+          nullable: true,
+        },
+        candidateVersion: {
+          type: "integer",
+          nullable: true,
+        },
+        candidateAt: {
+          type: "datetime",
+          nullable: true,
+        },
+        candidateBy: {
+          type: "text",
+          nullable: true,
+        },
+        inTest: {
+          type: "boolean",
+        },
+        lastVersion: {
+          type: "integer",
+        },
         state: {
           type: "enum",
           enum: "ChecklistState",
@@ -942,6 +1096,43 @@ export const shapes = {
         },
         definition: {
           type: "text",
+        },
+        candidateDefinition: {
+          type: "text",
+        },
+        testRuns: {
+          type: "list",
+          of: {
+            type: "record",
+            record: "TestRun",
+            fields: {
+              run: {
+                type: "id",
+                id: "Run",
+              },
+              version: {
+                type: "integer",
+              },
+              reference: {
+                type: "text",
+              },
+              performedBy: {
+                type: "text",
+              },
+              testers: {
+                type: "list",
+                of: {
+                  type: "text",
+                },
+              },
+              deviations: {
+                type: "integer",
+              },
+              completedAt: {
+                type: "datetime",
+              },
+            },
+          },
         },
       },
     },
@@ -969,6 +1160,16 @@ export const shapes = {
           type: "datetime",
           nullable: true,
         },
+        candidateVersion: {
+          type: "integer",
+          nullable: true,
+        },
+        candidateItemCount: {
+          type: "integer",
+        },
+        inTest: {
+          type: "boolean",
+        },
         state: {
           type: "enum",
           enum: "ChecklistState",
@@ -984,9 +1185,13 @@ export const shapes = {
           type: "text",
           optional: true,
         },
+        inTest: {
+          type: "boolean",
+          optional: true,
+        },
       },
       sort: ["Title"],
-      facets: ["state"],
+      facets: ["state", "inTest"],
     },
     runDetails: {
       kind: "view",
@@ -1002,6 +1207,9 @@ export const shapes = {
         },
         title: {
           type: "text",
+        },
+        test: {
+          type: "boolean",
         },
         customer: {
           type: "text",
@@ -1236,6 +1444,9 @@ export const shapes = {
         title: {
           type: "text",
         },
+        test: {
+          type: "boolean",
+        },
         customer: {
           type: "text",
           nullable: true,
@@ -1312,9 +1523,33 @@ export const shapes = {
           type: "uuid",
           optional: true,
         },
+        test: {
+          type: "boolean",
+          optional: true,
+        },
       },
       sort: ["Title", "Reference", "PerformedBy", "StartedAt"],
-      facets: ["state", "checklist"],
+      facets: ["state", "checklist", "test"],
+    },
+    testPolicyView: {
+      kind: "view",
+      params: {},
+      fields: {
+        id: {
+          type: "uuid",
+        },
+        requiredTestRuns: {
+          type: "integer",
+        },
+        changedAt: {
+          type: "datetime",
+          nullable: true,
+        },
+        changedBy: {
+          type: "text",
+          nullable: true,
+        },
+      },
     },
     valueListsView: {
       kind: "view",
@@ -1378,10 +1613,12 @@ export const requests = {
   previewChecklist: (body: PreviewChecklistInput): OperationRequest<ParseResult> => ({ method: 'POST', path: `/api/checklist-preview`, body }),
   /** GET /api/runs/{run}/pdf */
   printRun: ({ run, trail }: PrintRunInput): OperationRequest<FileAnswer> => ({ method: 'GET', path: `/api/runs/${enc(run)}/pdf`, query: { trail }, file: true }),
-  /** POST /api/checklists/{checklist}/publish-checklist */
-  publishChecklist: ({ checklist, ...body }: PublishChecklistInput): ChangeRequest => ({ method: 'POST', path: `/api/checklists/${enc(checklist)}/publish-checklist`, body }),
   /** POST /api/checklists/{checklist}/reactivate-checklist */
   reactivateChecklist: ({ checklist, ...body }: ReactivateChecklistInput): ChangeRequest => ({ method: 'POST', path: `/api/checklists/${enc(checklist)}/reactivate-checklist`, body }),
+  /** POST /api/checklists/{checklist}/release-for-testing */
+  releaseForTesting: ({ checklist, ...body }: ReleaseForTestingInput): ChangeRequest => ({ method: 'POST', path: `/api/checklists/${enc(checklist)}/release-for-testing`, body }),
+  /** POST /api/checklists/{checklist}/release-version */
+  releaseVersion: ({ checklist, ...body }: ReleaseVersionInput): ChangeRequest => ({ method: 'POST', path: `/api/checklists/${enc(checklist)}/release-version`, body }),
   /** POST /api/run-photos/{runPhoto}/remove-photo */
   removePhoto: ({ runPhoto, ...body }: RemovePhotoInput): ChangeRequest => ({ method: 'POST', path: `/api/run-photos/${enc(runPhoto)}/remove-photo`, body }),
   /** POST /api/checklists/{checklist}/rename-checklist */
@@ -1402,12 +1639,18 @@ export const requests = {
   saveDraft: ({ checklist, ...body }: SaveDraftInput): ChangeRequest => ({ method: 'POST', path: `/api/checklists/${enc(checklist)}/save-draft`, body }),
   /** POST /api/value-lists/save-value-lists */
   saveValueLists: (body: SaveValueListsInput): ChangeRequest<Created<ValueListsId> | undefined> => ({ method: 'POST', path: `/api/value-lists/save-value-lists`, body }),
+  /** POST /api/test-policies/set-required-test-runs */
+  setRequiredTestRuns: (body: SetRequiredTestRunsInput): ChangeRequest<Created<TestPolicyId> | undefined> => ({ method: 'POST', path: `/api/test-policies/set-required-test-runs`, body }),
   /** POST /api/runs */
   startRun: (body: StartRunInput): ChangeRequest<Created<RunId>> => ({ method: 'POST', path: `/api/runs`, body }),
+  /** POST /api/runs/test */
+  startTestRun: (body: StartTestRunInput): ChangeRequest<Created<RunId>> => ({ method: 'POST', path: `/api/runs/test`, body }),
   /** GET /api/runs/{run}/summary */
   summarizeRun: ({ run }: { readonly run: RunId }): ReadRequest => ({ path: `/api/runs/${enc(run)}/summary` }),
   /** GET /api/me */
   tarolMe: (): ReadRequest => ({ path: `/api/me` }),
+  /** GET /api/test-policies */
+  testPolicyView: (): ReadRequest => ({ path: `/api/test-policies` }),
   /** GET /api/value-lists */
   valueListsView: (): ReadRequest => ({ path: `/api/value-lists` }),
 };
@@ -1453,6 +1696,10 @@ export const rules = {
   previewChecklist: {
     "source": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":0,"max":100000}],
   },
+  releaseVersion: {
+    "version": [{"rule":"Required","code":"Required"}],
+    "seen": [{"rule":"Required","code":"Required"}],
+  },
   removePhoto: {
     "run": [{"rule":"Required","code":"Required"}],
     "reason": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":1000}],
@@ -1466,7 +1713,15 @@ export const rules = {
   saveValueLists: {
     "source": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":0,"max":200000}],
   },
+  setRequiredTestRuns: {
+    "requiredTestRuns": [{"rule":"Required","code":"Required"}],
+  },
   startRun: {
+    "checklist": [{"rule":"Required","code":"Required"}],
+    "reference": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
+    "performedBy": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
+  },
+  startTestRun: {
     "checklist": [{"rule":"Required","code":"Required"}],
     "reference": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
     "performedBy": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
@@ -1496,8 +1751,9 @@ export const errors = {
   draftChecklist: ["Auth.Forbidden", "Workbook.AiUnavailable", "Workbook.RequestEmpty"],
   previewChecklist: ["Auth.Forbidden"],
   printRun: ["Auth.Forbidden", "Run.NotFound"],
-  publishChecklist: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.DraftInvalid", "Checklist.NotFound", "Checklist.NothingToPublish", "Checklist.TitleTaken", "ChecklistState.NotAllowed", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   reactivateChecklist: ["Auth.Forbidden", "Checklist.NeverPublished", "Checklist.NotFound", "Checklist.TitleTaken", "ChecklistState.NotAllowed", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  releaseForTesting: ["Auth.Forbidden", "Checklist.AlreadyInTest", "Checklist.ChecklistRetired", "Checklist.DraftInvalid", "Checklist.NotFound", "Checklist.NothingToPublish", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  releaseVersion: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.NotInTest", "Checklist.TestRunsMissing", "Checklist.TestRunsNotSeen", "Checklist.TesterReleases", "Checklist.TitleTaken", "ChecklistState.NotAllowed", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "TestPolicy.NotFound"],
   removePhoto: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.RunClosed", "RunPhoto.NotFound", "RunPhoto.OtherRun", "RunPhoto.PhotoGone", "RunPhotoState.NotAllowed", "Stream.VersionConflict"],
   renameChecklist: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   retireChecklist: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "ChecklistState.NotAllowed", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
@@ -1508,9 +1764,12 @@ export const errors = {
   runs: ["Auth.Forbidden", "Projection.Building"],
   saveDraft: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   saveValueLists: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "ValueLists.ListsInvalid"],
+  setRequiredTestRuns: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "TestPolicy.TestRunsOutOfRange"],
   startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
+  startTestRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ListMissing", "Run.NoVersionInTest", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   summarizeRun: ["Auth.Forbidden", "Run.NotFound"],
   tarolMe: ["Auth.Tenant", "Auth.Subject", "Auth.Required"],
+  testPolicyView: ["Auth.Forbidden", "Tenant.Required", "TestPolicy.NotFound"],
   valueListsView: ["Auth.Forbidden", "Tenant.Required", "ValueLists.NotFound"],
 } as const;
 
@@ -1542,12 +1801,15 @@ export function tarol(client: TarolClient) {
       /** POST /api/checklists/{checklist}/describe-checklist */
       describeChecklist: (input: DescribeChecklistInput, options?: ChangeOptions): Promise<Result<undefined, DescribeChecklistCode>> =>
         client.change(requests.describeChecklist(input), options) as Promise<Result<undefined, DescribeChecklistCode>>,
-      /** POST /api/checklists/{checklist}/publish-checklist */
-      publishChecklist: (input: PublishChecklistInput, options?: ChangeOptions): Promise<Result<undefined, PublishChecklistCode>> =>
-        client.change(requests.publishChecklist(input), options) as Promise<Result<undefined, PublishChecklistCode>>,
       /** POST /api/checklists/{checklist}/reactivate-checklist */
       reactivateChecklist: (input: ReactivateChecklistInput, options?: ChangeOptions): Promise<Result<undefined, ReactivateChecklistCode>> =>
         client.change(requests.reactivateChecklist(input), options) as Promise<Result<undefined, ReactivateChecklistCode>>,
+      /** POST /api/checklists/{checklist}/release-for-testing */
+      releaseForTesting: (input: ReleaseForTestingInput, options?: ChangeOptions): Promise<Result<undefined, ReleaseForTestingCode>> =>
+        client.change(requests.releaseForTesting(input), options) as Promise<Result<undefined, ReleaseForTestingCode>>,
+      /** POST /api/checklists/{checklist}/release-version */
+      releaseVersion: (input: ReleaseVersionInput, options?: ChangeOptions): Promise<Result<undefined, ReleaseVersionCode>> =>
+        client.change(requests.releaseVersion(input), options) as Promise<Result<undefined, ReleaseVersionCode>>,
       /** POST /api/run-photos/{runPhoto}/remove-photo */
       removePhoto: (input: RemovePhotoInput, options?: ChangeOptions): Promise<Result<undefined, RemovePhotoCode>> =>
         client.change(requests.removePhoto(input), options) as Promise<Result<undefined, RemovePhotoCode>>,
@@ -1563,9 +1825,15 @@ export function tarol(client: TarolClient) {
       /** POST /api/value-lists/save-value-lists */
       saveValueLists: (input: SaveValueListsInput, options?: ChangeOptions): Promise<Result<Created<ValueListsId> | undefined, SaveValueListsCode>> =>
         client.change<Created<ValueListsId> | undefined>(requests.saveValueLists(input), options) as Promise<Result<Created<ValueListsId> | undefined, SaveValueListsCode>>,
+      /** POST /api/test-policies/set-required-test-runs */
+      setRequiredTestRuns: (input: SetRequiredTestRunsInput, options?: ChangeOptions): Promise<Result<Created<TestPolicyId> | undefined, SetRequiredTestRunsCode>> =>
+        client.change<Created<TestPolicyId> | undefined>(requests.setRequiredTestRuns(input), options) as Promise<Result<Created<TestPolicyId> | undefined, SetRequiredTestRunsCode>>,
       /** POST /api/runs */
       startRun: (input: StartRunInput, options?: ChangeOptions): Promise<Result<Created<RunId>, StartRunCode>> =>
         client.change<Created<RunId>>(requests.startRun(input), options) as Promise<Result<Created<RunId>, StartRunCode>>,
+      /** POST /api/runs/test */
+      startTestRun: (input: StartTestRunInput, options?: ChangeOptions): Promise<Result<Created<RunId>, StartTestRunCode>> =>
+        client.change<Created<RunId>>(requests.startTestRun(input), options) as Promise<Result<Created<RunId>, StartTestRunCode>>,
     },
     queries: {
       /** GET /api/checklists/{checklist} */
@@ -1642,6 +1910,11 @@ export function tarol(client: TarolClient) {
   tenant: string | null;
   roles: string[];
 }, TarolMeCode>>;
+      },
+      /** GET /api/test-policies */
+      testPolicyView: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<TestPolicyView, TestPolicyViewCode>> => {
+        const r = requests.testPolicyView();
+        return client.read<TestPolicyView>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<TestPolicyView, TestPolicyViewCode>>;
       },
       /** GET /api/value-lists */
       valueListsView: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<ValueListsView, ValueListsViewCode>> => {

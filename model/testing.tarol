@@ -1,0 +1,26 @@
+context Workbook
+
+/// What IT decides for the whole warehouse: how many completed test runs a version needs before it can be released (W-45). The
+/// tenant has one; until IT has saved it, nothing can be released.
+aggregate TestPolicy perTenant {
+  requiredTestRuns: Int = 0
+  changedAt: DateTime?
+  changedBy: User?
+  states Kept initial
+
+  event RequiredTestRunsSet en "Test runs needed set" { requiredTestRuns: Int  changedAt: DateTime?  changedBy: User?  -> Kept }
+
+  error TestRunsOutOfRange invalid en "Between 1 and 20 test runs."
+}
+
+command SetRequiredTestRuns on TestPolicy orStart {
+  requiredTestRuns: Int en "Test runs before a release"
+  label en "Save"
+  skip when changedAt != null and requiredTestRuns == input.requiredTestRuns
+  guard inRange: input.requiredTestRuns >= 1 and input.requiredTestRuns <= 20 raises TestRunsOutOfRange at requiredTestRuns
+  emits RequiredTestRunsSet { requiredTestRuns <- input.requiredTestRuns  changedAt <- now  changedBy <- currentUser }
+}
+
+view TestPolicyView of TestPolicy {
+  shows requiredTestRuns, changedAt, changedBy
+}

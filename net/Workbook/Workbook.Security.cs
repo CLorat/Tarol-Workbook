@@ -7,8 +7,9 @@ public static class WorkbookSecurity
     /// <summary>The role map (<c>AddSecurity(roles => …)</c>, or <c>new SecurityModule(Map)</c> on the module).</summary>
     public static void Map(ChangeRoles roles)
     {
-        roles.Role("admin").May<CreateChecklist>().May<CopyChecklist>().May<RenameChecklist>().May<DescribeChecklist>().May<SaveDraft>().May<PublishChecklist>().May<RetireChecklist>().May<ReactivateChecklist>().May<SaveValueLists>().May<PreviewChecklist>().May<DescribeChecklistLanguage>().May<DraftChecklist>().May<PrintRun>().May<SummarizeRun>().May<Read<Checklist>>().May<Read<Run>>().May<Read<RunPhoto>>().May<Read<ValueLists>>();
-        roles.Role("worker").May<StartRun>().May<AnswerItem>().May<ClearAnswer>().May<AddPhoto>().May<RemovePhoto>().May<CompleteRun>().May<CancelRun>().May<PrintRun>().May<SummarizeRun>().May<Read<Checklist>>().May<Read<Run>>().May<Read<RunPhoto>>().May<Read<ValueLists>>();
+        roles.Role("admin").May<CreateChecklist>().May<CopyChecklist>().May<RenameChecklist>().May<DescribeChecklist>().May<SaveDraft>().May<ReleaseForTesting>().May<ReleaseVersion>().May<RetireChecklist>().May<ReactivateChecklist>().May<SaveValueLists>().May<PreviewChecklist>().May<DescribeChecklistLanguage>().May<DraftChecklist>().May<PrintRun>().May<SummarizeRun>().May<Read<Checklist>>().May<Read<Run>>().May<Read<RunPhoto>>().May<Read<ValueLists>>().May<Read<TestPolicy>>();
+        roles.Role("worker").May<StartRun>().May<StartTestRun>().May<AnswerItem>().May<ClearAnswer>().May<AddPhoto>().May<RemovePhoto>().May<CompleteRun>().May<CancelRun>().May<PrintRun>().May<SummarizeRun>().May<Read<Checklist>>().May<Read<Run>>().May<Read<RunPhoto>>().May<Read<ValueLists>>();
+        roles.Role("it").May<SetRequiredTestRuns>().May<Read<TestPolicy>>();
     }
 
     /// <summary>Registers the row rules (singletons).</summary>

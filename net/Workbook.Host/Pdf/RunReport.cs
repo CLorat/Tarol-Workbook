@@ -77,6 +77,11 @@ public static class RunReport
         page.Size(PageSizes.A4);
         page.Margin(42);
         page.DefaultTextStyle(text => text.FontFamily("Lato").FontSize(10).LineHeight(1.25f));
+        if (content.Test)
+        {
+            page.Header().PaddingBottom(8).Background(Colors.Amber.Lighten3).Padding(5).AlignCenter()
+                .Text("TEST RUN – tries out a new version of the checklist, no record of a delivery").Bold();
+        }
         page.Content().Column(column =>
         {
             column.Spacing(4);

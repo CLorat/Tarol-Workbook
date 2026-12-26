@@ -2,14 +2,21 @@ context Workbook
 
 /// Writes checklists and reads every run.
 role Admin claim "admin" en "Admin" {
-  can execute CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, SaveDraft, PublishChecklist, RetireChecklist, ReactivateChecklist, SaveValueLists
+  can execute CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, SaveDraft, ReleaseForTesting, ReleaseVersion, RetireChecklist, ReactivateChecklist, SaveValueLists
   // the editor's preview, the language, the AI; a run's PDF (as the hand-written endpoints granted them: W-30)
   can execute PreviewChecklist, DescribeChecklistLanguage, DraftChecklist, PrintRun, SummarizeRun
-  can read Checklist, Run, RunPhoto, ValueLists
+  can read Checklist, Run, RunPhoto, ValueLists, TestPolicy
 }
 
 /// Fills in checklists.
 role Worker claim "worker" en "Worker" {
-  can execute StartRun, AnswerItem, ClearAnswer, AddPhoto, RemovePhoto, CompleteRun, CancelRun, PrintRun, SummarizeRun
+  can execute StartRun, StartTestRun, AnswerItem, ClearAnswer, AddPhoto, RemovePhoto, CompleteRun, CancelRun, PrintRun, SummarizeRun
   can read Checklist, Run, RunPhoto, ValueLists
+}
+
+/// IT: decides for the whole warehouse how many test runs a version needs. It writes no checklists and fills none in; somebody who
+/// does both has both roles.
+role It claim "it" en "IT" {
+  can execute SetRequiredTestRuns
+  can read TestPolicy
 }

@@ -1,7 +1,7 @@
 <!--
   @component
   The worker's start page on a phone: the checklists they have started and not completed, then the published checklists
-  to choose from (found by title or customer). Choosing one asks for the delivery's reference and the worker's name (this
+  to choose from (found by title or customer), and those with a version in test, for a test run (W-45). Choosing one asks for the delivery's reference and the worker's name (this
   phone remembers the name) and starts it.
 -->
 <script lang="ts">
@@ -23,13 +23,18 @@
 
     const checklists = list<ChecklistsRow>(() => requests.checklists({ state: 'Published', limit: 200 }));
     const open = list<RunsRow>(() => requests.runs({ state: 'InProgress', limit: 50 }));
+    const inTest = list<ChecklistsRow>(() => requests.checklists({ inTest: true, limit: 200 }));
     const start = action(requests.startRun);
+    const startTest = action(requests.startTestRun);
     // the tenant's value lists (W-27, W-33): a run copies the values it needs when it starts, and the server reads them itself
     const listsView = query<ValueListsView>(() => requests.valueListsView());
     const named = $derived(readLists(listsView.value?.source ?? '').lists);
 
     let filter = $state('');
     let chosen = $state<ChecklistsRow | null>(null);
+    // whether what is started tries out the version in test
+    let testing = $state(false);
+    const starting = $derived(testing ? startTest : start);
     let reference = $state('');
     let performedBy = $state(readName());
     let wrong = $state<string | null>(null);
@@ -39,20 +44,24 @@
         chosen ? requests.checklistDetails({ checklist: chosen.id as ChecklistId }) : null,
     );
     const wanted = $derived.by(() => {
-        const reference = details.value?.definition ? parseDefinition(details.value.definition).reference : undefined;
+        const source = testing ? details.value?.candidateDefinition : details.value?.definition;
+        const reference = source ? parseDefinition(source).reference : undefined;
         return reference ? withValues(reference, named) : undefined;
     });
     const rules = $derived(wanted ? textRules(wanted) : []);
     // the reference as it is sent: in capitals when the checklist says so
     const sent = $derived(wanted?.capitals ? reference.trim().toUpperCase() : reference.trim());
 
-    const shown = $derived.by(() => {
+    const shown = $derived(matching(checklists.items));
+    const shownInTest = $derived(matching(inTest.items));
+
+    function matching(items: readonly ChecklistsRow[]): ChecklistsRow[] {
         const words = filter.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        return checklists.items.filter((c) => {
+        return items.filter((c) => {
             const text = `${c.title} ${c.customer ?? ''}`.toLowerCase();
             return words.every((w) => text.includes(w));
         });
-    });
+    }
 
     // the signed-in person's name (Entra ID, W-42) before the one this phone remembers, which may be a colleague's
     function readName(): string {
@@ -64,11 +73,13 @@
         }
     }
 
-    function choose(row: ChecklistsRow): void {
+    function choose(row: ChecklistsRow, test = false): void {
         chosen = row;
+        testing = test;
         reference = '';
         wrong = null;
         start.reset();
+        startTest.reset();
         scrollTo({ top: 0 });
     }
 
@@ -85,7 +96,7 @@
                   : t('run.invalidText', { rules: rules.join(', ') });
             return;
         }
-        const result = await start.run({
+        const result = await starting.run({
             checklist: chosen.id as ChecklistId,
             reference: sent,
             performedBy: performedBy.trim(),
@@ -105,11 +116,12 @@
     {#if chosen}
         <form class="card form" onsubmit={(e) => void go(e)}>
             <h1>{chosen.title}</h1>
+            {#if testing}<p class="test">{t('start.testNotice')}</p>{/if}
             <p class="meta">
                 {chosen.customer ?? ''}{chosen.customer ? ' · ' : ''}{t('start.version', {
-                    version: chosen.currentVersion,
+                    version: (testing ? chosen.candidateVersion : chosen.currentVersion) ?? 0,
                 })}
-                · {t('start.items', { count: chosen.itemCount })}
+                · {t('start.items', { count: testing ? chosen.candidateItemCount : chosen.itemCount })}
             </p>
             <!-- typed, typed by a hand scanner (its closing Enter moves on to the name) or read from the delivery note's
                  barcode with the camera -->
@@ -132,15 +144,15 @@
                 autocomplete="name"
             />
             {#if wrong}<p class="error" role="alert">{wrong}</p>
-            {:else if start.code}
+            {:else if starting.code}
                 <!-- no value lists yet: the server's ValueLists.NotFound, in the app's words -->
                 <p class="error" role="alert">
-                    {start.code === 'ValueLists.NotFound' ? t('start.noLists') : t(start.code)}
+                    {starting.code === 'ValueLists.NotFound' ? t('start.noLists') : t(starting.code)}
                 </p>
             {/if}
             <div class="buttons">
-                <Button type="submit" loading={start.pending} disabled={!reference.trim() || !performedBy.trim()}>
-                    {t('start.go')}
+                <Button type="submit" loading={starting.pending} disabled={!reference.trim() || !performedBy.trim()}>
+                    {t(testing ? 'start.goTest' : 'start.go')}
                 </Button>
                 <Button variant="ghost" onclick={() => (chosen = null)}>{t('start.cancel')}</Button>
             </div>
@@ -153,7 +165,10 @@
                 {#each open.items as run (run.id)}
                     <li>
                         <a class="card row" href={`#/runs/${run.id}/fill`}>
-                            <span class="title">{run.reference} · {run.title}</span>
+                            <span class="title">
+                                {#if run.test}<span class="test">{t('run.test')}</span>{/if}
+                                {run.reference} · {run.title}
+                            </span>
                             <span class="meta">
                                 {run.performedBy} · {t('start.answered', { count: run.answerCount })}
                             </span>
@@ -188,6 +203,31 @@
                                     version: row.currentVersion,
                                 })}
                                 · {t('start.items', { count: row.itemCount })}
+                            </span>
+                        </button>
+                    </li>
+                {/each}
+            </ul>
+        {/if}
+        {#if shownInTest.length > 0}
+            <h2>{t('start.inTest')}</h2>
+            <p class="meta">{t('start.inTestIntro')}</p>
+            <ul class="rows" aria-label={t('start.inTest')}>
+                {#each shownInTest as row (row.id)}
+                    <li>
+                        <button
+                            type="button"
+                            class="card row"
+                            onclick={() => {
+                                choose(row, true);
+                            }}
+                        >
+                            <span class="title"><span class="test">{t('run.test')}</span> {row.title}</span>
+                            <span class="meta">
+                                {row.customer ?? ''}{row.customer ? ' · ' : ''}{t('start.version', {
+                                    version: row.candidateVersion ?? 0,
+                                })}
+                                · {t('start.items', { count: row.candidateItemCount })}
                             </span>
                         </button>
                     </li>
@@ -243,6 +283,13 @@
     .row:hover,
     .row:focus-visible {
         border-color: var(--t-color-accent);
+    }
+    .test {
+        background: var(--wb-test);
+        color: var(--wb-test-fg);
+        border-radius: 4px;
+        padding: 0.1rem 0.4rem;
+        font-weight: 700;
     }
     .title {
         font-weight: 600;

@@ -14,6 +14,8 @@
         checklist: 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7M9 19h4',
         // bullets with lines: the value lists
         lists: 'M5 6h.01M5 12h.01M5 18h.01M9 6h10M9 12h10M9 18h10',
+        // a flask: the test runs IT asks for
+        test: 'M9 3h6M10 3v6l-5 9.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9',
         // an arrow out of a door, and into one
         signout: 'M14 4H5v16h9M10 12h10M16.5 8.5L20 12l-3.5 3.5',
         signin: 'M10 4h9v16h-9M4 12h10M10.5 8.5L14 12l-3.5 3.5',

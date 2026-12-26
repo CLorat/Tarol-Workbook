@@ -49,6 +49,7 @@ public sealed class WorkbookTools(TarolCalls calls, IHttpContextAccessor current
         var answer = await calls.Run(nameof(ChecklistDetails), new Dictionary<string, string> { ["checklist"] = id.ToString() }, cancellationToken: cancellationToken);
         if (answer is { Ok: true, Body: JsonObject checklist })
         {
+            checklist.Remove("candidateDefinition");
             checklist.Remove("definition");       // the text once more, as the phone reads it
             checklist["link"] = Link($"checklists/{id}");
         }
@@ -60,18 +61,20 @@ public sealed class WorkbookTools(TarolCalls calls, IHttpContextAccessor current
     /// <param name="customer">Only this customer.</param>
     /// <param name="checklist">Only of this checklist.</param>
     /// <param name="after">The page after.</param>
+    /// <param name="test">Test runs in place of real ones.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The page.</returns>
     [McpServerTool(Name = "list_runs", Title = "List filled-in checklists", ReadOnly = true, OpenWorld = false)]
-    [Description("Lists the runs (filled-in checklists), the newest first: id, checklist, reference of the delivery, who, when, state and number of deviations (answers outside what is expected). 50 per page; 'total' counts all that match. The answers are in get_run.")]
+    [Description("Lists the runs (filled-in checklists), the newest first: id, checklist, reference of the delivery, who, when, state and number of deviations (answers outside what is expected). Test runs, which try out a new version of a checklist and are no record of a delivery, are left out unless asked for. 50 per page; 'total' counts all that match. The answers are in get_run.")]
     public async Task<CallToolResult> ListRuns(
         [Description("Only runs in this state: InProgress, Completed or Cancelled.")] string? state = null,
         [Description("Only runs for this customer, exactly as written in the list.")] string? customer = null,
         [Description("Only runs of the checklist with this id.")] Guid? checklist = null,
         [Description("The 'next' value of the page before, for the page after it.")] string? after = null,
+        [Description("true lists the test runs instead of the real ones.")] bool test = false,
         CancellationToken cancellationToken = default)
     {
-        var answer = await List(nameof(Runs), new() { ["state"] = state, ["customer"] = customer, ["checklist"] = checklist?.ToString(), ["after"] = after }, cancellationToken);
+        var answer = await List(nameof(Runs), new() { ["state"] = state, ["customer"] = customer, ["checklist"] = checklist?.ToString(), ["test"] = test ? "true" : "false", ["after"] = after }, cancellationToken);
         if (answer is { Ok: true, Body: JsonObject page })
         {
             foreach (var row in page["items"]!.AsArray())
@@ -124,7 +127,7 @@ public sealed class WorkbookTools(TarolCalls calls, IHttpContextAccessor current
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The new checklist's id and link, or the mistakes.</returns>
     [McpServerTool(Name = "create_checklist", Title = "Create a checklist", Destructive = false, OpenWorld = false)]
-    [Description("Creates a new checklist as a draft; workers don't see it until a person publishes it in Workbook. A text with mistakes creates nothing and answers them by line: correct them and call again.")]
+    [Description("Creates a new checklist as a draft; workers don't see it until it is tested and a person releases it in Workbook. A text with mistakes creates nothing and answers them by line: correct them and call again.")]
     public async Task<CallToolResult> CreateChecklist(
         [Description("The title, not used by another checklist.")] string title,
         [Description("The checklist's text in the checklist language (see checklist_language).")] string text,

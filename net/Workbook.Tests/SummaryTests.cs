@@ -66,7 +66,7 @@ public sealed class SummaryTests
         }
         var parsed = ChecklistParser.Parse(source);
         Assert.Empty(parsed.Diagnostics);
-        return new RunDetails(Guid.Empty, ChecklistTitle.Create("Put-away").GetValueOrThrow(), Option.None,
+        return new RunDetails(Guid.Empty, ChecklistTitle.Create("Put-away").GetValueOrThrow(), false, Option.None,
             (Tarol.StronglyTypedId.Id<Checklist>)Guid.Empty, 1, Reference.Create("PA-1").GetValueOrThrow(), PersonName.Create("Kim").GetValueOrThrow(),
             "kim", Start, Option.None, Option.None, Option.None, Option.None, Option.None, answers.Count, 3, RunState.InProgress,
             [.. answers.Values], [], trail, parsed.Definition!.ToJson());
@@ -210,7 +210,7 @@ public sealed class SummaryTests
         await client.Change("/api/value-lists/save-value-lists", new JsonObject { ["source"] = "# Docks\n1\n" });
         var checklist = await client.Change("/api/checklists", new JsonObject { ["title"] = "Summed", ["customer"] = null, ["description"] = null });
         await client.Change($"/api/checklists/{checklist}/save-draft", new JsonObject { ["draft"] = "A: number kg\nB: text\nSummary:\n  Total: sum of A\n  Took: time from A to B\n" });
-        await client.Change($"/api/checklists/{checklist}/publish-checklist", new JsonObject());
+        await client.Release(checklist, ("a", "1"), ("b", "x"));
         var run = await client.Change("/api/runs", new JsonObject { ["checklist"] = checklist, ["reference"] = "R", ["performedBy"] = "Kim" });
         foreach (var (item, value, reason) in new[] { ("a", "1", null), ("b", "x", null), ("a", "2.5", "Typo") })
             await client.Change($"/api/runs/{run}/answer-item", new JsonObject { ["item"] = item, ["value"] = value, ["note"] = null, ["reason"] = reason });

@@ -1,6 +1,7 @@
 {
   "$schema": "../net/Workbook/Workbook.seed.schema.json",
   "steps": [
+    { "SetRequiredTestRuns": { "requiredTestRuns": 3 } },
     {
       "SaveValueLists": {
         "source": "# Carriers\nDHL Freight\nDB Schenker\nDachser\nKühne + Nagel\nRhenus\n\n# Docks\nDock 1\nDock 2\nDock 3\nDock 4\n"

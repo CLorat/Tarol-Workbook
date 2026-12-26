@@ -16,6 +16,21 @@ public static class ChecklistErrors
     /// <summary>The draft is the published version.</summary>
     public const string NothingToPublish = "Checklist.NothingToPublish";
 
+    /// <summary>This text is in test already.</summary>
+    public const string AlreadyInTest = "Checklist.AlreadyInTest";
+
+    /// <summary>The checklist has no version in test.</summary>
+    public const string NotInTest = "Checklist.NotInTest";
+
+    /// <summary>Not enough test runs are completed yet.</summary>
+    public const string TestRunsMissing = "Checklist.TestRunsMissing";
+
+    /// <summary>You took part in a test run of this version; somebody else has to release it.</summary>
+    public const string TesterReleases = "Checklist.TesterReleases";
+
+    /// <summary>A test run was completed since you opened this page. Look at it, then release.</summary>
+    public const string TestRunsNotSeen = "Checklist.TestRunsNotSeen";
+
     /// <summary>The checklist was never published.</summary>
     public const string NeverPublished = "Checklist.NeverPublished";
 }

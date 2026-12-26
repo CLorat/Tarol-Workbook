@@ -130,7 +130,7 @@ public sealed partial class PrintRunOperation(IRunReport report, IAggregateReade
     {
         ArgumentNullException.ThrowIfNull(run);
         var name = ChecklistParser.KeyOf($"{run.Reference.Value} {run.Title.Value}");
-        return (name.Length > 0 ? name : "checklist") + (trail ? "-with-audit-trail" : "") + ".pdf";
+        return (run.Test ? "test-" : "") + (name.Length > 0 ? name : "checklist") + (trail ? "-with-audit-trail" : "") + ".pdf";
     }
 }
 

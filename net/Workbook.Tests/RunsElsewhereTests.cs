@@ -37,7 +37,7 @@ public sealed class RunsElsewhereTests
     }
 
     private static RunsRow Row(Guid id, Guid checklist, string reference, RunState state, params (string Item, string Value)[] answers) =>
-        new(id, "Outbound", null, checklist, 1, reference, "Kim", At.AddDays(reference.Length), null,
+        new(id, "Outbound", false, null, checklist, 1, reference, "Kim", At.AddDays(reference.Length), null,
             answers.Select(a => new Answer(ItemKey.Create(a.Item).GetValueOrThrow(), AnswerValue.Create(a.Value).GetValueOrThrow(), Option.None, false, At, "kim")).ToList(),
             state);
 
@@ -61,7 +61,7 @@ public sealed class RunsElsewhereTests
             Row(Guid.CreateVersion7(), Outbound, "TO-333", RunState.Completed, ("pallet.1.sscc", "340123450000000024"), ("seal", "340123450000000017")));
         var definition = ChecklistParser.Parse(Source).Definition!;
 
-        var others = await RunsElsewhere.Find(store, Guid.Empty, me, Outbound, definition, "pallet.1.sscc", "340123450000000017", TestContext.Current.CancellationToken);
+        var others = await RunsElsewhere.Find(store, Guid.Empty, me, Outbound, definition, "pallet.1.sscc", "340123450000000017", false, TestContext.Current.CancellationToken);
 
         // not itself, not a cancelled run, not another checklist, not another question
         var other = Assert.Single(others);
@@ -74,7 +74,7 @@ public sealed class RunsElsewhereTests
         var store = await Store(Row(Guid.CreateVersion7(), Outbound, "TO-1", RunState.Completed, ("seal", "S-1")));
         var definition = ChecklistParser.Parse(Source).Definition!;
 
-        Assert.Empty(await RunsElsewhere.Find(store, Guid.Empty, Guid.CreateVersion7(), Outbound, definition, "seal", "S-1", TestContext.Current.CancellationToken));
+        Assert.Empty(await RunsElsewhere.Find(store, Guid.Empty, Guid.CreateVersion7(), Outbound, definition, "seal", "S-1", false, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -85,8 +85,24 @@ public sealed class RunsElsewhereTests
         var store = await Store(rows);
         var definition = ChecklistParser.Parse(Source).Definition!;
 
-        var others = await RunsElsewhere.Find(store, Guid.Empty, Guid.CreateVersion7(), Outbound, definition, "pallet.1.sscc", "s-1", TestContext.Current.CancellationToken);
+        var others = await RunsElsewhere.Find(store, Guid.Empty, Guid.CreateVersion7(), Outbound, definition, "pallet.1.sscc", "s-1", false, TestContext.Current.CancellationToken);
 
         Assert.Equal(450, others.Count);
+    }
+
+    // a test run with a real pallet's code must not make that pallet's real run a deviation, nor the other way round (W-45)
+    [Fact]
+    public async Task ATestRunAndARealRunAreNeverCompared()
+    {
+        var test = Row(Guid.CreateVersion7(), Outbound, "T-1", RunState.Completed, ("seal", "S-1")) with { Test = true };
+        var real = Row(Guid.CreateVersion7(), Outbound, "TO-1", RunState.Completed, ("seal", "S-1"));
+        var store = await Store(test, real);
+        var definition = ChecklistParser.Parse("Seal: text, unique across runs").Definition!;
+
+        var forReal = await RunsElsewhere.Find(store, Guid.Empty, Guid.CreateVersion7(), Outbound, definition, "seal", "S-1", false, TestContext.Current.CancellationToken);
+        var forTest = await RunsElsewhere.Find(store, Guid.Empty, Guid.CreateVersion7(), Outbound, definition, "seal", "S-1", true, TestContext.Current.CancellationToken);
+
+        Assert.Equal("TO-1", Assert.Single(forReal).Reference);
+        Assert.Equal("T-1", Assert.Single(forTest).Reference);
     }
 }

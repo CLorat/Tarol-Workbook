@@ -13,6 +13,8 @@ aggregate Run {
   performedBy: PersonName
   startedBy: User
   startedAt: DateTime
+  /// A test run tries out a version in test: it is no record of a delivery and is marked as a test everywhere (W-45).
+  test: Bool = false
   answers: List<Answer>
   photos: List<PhotoOf>
   completedAt: DateTime?
@@ -26,10 +28,11 @@ aggregate Run {
   states en "Status" InProgress initial en "In progress", Completed, Cancelled
   frozen in Completed, Cancelled raises RunClosed
 
-  event Started en "Started" {
+  event Started version 2 en "Started" {
     checklist: Checklist  title: ChecklistTitle  customer: CustomerName?  checklistVersion: Int  definition: Text
-    reference: Reference  performedBy: PersonName  startedBy: User  startedAt: DateTime
+    reference: Reference  performedBy: PersonName  startedBy: User  startedAt: DateTime  test: Bool
     add trail { action <- Started  at <- event.startedAt  by <- event.startedBy }
+    upcast from 1 { test <- false }
     -> InProgress
   }
   event Answered en "Answered" {
@@ -64,6 +67,10 @@ aggregate Run {
     upcast from 1 { completedBy <- null }
     -> Completed
   }
+  /// A test run was completed: its checklist counts it (NoteTestRun).
+  event TestCompleted en "Test completed" {
+    checklist: Checklist  run: Run  version: Int  reference: Reference  performedBy: PersonName  testers: List<User>  deviations: Int  completedAt: DateTime
+  }
   event Cancelled version 2 en "Cancelled" {
     cancelReason: Reason?  cancelledBy: User?  cancelledAt: DateTime?
     add trail { action <- TrailAction.Cancelled  at <- event.cancelledAt  by <- event.cancelledBy  reason <- event.cancelReason }
@@ -73,6 +80,7 @@ aggregate Run {
 
   error RunClosed conflict en "The checklist is completed or cancelled and can't be changed."
   error ChecklistNotPublished conflict en "Only a published checklist can be filled in."
+  error NoVersionInTest conflict en "The checklist has no version in test."
   error UnknownItem invalid en "The checklist has no such item."
   error AnswerInvalid invalid en "This answer doesn't fit the item."
   error ListMissing conflict en "The checklist takes answers from a value list that doesn't exist; an admin adds it under Value lists."
@@ -130,7 +138,27 @@ command StartRun creates Run {
   emits Started {
     checklist <- input.checklist  title <- Checklist.title  customer <- Checklist.customer  checklistVersion <- Checklist.currentVersion
     definition <- withValues  reference <- input.reference  performedBy <- input.performedBy
-    startedBy <- currentUser  startedAt <- now
+    startedBy <- currentUser  startedAt <- now  test <- false
+  }
+}
+
+/// Starts a test run on the checklist's version in test, with the same checks as a real one.
+command StartTestRun creates Run {
+  checklist: Checklist
+  reference: Reference
+  performedBy: PersonName
+  label en "Start test run"
+  route POST "/api/runs/test"
+  reads Checklist at input.checklist
+  reads ValueLists
+  let withValues = withLists(Checklist.candidateDefinition, ValueLists.source)
+  guard inTest: Checklist.inTest raises NoVersionInTest
+  guard listsKnown: listsKnown(Checklist.candidateDefinition, ValueLists.source) raises ListMissing
+  guard referenceFits: referenceFits(withValues, input.reference) raises ReferenceInvalid at reference
+  emits Started {
+    checklist <- input.checklist  title <- Checklist.title  customer <- Checklist.customer  checklistVersion <- Checklist.lastVersion
+    definition <- withValues  reference <- input.reference  performedBy <- input.performedBy
+    startedBy <- currentUser  startedAt <- now  test <- true
   }
 }
 
@@ -172,6 +200,10 @@ command CompleteRun on Run {
   transitions InProgress -> Completed
   guard complete: isComplete(definition, answers, photos, startedAt) raises Incomplete
   emits Completed { completedAt <- now  completedBy <- currentUser }
+  emits TestCompleted when test {
+    checklist <- checklist  run <- id  version <- checklistVersion  reference <- reference  performedBy <- performedBy
+    testers <- testersOf(trail, currentUser)  deviations <- deviations  completedAt <- now
+  }
 }
 
 command CancelRun on Run {
@@ -181,6 +213,8 @@ command CancelRun on Run {
   emits Cancelled { cancelReason <- input.reason  cancelledBy <- currentUser  cancelledAt <- now }
 }
 
+/// Everybody who did a step of the run, the person completing it included (WorkbookRules).
+rule testersOf(trail: List<TrailEntry>, completedBy: User) -> List<User> implemented in code
 /// Whether the delivery's reference looks as the checklist says (Reference is like "LS-99999"); any does when it says nothing
 /// (ChecklistAnswers).
 rule referenceFits(definition: Text, reference: Reference) -> Bool implemented in code
@@ -205,11 +239,11 @@ rule overwrites(definition: Text, answers: List<Answer>, item: ItemKey, value: A
 rule isComplete(definition: Text, answers: List<Answer>, photos: List<PhotoOf>, startedAt: DateTime) -> Bool implemented in code
 
 view RunDetails of Run {
-  shows title, customer, checklist, checklistVersion, reference, performedBy, startedBy, startedAt, completedAt, completedBy, cancelReason, cancelledBy, cancelledAt, answerCount, deviations, state, answers, photos, trail, definition
+  shows title, test, customer, checklist, checklistVersion, reference, performedBy, startedBy, startedAt, completedAt, completedBy, cancelReason, cancelledBy, cancelledAt, answerCount, deviations, state, answers, photos, trail, definition
   title reference
 }
 
-list Runs of Run version 1 {
-  columns title sort, customer, checklist, checklistVersion, reference sort, performedBy sort, startedAt sort descending default, completedAt, answers, answerCount, deviations, state
-  filter state, customer, checklist
+list Runs of Run version 2 {
+  columns title sort, test, customer, checklist, checklistVersion, reference sort, performedBy sort, startedAt sort descending default, completedAt, answers, answerCount, deviations, state
+  filter state, customer, checklist, test
 }

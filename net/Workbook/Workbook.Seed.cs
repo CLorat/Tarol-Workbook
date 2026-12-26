@@ -23,6 +23,12 @@ public static class WorkbookSeed
             { Members = ["checklist", "customer", "description"], Required = ["checklist"], References = [new("checklist", "Checklist")] },
         new SeedCommand<SaveDraft>("SaveDraft", "Checklist", Json.GetTypeInfo<SaveDraft>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["checklist", "draft"], Required = ["checklist", "draft"], References = [new("checklist", "Checklist")] },
+        new SeedCommand<ReleaseForTesting>("ReleaseForTesting", "Checklist", Json.GetTypeInfo<ReleaseForTesting>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["checklist"], Required = ["checklist"], References = [new("checklist", "Checklist")] },
+        new SeedCommand<NoteTestRun>("NoteTestRun", "Checklist", Json.GetTypeInfo<NoteTestRun>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["checklist", "run", "version", "reference", "performedBy", "testers", "deviations", "completedAt"], Required = ["checklist", "run", "version", "reference", "performedBy", "deviations", "completedAt"], Lists = ["testers"], References = [new("checklist", "Checklist"), new("run", "Run")] },
+        new SeedCommand<ReleaseVersion>("ReleaseVersion", "Checklist", Json.GetTypeInfo<ReleaseVersion>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["checklist", "version", "seen"], Required = ["checklist", "version"], Lists = ["seen"], References = [new("checklist", "Checklist"), new("seen", "Run")] },
         new SeedCommand<PublishChecklist>("PublishChecklist", "Checklist", Json.GetTypeInfo<PublishChecklist>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["checklist"], Required = ["checklist"], References = [new("checklist", "Checklist")] },
         new SeedCommand<RetireChecklist>("RetireChecklist", "Checklist", Json.GetTypeInfo<RetireChecklist>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
@@ -39,6 +45,8 @@ public static class WorkbookSeed
             { Members = ["run", "photo", "reason", "by", "at"], Required = ["run", "photo"], References = [new("run", "Run"), new("photo", "RunPhoto")] },
         new SeedCommand<StartRun>("StartRun", "Run", Json.GetTypeInfo<StartRun>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["checklist", "reference", "performedBy"], Required = ["checklist", "reference", "performedBy"], References = [new("checklist", "Checklist")], Title = "reference" },
+        new SeedCommand<StartTestRun>("StartTestRun", "Run", Json.GetTypeInfo<StartTestRun>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["checklist", "reference", "performedBy"], Required = ["checklist", "reference", "performedBy"], References = [new("checklist", "Checklist")], Title = "reference" },
         new SeedCommand<AnswerItem>("AnswerItem", "Run", Json.GetTypeInfo<AnswerItem>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["run", "item", "value", "note", "reason"], Required = ["run", "item", "value"], References = [new("run", "Run")] },
         new SeedCommand<ClearAnswer>("ClearAnswer", "Run", Json.GetTypeInfo<ClearAnswer>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
@@ -47,6 +55,8 @@ public static class WorkbookSeed
             { Members = ["run"], Required = ["run"], References = [new("run", "Run")] },
         new SeedCommand<CancelRun>("CancelRun", "Run", Json.GetTypeInfo<CancelRun>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["run", "reason"], Required = ["run", "reason"], References = [new("run", "Run")] },
+        new SeedCommand<SetRequiredTestRuns>("SetRequiredTestRuns", "TestPolicy", Json.GetTypeInfo<SetRequiredTestRuns>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["requiredTestRuns"], Required = ["requiredTestRuns"] },
     ]);
 
     /// <summary>

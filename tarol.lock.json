@@ -51,7 +51,7 @@
       ]
     },
     "Workbook/checklist.published": {
-      "version": 1,
+      "version": 2,
       "fields": [
         {
           "name": "currentVersion",
@@ -77,6 +77,11 @@
           "name": "publishedAt",
           "type": "DateTime?",
           "pii": false
+        },
+        {
+          "name": "publishedBy",
+          "type": "User?",
+          "pii": false
         }
       ]
     },
@@ -97,6 +102,86 @@
     "Workbook/checklist.retired": {
       "version": 1,
       "fields": []
+    },
+    "Workbook/checklist.test_run_noted": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "run",
+          "type": "Run",
+          "pii": false
+        },
+        {
+          "name": "version",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "reference",
+          "type": "Reference",
+          "pii": false
+        },
+        {
+          "name": "performedBy",
+          "type": "PersonName",
+          "pii": false
+        },
+        {
+          "name": "testers",
+          "type": "List<User>",
+          "pii": false
+        },
+        {
+          "name": "deviations",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "completedAt",
+          "type": "DateTime",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/checklist.test_started": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "candidateVersion",
+          "type": "Int?",
+          "pii": false
+        },
+        {
+          "name": "candidateSource",
+          "type": "ChecklistSource?",
+          "pii": false
+        },
+        {
+          "name": "candidateDefinition",
+          "type": "Text",
+          "pii": false
+        },
+        {
+          "name": "candidateItemCount",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "candidateAt",
+          "type": "DateTime?",
+          "pii": false
+        },
+        {
+          "name": "candidateBy",
+          "type": "User?",
+          "pii": false
+        },
+        {
+          "name": "lastVersion",
+          "type": "Int",
+          "pii": false
+        }
+      ]
     },
     "Workbook/run_photo.photo_added": {
       "version": 1,
@@ -314,7 +399,7 @@
       ]
     },
     "Workbook/run.started": {
-      "version": 1,
+      "version": 2,
       "fields": [
         {
           "name": "checklist",
@@ -360,8 +445,82 @@
           "name": "startedAt",
           "type": "DateTime",
           "pii": false
+        },
+        {
+          "name": "test",
+          "type": "Bool",
+          "pii": false
         }
       ]
+    },
+    "Workbook/run.test_completed": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "checklist",
+          "type": "Checklist",
+          "pii": false
+        },
+        {
+          "name": "run",
+          "type": "Run",
+          "pii": false
+        },
+        {
+          "name": "version",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "reference",
+          "type": "Reference",
+          "pii": false
+        },
+        {
+          "name": "performedBy",
+          "type": "PersonName",
+          "pii": false
+        },
+        {
+          "name": "testers",
+          "type": "List<User>",
+          "pii": false
+        },
+        {
+          "name": "deviations",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "completedAt",
+          "type": "DateTime",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/test_policy.required_test_runs_set": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "requiredTestRuns",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "changedAt",
+          "type": "DateTime?",
+          "pii": false
+        },
+        {
+          "name": "changedBy",
+          "type": "User?",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/test_policy.started": {
+      "version": 1,
+      "fields": []
     },
     "Workbook/value_lists.lists_created": {
       "version": 1,
@@ -440,7 +599,7 @@
   },
   "lists": {
     "Workbook/Checklists": {
-      "version": 1,
+      "version": 2,
       "columns": [
         {
           "name": "title",
@@ -465,6 +624,21 @@
         {
           "name": "publishedAt",
           "type": "DateTime?",
+          "pii": false
+        },
+        {
+          "name": "candidateVersion",
+          "type": "Int?",
+          "pii": false
+        },
+        {
+          "name": "candidateItemCount",
+          "type": "Int",
+          "pii": false
+        },
+        {
+          "name": "inTest",
+          "type": "Bool",
           "pii": false
         },
         {
@@ -505,11 +679,16 @@
       ]
     },
     "Workbook/Runs": {
-      "version": 1,
+      "version": 2,
       "columns": [
         {
           "name": "title",
           "type": "ChecklistTitle",
+          "pii": false
+        },
+        {
+          "name": "test",
+          "type": "Bool",
           "pii": false
         },
         {

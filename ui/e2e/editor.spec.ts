@@ -1,9 +1,9 @@
 // The admin's way on a laptop: a new checklist, its text written with the preview and the mistakes beside it, saved and
-// published; the worker's start page then offers it. A line with a dash is a mistake, the language's
+// released for testing; the worker's start page then offers it for test runs (testing.spec.ts goes on to the release). A line with a dash is a mistake, the language's
 // description is copied for a chat AI, and Write with AI (the stand-in e2e/fake-ai.ts) puts its text into the editor.
 import { expect, test } from '@playwright/test';
 
-test('an admin writes, checks and publishes a checklist', async ({ page }) => {
+test('an admin writes, checks and releases a checklist for testing', async ({ page }) => {
     await page.goto('/#/checklists');
     await page.getByRole('button', { name: 'New checklist' }).click();
     const dialog = page.getByRole('dialog');
@@ -17,7 +17,7 @@ test('an admin writes, checks and publishes a checklist', async ({ page }) => {
     await source.fill('# Arrival\nSeal intact: yes / no, expect yes\nPallets: count 1..x\n');
     // the server's parser answers with the mistake and its line
     await expect(page.getByRole('button', { name: 'Line 3' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Publish as version 1/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Release version 1 for testing' })).toBeDisabled();
     await page.screenshot({ path: 'test-results/editor-mistake.png' });
 
     await source.fill(
@@ -29,12 +29,14 @@ test('an admin writes, checks and publishes a checklist', async ({ page }) => {
     await expect(page.getByText('If “Seal intact” is no')).toBeVisible();
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(page.getByText('Draft saved', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: /Publish as version 1/ }).click();
-    await expect(page.getByText('Workers fill in version 1.')).toBeVisible();
-    await page.screenshot({ path: 'test-results/editor-published.png' });
+    await page.getByRole('button', { name: 'Release version 1 for testing' }).click();
+    await expect(page.getByRole('link', { name: 'Version 1 is in test' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/editor-in-test.png' });
 
     await page.goto('/#/start');
-    await expect(page.getByRole('button', { name: /Inbound – E2E Spedition/ })).toBeVisible();
+    // for a test run only: the one entry carries the mark
+    await expect(page.getByRole('button', { name: /Inbound – E2E Spedition/ })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /TEST Inbound – E2E Spedition/ })).toBeVisible();
 });
 
 test('a line with a dash is a mistake, the cheat sheet is correct, and the language is copied for a chat AI', async ({

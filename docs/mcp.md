@@ -10,7 +10,7 @@ and runs, and write new checklists as drafts. It is **off** until `Workbook:Mcp:
 | `checklist_language` | how checklists are written | admin |
 | `create_checklist` | a new checklist as a **draft**, answered with its link; a text with mistakes creates nothing and answers them by line | admin |
 
-Nothing publishes, changes or retires a checklist, or touches a run. Each tool runs the entries of `/api` as the caller, so
+Nothing releases a checklist (for testing or for work), changes or retires a checklist, or touches a run. Each tool runs the entries of `/api` as the caller, so
 roles, checks and the history are the app's. Answers hold what the runs hold, workers' names included: they go to the assistant
 the person uses. Photos and the audit trail are left out.
 

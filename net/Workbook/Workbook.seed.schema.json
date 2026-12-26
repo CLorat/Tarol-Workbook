@@ -229,7 +229,152 @@
             "additionalProperties": false
           },
           {
-            "description": "Reads the draft with the checklist language's parser and publishes it as the next version; a retired checklist is refused (frozen), and so is a draft that is the published version already.",
+            "description": "Reads the draft with the checklist language's parser and makes it the version in test, in place of an earlier one, whose test runs no longer count. Workers go on with the published version.",
+            "type": "object",
+            "properties": {
+              "ReleaseForTesting": {
+                "type": "object",
+                "properties": {
+                  "checklist": {
+                    "description": "The name of a Checklist an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "checklist"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Checklist, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ReleaseForTesting"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Notes a completed test run. One of a version that is no longer in test (a newer one is, or it was released) counts for nothing.",
+            "type": "object",
+            "properties": {
+              "NoteTestRun": {
+                "type": "object",
+                "properties": {
+                  "checklist": {
+                    "description": "The name of a Checklist an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "run": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a Run an earlier step created."
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "performedBy": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "testers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "deviations": {
+                    "type": "integer"
+                  },
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "checklist",
+                  "run",
+                  "version",
+                  "reference",
+                  "performedBy",
+                  "deviations",
+                  "completedAt"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Checklist, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "NoteTestRun"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Publishes the version in test. IT says how many test runs it needs (TestPolicy); who took part in one can't release it; and `seen` names the test runs the person was shown, so none is released unseen.",
+            "type": "object",
+            "properties": {
+              "ReleaseVersion": {
+                "type": "object",
+                "properties": {
+                  "checklist": {
+                    "description": "The name of a Checklist an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "seen": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The name of a Run an earlier step created."
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "checklist",
+                  "version"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Checklist, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ReleaseVersion"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Publishes the draft without test runs: only for the example data (WorkbookSeed), so it has no HTTP entry.",
             "type": "object",
             "properties": {
               "PublishChecklist": {
@@ -552,6 +697,50 @@
             "additionalProperties": false
           },
           {
+            "description": "Starts a test run on the checklist's version in test, with the same checks as a real one.",
+            "type": "object",
+            "properties": {
+              "StartTestRun": {
+                "type": "object",
+                "properties": {
+                  "checklist": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a Checklist an earlier step created."
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "performedBy": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "checklist",
+                  "reference",
+                  "performedBy"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Run, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "StartTestRun"
+            ],
+            "additionalProperties": false
+          },
+          {
             "type": "object",
             "properties": {
               "AnswerItem": {
@@ -720,6 +909,35 @@
             },
             "required": [
               "CancelRun"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "SetRequiredTestRuns": {
+                "type": "object",
+                "properties": {
+                  "requiredTestRuns": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "requiredTestRuns"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the TestPolicy, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "SetRequiredTestRuns"
             ],
             "additionalProperties": false
           }

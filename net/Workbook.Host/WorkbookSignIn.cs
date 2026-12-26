@@ -8,12 +8,12 @@ namespace Workbook.Hosting;
 /// <summary>
 /// How the host signs people in. With <c>Workbook:EntraId</c> configured, Microsoft Entra ID is the identity provider in every
 /// environment (W-41, as in Tarol Atlas): a user is <c>Actor.User(oid)</c>, the roles are the app registration's app roles
-/// (<c>admin</c>, <c>worker</c>). Without it, by environment:
+/// (<c>admin</c>, <c>worker</c>, <c>it</c>). Without it, by environment:
 /// <list type="bullet">
-/// <item><b>Development</b>: every request is <c>Workbook:Dev</c> (default <c>dev</c> with <c>admin,worker</c>); the header
-/// <c>X-Dev-Roles</c> asks for other roles.</item>
+/// <item><b>Development</b>: every request is <c>Workbook:Dev</c> (default <c>dev</c> with <c>admin,worker,it</c>); the header
+/// <c>X-Dev-Roles</c> asks for other roles, <c>X-Dev-User</c> for another person.</item>
 /// <item><b>Staging</b> (the locked test site, deploy/README.md): every request is the fixed test user of
-/// <c>Workbook:TestUser</c>, and <c>X-Dev-Roles</c> is ignored. The section is required: without it the host does not start.
+/// <c>Workbook:TestUser</c>, and both headers are ignored. The section is required: without it the host does not start.
 /// Only for a host that is reachable solely through a proxy that asks for a password.</item>
 /// <item>Every other environment: no scheme, every call is refused.</item>
 /// </list>

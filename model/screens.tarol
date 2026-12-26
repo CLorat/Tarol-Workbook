@@ -9,8 +9,9 @@ screen RunsScreen {
   navigation group "Work" en "Work"
   icon "run"
   shows Runs, RunDetails
-  tab "open" Runs where state = InProgress en "In progress"
-  tab "completed" Runs where state = Completed en "Completed"
+  tab "open" Runs where state = InProgress and test = false en "In progress"
+  tab "completed" Runs where state = Completed and test = false en "Completed"
+  tab "tests" Runs where test = true en "Test runs"
   actions CancelRun
 }
 
@@ -22,5 +23,6 @@ screen ChecklistsScreen {
   shows Checklists, ChecklistDetails
   tab "published" Checklists where state = Published en "Published"
   tab "drafts" Checklists where state = Draft en "Drafts"
-  actions CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, PublishChecklist, RetireChecklist, ReactivateChecklist
+  tab "tests" Checklists where inTest = true en "In test"
+  actions CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, RetireChecklist, ReactivateChecklist
 }

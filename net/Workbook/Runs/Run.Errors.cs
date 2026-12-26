@@ -10,6 +10,9 @@ public static class RunErrors
     /// <summary>Only a published checklist can be filled in.</summary>
     public const string ChecklistNotPublished = "Run.ChecklistNotPublished";
 
+    /// <summary>The checklist has no version in test.</summary>
+    public const string NoVersionInTest = "Run.NoVersionInTest";
+
     /// <summary>The checklist has no such item.</summary>
     public const string UnknownItem = "Run.UnknownItem";
 

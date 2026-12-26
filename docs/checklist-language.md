@@ -174,7 +174,7 @@ Loading dock: text, expect from Docks, optional
   the worker types.
 * `expect from Docks`: another answer is a deviation, which needs a note; the PDF says which list was expected.
 * A run copies the values its checklist needs when it starts, so a run reads the same however a list changes later. A
-  changed list reaches the runs started after it, and no checklist has to be published again.
+  changed list reaches the runs started after it, and no checklist has to be tested and released again.
 * A checklist that names a list the lists don't have can't be started; the worker reads that an admin adds it. The editor
   doesn't check list names, since the lists change on their own.
 * `Reference is text, from Delivery notes` works too.

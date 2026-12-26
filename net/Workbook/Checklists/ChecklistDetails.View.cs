@@ -2,7 +2,7 @@
 namespace Workbook;
 
 [Endpoint("GET /api/checklists/{checklist}")]
-public sealed record ChecklistDetails(Guid Id, ChecklistTitle Title, Option<CustomerName> Customer, Option<Description> Description, int CurrentVersion, int ItemCount, Option<DateTimeOffset> PublishedAt, ChecklistState State, ChecklistSource Draft, string Definition) : IView<Checklist, ChecklistDetails>
+public sealed record ChecklistDetails(Guid Id, ChecklistTitle Title, Option<CustomerName> Customer, Option<Description> Description, int CurrentVersion, int ItemCount, Option<DateTimeOffset> PublishedAt, Option<string> PublishedBy, Option<int> CandidateVersion, Option<DateTimeOffset> CandidateAt, Option<string> CandidateBy, bool InTest, int LastVersion, ChecklistState State, ChecklistSource Draft, string Definition, string CandidateDefinition, IReadOnlyList<TestRun> TestRuns) : IView<Checklist, ChecklistDetails>
 {
-    public static ChecklistDetails From(Checklist checklist) => new(checklist.Id.Value, checklist.Title, checklist.Customer, checklist.Description, checklist.CurrentVersion, checklist.ItemCount, checklist.PublishedAt, checklist.State, checklist.Draft, checklist.Definition);
+    public static ChecklistDetails From(Checklist checklist) => new(checklist.Id.Value, checklist.Title, checklist.Customer, checklist.Description, checklist.CurrentVersion, checklist.ItemCount, checklist.PublishedAt, checklist.PublishedBy, checklist.CandidateVersion, checklist.CandidateAt, checklist.CandidateBy, checklist.InTest, checklist.LastVersion, checklist.State, checklist.Draft, checklist.Definition, checklist.CandidateDefinition, checklist.TestRuns);
 }

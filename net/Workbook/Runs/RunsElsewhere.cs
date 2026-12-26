@@ -27,10 +27,11 @@ public static class RunsElsewhere
     /// <param name="definition">The run's definition.</param>
     /// <param name="answerKey">The answer key in the run asking.</param>
     /// <param name="value">The answer.</param>
+    /// <param name="test">Whether the run asking is a test run: it is compared with test runs only, a real one with real ones only (W-45).</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The other runs, the earliest first; none when the question is not unique across runs.</returns>
     public static async Task<IReadOnlyList<OtherRun>> Find(IReadModelStore<RunsRow> store, Guid tenant, Guid run, Guid checklist,
-        ChecklistDefinition definition, string answerKey, string value, CancellationToken cancellationToken)
+        ChecklistDefinition definition, string answerKey, string value, bool test, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(store);
         if (ChecklistAnswers.Resolve(definition, answerKey) is not { AcrossRuns: true } item)
@@ -49,7 +50,7 @@ public static class RunsElsewhere
                 break;
             foreach (var row in rows.Items)
             {
-                if (row.Id == run || row.State == RunState.Cancelled)
+                if (row.Id == run || row.Test != test || row.State == RunState.Cancelled)
                     continue;
                 // the same question in any instance of the other run, with the same answer
                 var same = row.Answers.FirstOrDefault(a => a.Item.Value.Split('.')[^1] == item.Key && ChecklistAnswers.Same(item, a.Value.Value, value));
@@ -80,7 +81,7 @@ public static class RunsElsewhere
         var store = readModels.Store<RunsRow>();
         foreach (var answer in run.Answers)
         {
-            var others = await Find(store, TenantOf(context.Tenant), run.Id, run.Checklist.Value, definition, answer.Item.Value, answer.Value.Value, cancellationToken);
+            var others = await Find(store, TenantOf(context.Tenant), run.Id, run.Checklist.Value, definition, answer.Item.Value, answer.Value.Value, run.Test, cancellationToken);
             if (others.Count > 0)
                 byKey[answer.Item.Value] = others;
         }

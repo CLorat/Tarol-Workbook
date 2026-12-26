@@ -6,7 +6,7 @@
     "env": { "Workbook__Seed": "../../seed/checklists.json", "Workbook__Ai__Model": "lens" }
   },
   "page": { "run": "npm --prefix ui run --silent dev -- --host 127.0.0.1", "url": "http://127.0.0.1:5174" },
-  "people": { "ada": ["admin"], "kim": ["worker"], "lee": ["worker"] },
+  "people": { "ada": ["admin"], "kim": ["worker"], "lee": ["worker"], "ida": ["it"] },
   "systems": {
     "ai": {
       "title": "AI service",
