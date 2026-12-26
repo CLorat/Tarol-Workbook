@@ -330,7 +330,7 @@
             "additionalProperties": false
           },
           {
-            "description": "Publishes the version in test. IT says how many test runs it needs (TestPolicy); who took part in one can't release it; and `seen` names the test runs the person was shown, so none is released unseen.",
+            "description": "Publishes the version in test. IT says how many test runs it needs (TestPolicy); who took part in one can't release it, unless IT allows it; and `seen` names the test runs the person was shown, so none is released unseen.",
             "type": "object",
             "properties": {
               "ReleaseVersion": {
@@ -938,6 +938,36 @@
             },
             "required": [
               "SetRequiredTestRuns"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Turns the second person on or off: normally whoever did a step of a test run can't release the version (W-46).",
+            "type": "object",
+            "properties": {
+              "SetTesterMayRelease": {
+                "type": "object",
+                "properties": {
+                  "testerMayRelease": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "testerMayRelease"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the TestPolicy, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "SetTesterMayRelease"
             ],
             "additionalProperties": false
           }

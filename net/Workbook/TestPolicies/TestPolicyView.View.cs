@@ -2,7 +2,7 @@
 namespace Workbook;
 
 [Endpoint("GET /api/test-policies")]
-public sealed record TestPolicyView(Guid Id, int RequiredTestRuns, Option<DateTimeOffset> ChangedAt, Option<string> ChangedBy) : IView<TestPolicy, TestPolicyView>
+public sealed record TestPolicyView(Guid Id, int RequiredTestRuns, bool TesterMayRelease, Option<DateTimeOffset> ChangedAt, Option<string> ChangedBy) : IView<TestPolicy, TestPolicyView>
 {
-    public static TestPolicyView From(TestPolicy testPolicy) => new(testPolicy.Id.Value, testPolicy.RequiredTestRuns, testPolicy.ChangedAt, testPolicy.ChangedBy);
+    public static TestPolicyView From(TestPolicy testPolicy) => new(testPolicy.Id.Value, testPolicy.RequiredTestRuns, testPolicy.TesterMayRelease, testPolicy.ChangedAt, testPolicy.ChangedBy);
 }

@@ -2,13 +2,14 @@
 namespace Workbook;
 
 /// <summary>
-/// What IT decides for the whole warehouse: how many completed test runs a version needs before it can be released (W-45). The
-/// tenant has one; until IT has saved it, nothing can be released.
+/// What IT decides for the whole warehouse: how many completed test runs a version needs before it can be released (W-45), and
+/// whether somebody who tested it may release it too (W-46). The tenant has one; until IT has saved it, nothing can be released.
 /// </summary>
 [PerTenant]
 public partial class TestPolicy : AggregateRoot<TestPolicy>, IStartable<TestPolicy>
 {
     public int RequiredTestRuns { get; private set; } = 0;
+    public bool TesterMayRelease { get; private set; } = false;
     public Option<DateTimeOffset> ChangedAt { get; private set; }
     public Option<string> ChangedBy { get; private set; }
     public TestPolicyState State { get; private set; }
@@ -26,5 +27,12 @@ public partial class TestPolicy : AggregateRoot<TestPolicy>, IStartable<TestPoli
         if (ChangedAt.IsSome && RequiredTestRuns == requiredTestRuns) return Result.Success();
         if (!(requiredTestRuns >= 1 && requiredTestRuns <= 20)) return Invalid.Field("requiredTestRuns", TestPolicyErrors.TestRunsOutOfRange);
         return Raise(new RequiredTestRunsSet(requiredTestRuns, now, actor));
+    }
+
+    /// <summary>Turns the second person on or off: normally whoever did a step of a test run can't release the version (W-46).</summary>
+    public Result SetTesterMayRelease(bool testerMayRelease, string actor, DateTimeOffset now)
+    {
+        if (TesterMayRelease == testerMayRelease) return Result.Success();
+        return Raise(new TesterReleaseSet(testerMayRelease, now, actor));
     }
 }

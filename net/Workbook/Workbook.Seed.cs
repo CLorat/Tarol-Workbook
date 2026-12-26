@@ -57,6 +57,8 @@ public static class WorkbookSeed
             { Members = ["run", "reason"], Required = ["run", "reason"], References = [new("run", "Run")] },
         new SeedCommand<SetRequiredTestRuns>("SetRequiredTestRuns", "TestPolicy", Json.GetTypeInfo<SetRequiredTestRuns>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["requiredTestRuns"], Required = ["requiredTestRuns"] },
+        new SeedCommand<SetTesterMayRelease>("SetTesterMayRelease", "TestPolicy", Json.GetTypeInfo<SetTesterMayRelease>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["testerMayRelease"], Required = ["testerMayRelease"] },
     ]);
 
     /// <summary>

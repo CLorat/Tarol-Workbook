@@ -522,6 +522,26 @@
       "version": 1,
       "fields": []
     },
+    "Workbook/test_policy.tester_release_set": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "testerMayRelease",
+          "type": "Bool",
+          "pii": false
+        },
+        {
+          "name": "changedAt",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "changedBy",
+          "type": "User",
+          "pii": false
+        }
+      ]
+    },
     "Workbook/value_lists.lists_created": {
       "version": 1,
       "fields": [

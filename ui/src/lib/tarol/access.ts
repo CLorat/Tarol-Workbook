@@ -93,6 +93,9 @@ export const access = {
   setRequiredTestRuns: {
     it: "always"
   },
+  setTesterMayRelease: {
+    it: "always"
+  },
   startRun: {
     worker: "always"
   },

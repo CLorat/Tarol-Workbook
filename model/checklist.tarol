@@ -182,7 +182,8 @@ rule tested(testRuns: List<TestRun>, person: User) -> Bool implemented in code
 /// Whether the runs are exactly the completed test runs (WorkbookRules).
 rule sameRuns(testRuns: List<TestRun>, seen: List<Run>) -> Bool implemented in code
 
-/// Publishes the version in test. IT says how many test runs it needs (TestPolicy); who took part in one can't release it; and
+/// Publishes the version in test. IT says how many test runs it needs (TestPolicy); who took part in one can't release it,
+/// unless IT allows it; and
 /// `seen` names the test runs the person was shown, so none is released unseen.
 command ReleaseVersion on Checklist {
   version: Int
@@ -191,8 +192,8 @@ command ReleaseVersion on Checklist {
   reads TestPolicy
   transitions Draft, Published -> Published
   guard current: inTest and lastVersion == input.version raises NotInTest
-  guard enough: count(testRuns) >= TestPolicy.requiredTestRuns raises TestRunsMissing
-  guard fourEyes: not tested(testRuns, currentUser) raises TesterReleases
+  guard enough: TestPolicy.requiredTestRuns >= 1 and count(testRuns) >= TestPolicy.requiredTestRuns raises TestRunsMissing
+  guard fourEyes: TestPolicy.testerMayRelease or not tested(testRuns, currentUser) raises TesterReleases
   guard shown: sameRuns(testRuns, input.seen) raises TestRunsNotSeen
   emits Published {
     currentVersion <- input.version  publishedSource <- candidateSource  definition <- candidateDefinition  itemCount <- candidateItemCount

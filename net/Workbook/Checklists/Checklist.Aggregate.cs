@@ -95,7 +95,8 @@ public partial class Checklist : AggregateRoot<Checklist>
     }
 
     /// <summary>
-    /// Publishes the version in test. IT says how many test runs it needs (TestPolicy); who took part in one can't release it; and
+    /// Publishes the version in test. IT says how many test runs it needs (TestPolicy); who took part in one can't release it,
+    /// unless IT allows it; and
     /// `seen` names the test runs the person was shown, so none is released unseen.
     /// </summary>
     public Result ReleaseVersion(int version, IReadOnlyList<Id<Run>> seen, TestPolicy testPolicy, string actor, DateTimeOffset now)
@@ -103,8 +104,8 @@ public partial class Checklist : AggregateRoot<Checklist>
         if (State is ChecklistState.Retired) return Error.Conflict(ChecklistErrors.ChecklistRetired);
         if (State is not (ChecklistState.Draft or ChecklistState.Published)) return Error.Conflict("ChecklistState.NotAllowed", $"{State} -> Published");
         if (!(InTest && LastVersion == version)) return Error.Conflict(ChecklistErrors.NotInTest);
-        if (TestRuns.Count < testPolicy.RequiredTestRuns) return Error.Conflict(ChecklistErrors.TestRunsMissing);
-        if (WorkbookRules.Tested(TestRuns, actor)) return Error.Forbidden(ChecklistErrors.TesterReleases);
+        if (!(testPolicy.RequiredTestRuns >= 1 && TestRuns.Count >= testPolicy.RequiredTestRuns)) return Error.Conflict(ChecklistErrors.TestRunsMissing);
+        if (!(testPolicy.TesterMayRelease || !WorkbookRules.Tested(TestRuns, actor))) return Error.Forbidden(ChecklistErrors.TesterReleases);
         if (!WorkbookRules.SameRuns(TestRuns, seen)) return Error.Conflict(ChecklistErrors.TestRunsNotSeen);
         return Raise(new Published(version, CandidateSource, CandidateDefinition, CandidateItemCount, now, actor));
     }

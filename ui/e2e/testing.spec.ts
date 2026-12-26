@@ -75,6 +75,22 @@ test('a version is tested by one person and released by another', async ({ brows
     ).toBeVisible();
     await expect(worker.getByRole('button', { name: 'Release version 1' })).toBeDisabled();
 
+    // IT lets testers release (W-46): kim could now; off again, it is somebody else's
+    const box = it.getByLabel('Whoever tested a version may release it');
+    for (const [on, state] of [
+        [true, 'enabled'],
+        [false, 'disabled'],
+    ] as const) {
+        await box.setChecked(on);
+        await it.getByRole('button', { name: 'Save' }).click();
+        await expect(it.getByRole('button', { name: 'Save' })).toBeDisabled();
+        await accessible(it);
+        if (on) await it.screenshot({ path: 'test-results/test-policy-testers.png' });
+        await worker.reload();
+        const release = worker.getByRole('button', { name: 'Release version 1' });
+        await (state === 'enabled' ? expect(release).toBeEnabled() : expect(release).toBeDisabled());
+    }
+
     // ada sees the test run, its summary and its answers, then releases
     await admin.reload();
     await expect(admin.getByRole('heading', { name: 'TEST-1' })).toBeVisible();

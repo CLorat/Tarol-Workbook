@@ -2,7 +2,7 @@
   @component
   A version in test and its release (W-45): how many test runs are completed and how many IT asks for, each test run with its
   summary and every answer, and Release once there are enough. The server decides: somebody who did a step of a test run is
-  refused, and so is a release that doesn't name every completed test run, as this page shows them.
+  refused unless IT allows it (W-46), and so is a release that doesn't name every completed test run, as this page shows them.
 -->
 <script lang="ts">
     import { Button, getMessages, getToasts, Spinner } from '@clorat/tarol-design';
@@ -23,6 +23,7 @@
     const runs = $derived(details.value?.testRuns ?? []);
     const enough = $derived(required > 0 && runs.length >= required);
     const tested = $derived(subject !== null && runs.some((r) => r.testers.includes(subject)));
+    const barred = $derived(tested && policy.value?.testerMayRelease !== true);
 
     async function go(version: number): Promise<void> {
         const result = await release.run({ checklist, version, seen: runs.map((r) => r.run) });
@@ -56,14 +57,14 @@
             </p>
             {#if runs.length === 0}<p>{t('release.none')}</p>{/if}
             {#each runs as run (run.run)}<TestRunCard {run} />{/each}
-            {#if tested}<p class="notice" role="note">{t('Checklist.TesterReleases')}</p>{/if}
+            {#if barred}<p class="notice" role="note">{t('Checklist.TesterReleases')}</p>{/if}
             {#if release.code}<p class="error" role="alert">
                     {release.code === 'TestPolicy.NotFound'
                         ? t('release.noPolicy', { count: runs.length })
                         : t(release.code)}
                 </p>{/if}
             <div>
-                <Button disabled={!enough || tested} loading={release.pending} onclick={() => void go(version)}>
+                <Button disabled={!enough || barred} loading={release.pending} onclick={() => void go(version)}>
                     {t('release.go', { version })}
                 </Button>
             </div>

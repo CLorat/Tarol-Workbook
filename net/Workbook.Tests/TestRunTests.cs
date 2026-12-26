@@ -34,13 +34,15 @@ public sealed class TestRunTests
     [InlineData("admin", HttpStatusCode.Forbidden)]
     [InlineData("worker", HttpStatusCode.Forbidden)]
     [InlineData("it", HttpStatusCode.OK)]
-    public async Task OnlyITSaysHowManyTestRunsAVersionNeeds(string role, HttpStatusCode expected)
+    public async Task OnlyITSaysHowManyTestRunsAVersionNeedsAndWhetherTestersRelease(string role, HttpStatusCode expected)
     {
         await using var host = WorkbookHost.Start();
         using var client = host.CreateClient();
 
         using var answer = await client.PostAs("somebody", role, "/api/test-policies/set-required-test-runs", new JsonObject { ["requiredTestRuns"] = 2 });
+        using var testers = await client.PostAs("somebody", role, "/api/test-policies/set-tester-may-release", new JsonObject { ["testerMayRelease"] = true });
 
+        Assert.Equal(answer.IsSuccessStatusCode, testers.IsSuccessStatusCode);
         Assert.Equal(expected == HttpStatusCode.OK, answer.IsSuccessStatusCode);
         Assert.Equal(expected == HttpStatusCode.Forbidden, answer.StatusCode == HttpStatusCode.Forbidden);
     }

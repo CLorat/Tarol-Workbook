@@ -18,4 +18,13 @@ public partial class TestPolicy
         ChangedBy = e.ChangedBy;
         State = TestPolicyState.Kept;
     }
+
+    public sealed record TesterReleaseSet(bool TesterMayRelease, DateTimeOffset ChangedAt, string ChangedBy) : Event;
+    private void On(TesterReleaseSet e)
+    {
+        TesterMayRelease = e.TesterMayRelease;
+        ChangedAt = e.ChangedAt;
+        ChangedBy = e.ChangedBy;
+        State = TestPolicyState.Kept;
+    }
 }

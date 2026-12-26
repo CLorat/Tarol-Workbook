@@ -346,6 +346,10 @@ export interface SetRequiredTestRuns {
   requiredTestRuns: number;
 }
 
+export interface SetTesterMayRelease {
+  testerMayRelease: boolean;
+}
+
 export interface Split {
   format: SplitFormat;
   into: SplitPart[];
@@ -397,6 +401,7 @@ export interface SummaryResult {
 export interface TestPolicyView {
   id: string;
   requiredTestRuns: number;
+  testerMayRelease: boolean;
   changedAt: string | null;
   changedBy: string | null;
 }
@@ -707,6 +712,12 @@ export type SetRequiredTestRunsCode = "Auth.Forbidden" | "Idempotency.DuplicateK
 /** The input of SetRequiredTestRuns. */
 export type SetRequiredTestRunsInput = SetRequiredTestRuns;
 
+/** The codes SetTesterMayRelease answers with, as the backend declares them (x-tarol-errors). */
+export type SetTesterMayReleaseCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict" | "Tenant.Required";
+
+/** The input of SetTesterMayRelease. */
+export type SetTesterMayReleaseInput = SetTesterMayRelease;
+
 /** The codes StartRun answers with, as the backend declares them (x-tarol-errors). */
 export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.ChecklistNotPublished" | "Run.ListMissing" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
 
@@ -995,6 +1006,15 @@ export const shapes = {
       fields: {
         requiredTestRuns: {
           type: "integer",
+        },
+      },
+    },
+    setTesterMayRelease: {
+      kind: "change",
+      params: {},
+      fields: {
+        testerMayRelease: {
+          type: "boolean",
         },
       },
     },
@@ -1541,6 +1561,9 @@ export const shapes = {
         requiredTestRuns: {
           type: "integer",
         },
+        testerMayRelease: {
+          type: "boolean",
+        },
         changedAt: {
           type: "datetime",
           nullable: true,
@@ -1641,6 +1664,8 @@ export const requests = {
   saveValueLists: (body: SaveValueListsInput): ChangeRequest<Created<ValueListsId> | undefined> => ({ method: 'POST', path: `/api/value-lists/save-value-lists`, body }),
   /** POST /api/test-policies/set-required-test-runs */
   setRequiredTestRuns: (body: SetRequiredTestRunsInput): ChangeRequest<Created<TestPolicyId> | undefined> => ({ method: 'POST', path: `/api/test-policies/set-required-test-runs`, body }),
+  /** POST /api/test-policies/set-tester-may-release */
+  setTesterMayRelease: (body: SetTesterMayReleaseInput): ChangeRequest<Created<TestPolicyId> | undefined> => ({ method: 'POST', path: `/api/test-policies/set-tester-may-release`, body }),
   /** POST /api/runs */
   startRun: (body: StartRunInput): ChangeRequest<Created<RunId>> => ({ method: 'POST', path: `/api/runs`, body }),
   /** POST /api/runs/test */
@@ -1716,6 +1741,9 @@ export const rules = {
   setRequiredTestRuns: {
     "requiredTestRuns": [{"rule":"Required","code":"Required"}],
   },
+  setTesterMayRelease: {
+    "testerMayRelease": [{"rule":"Required","code":"Required"}],
+  },
   startRun: {
     "checklist": [{"rule":"Required","code":"Required"}],
     "reference": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
@@ -1765,6 +1793,7 @@ export const errors = {
   saveDraft: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   saveValueLists: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "ValueLists.ListsInvalid"],
   setRequiredTestRuns: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "TestPolicy.TestRunsOutOfRange"],
+  setTesterMayRelease: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required"],
   startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   startTestRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ListMissing", "Run.NoVersionInTest", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   summarizeRun: ["Auth.Forbidden", "Run.NotFound"],
@@ -1828,6 +1857,9 @@ export function tarol(client: TarolClient) {
       /** POST /api/test-policies/set-required-test-runs */
       setRequiredTestRuns: (input: SetRequiredTestRunsInput, options?: ChangeOptions): Promise<Result<Created<TestPolicyId> | undefined, SetRequiredTestRunsCode>> =>
         client.change<Created<TestPolicyId> | undefined>(requests.setRequiredTestRuns(input), options) as Promise<Result<Created<TestPolicyId> | undefined, SetRequiredTestRunsCode>>,
+      /** POST /api/test-policies/set-tester-may-release */
+      setTesterMayRelease: (input: SetTesterMayReleaseInput, options?: ChangeOptions): Promise<Result<Created<TestPolicyId> | undefined, SetTesterMayReleaseCode>> =>
+        client.change<Created<TestPolicyId> | undefined>(requests.setTesterMayRelease(input), options) as Promise<Result<Created<TestPolicyId> | undefined, SetTesterMayReleaseCode>>,
       /** POST /api/runs */
       startRun: (input: StartRunInput, options?: ChangeOptions): Promise<Result<Created<RunId>, StartRunCode>> =>
         client.change<Created<RunId>>(requests.startRun(input), options) as Promise<Result<Created<RunId>, StartRunCode>>,

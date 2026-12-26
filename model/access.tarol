@@ -14,9 +14,9 @@ role Worker claim "worker" en "Worker" {
   can read Checklist, Run, RunPhoto, ValueLists
 }
 
-/// IT: decides for the whole warehouse how many test runs a version needs. It writes no checklists and fills none in; somebody who
+/// IT: decides for the whole warehouse how many test runs a version needs and whether a tester may release it. It writes no checklists and fills none in; somebody who
 /// does both has both roles.
 role It claim "it" en "IT" {
-  can execute SetRequiredTestRuns
+  can execute SetRequiredTestRuns, SetTesterMayRelease
   can read TestPolicy
 }

@@ -2,7 +2,8 @@
 namespace Workbook;
 
 /// <summary>
-/// Publishes the version in test. IT says how many test runs it needs (TestPolicy); who took part in one can't release it; and
+/// Publishes the version in test. IT says how many test runs it needs (TestPolicy); who took part in one can't release it,
+/// unless IT allows it; and
 /// `seen` names the test runs the person was shown, so none is released unseen.
 /// </summary>
 [Endpoint("POST /api/checklists/{checklist}/release-version")]

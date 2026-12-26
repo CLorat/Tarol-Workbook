@@ -292,6 +292,21 @@ test WhoTestedDoesNotRelease {
   then error TesterReleases
 }
 
+/// IT turned the second person off (W-46); on again, it counts for the version in test now.
+test WhoTestedReleasesWhenITAllowsIt {
+  from ACompletedTestRunIsCounted
+  when SetTesterMayRelease { testerMayRelease <- true } by ida
+  then emits TesterReleaseSet { testerMayRelease <- true  changedBy <- "ida" }
+  when SetTesterMayRelease { testerMayRelease <- false } by ida
+  then ok
+  when ReleaseVersion { version <- 1  seen <- [run] } on inbound by kim
+  then error TesterReleases
+  when SetTesterMayRelease { testerMayRelease <- true } by ida
+  then ok
+  when ReleaseVersion { version <- 1  seen <- [run] } on inbound by kim
+  then emits Published { publishedBy <- "kim" }
+}
+
 /// Every step counts, not only completing: ada only gave an answer.
 test WhoGaveOneAnswerInATestDoesNotRelease {
   given SetRequiredTestRuns { requiredTestRuns <- 1 } by ida at 2026-12-26T08:00
@@ -351,6 +366,15 @@ test WithoutITsNumberNothingIsReleased {
   given ReleaseForTesting on inbound by ada
   when ReleaseVersion { version <- 1  seen <- [] } on inbound by ada
   then error "TestPolicy.NotFound"
+}
+
+/// The switch alone makes the policy exist, with no number: still nothing is released.
+test AllowingTestersIsNoNumber {
+  given SetTesterMayRelease { testerMayRelease <- true } by ida at 2026-12-26T08:00
+  given CreateChecklist { title <- "Inbound" } by ada at 2026-12-26T10:00 -> inbound
+  given ReleaseForTesting on inbound by ada
+  when ReleaseVersion { version <- 1  seen <- [] } on inbound by ada
+  then error TestRunsMissing
 }
 
 test RetiringEndsTheTest {

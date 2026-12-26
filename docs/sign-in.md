@@ -18,7 +18,7 @@ In a container a colon is two underscores: `Workbook__EntraId__TenantId`.
    one, whatever page somebody opens.
 3. *Manifest*: `requestedAccessTokenVersion` is `2`.
 4. *Expose an API*: the Application ID URI `api://<client id>` with the scope `access_as_user`.
-5. *App roles*: `admin`, `worker` and `it` (sets how many test runs a version needs, W-45), for users and groups. Assign them under *Enterprise applications → Users and groups*.
+5. *App roles*: `admin`, `worker` and `it` (sets how many test runs a version needs and whether a tester may release it, W-45, W-46), for users and groups. Assign them under *Enterprise applications → Users and groups*.
 
 No secret is needed: the app is a public client with PKCE.
 

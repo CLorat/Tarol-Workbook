@@ -9,7 +9,7 @@ public static class WorkbookSecurity
     {
         roles.Role("admin").May<CreateChecklist>().May<CopyChecklist>().May<RenameChecklist>().May<DescribeChecklist>().May<SaveDraft>().May<ReleaseForTesting>().May<ReleaseVersion>().May<RetireChecklist>().May<ReactivateChecklist>().May<SaveValueLists>().May<PreviewChecklist>().May<DescribeChecklistLanguage>().May<DraftChecklist>().May<PrintRun>().May<SummarizeRun>().May<Read<Checklist>>().May<Read<Run>>().May<Read<RunPhoto>>().May<Read<ValueLists>>().May<Read<TestPolicy>>();
         roles.Role("worker").May<StartRun>().May<StartTestRun>().May<AnswerItem>().May<ClearAnswer>().May<AddPhoto>().May<RemovePhoto>().May<CompleteRun>().May<CancelRun>().May<PrintRun>().May<SummarizeRun>().May<Read<Checklist>>().May<Read<Run>>().May<Read<RunPhoto>>().May<Read<ValueLists>>();
-        roles.Role("it").May<SetRequiredTestRuns>().May<Read<TestPolicy>>();
+        roles.Role("it").May<SetRequiredTestRuns>().May<SetTesterMayRelease>().May<Read<TestPolicy>>();
     }
 
     /// <summary>Registers the row rules (singletons).</summary>
