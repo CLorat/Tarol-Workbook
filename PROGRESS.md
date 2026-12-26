@@ -54,10 +54,12 @@
 | Test runs before a release (W-45): *Release for testing*, test runs on the phone, IT's number, the release page with every test run, four eyes | done; 515 server tests, `lens test` 40 of 43 (3 need events older versions stored), verify 158, e2e 36, one going through it as three people [verified]; without the tester's check or with test runs compared to real ones four tests fail [verified]; phone, release page and PDF looked at [verified]. On the test site, where everybody is one user, IT turns on W-46 first |
 | IT may let a tester release (W-46), off by default | done; 517 server tests, `lens test` 42 of 45, verify 158, e2e 36 with the switch on and off [verified]; before the fix the switch alone, without IT's number, let a version out with no test run: a test of the model failed on it [verified]; the page looked at [verified] |
 | A checklist's history, with "via Claude" (W-47): who, when and through which assistant, for admins | done; 4 server tests, one on PostgreSQL, 5 unit tests, e2e over `/mcp` with axe, the page looked at [verified]; without the mark on an assistant's calls a server test fails [verified]; a PostgreSQL database written by the version before shows its history at the first start [verified]; a client id of its own for each assistant in a real directory [unverified] |
+| Tarol 0.8.0-beta.13 and Tarol Lens (W-48): versions, lockfiles, the skill, the client's types (the model generates the same code) | done; 521 server tests, `lens test` 42 of 45 (3 need events older versions stored), verify 163, e2e 37 [verified]; a PostgreSQL database written by the version before is upgraded at the first start and shows the same checklists, runs and history, also to that version again [verified]; history and release page looked at [verified] |
 
 ## Not yet
 
-* **Signing in again to release** (WS-39): waits for a Tarol release with it.
+* **Signing in again to release** (WS-39): Tarol has it since 0.8.0-beta.13; Workbook doesn't ask for it yet.
+* **Forgetting people** not seen for a year (WS-41): needs `AddJobs` in the host (W-48).
 * **Opening the app without a network**: what waits is kept and a run in an open page goes on, but a closed browser needs the network to load the app (no service worker; WS-33). What waits is stored unencrypted and is not cleared, as there is no sign-out yet.
 * **The Value lists link in the menu's Admin group**: `ScreenApp`'s `navGroups` does it and Workbook overlooked it (WS-24); the link is still at the top of the menu.
 * **The open suggestions in the frameworks' own lists**: 14 of them are written down only in `docs/upstream-suggestions.md`.

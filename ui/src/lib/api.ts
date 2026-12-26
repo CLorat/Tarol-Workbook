@@ -2151,6 +2151,14 @@ export function tarol(client: TarolClient) {
   id: string;
   /** The name to show */
   name: string;
+  /** The name they sign in with; only for callers of the application's profile policy */
+  userName?: string;
+  /** The e-mail address; only for callers of the application's profile policy */
+  email?: string;
+  /** The first name; only for callers of the application's profile policy */
+  firstName?: string;
+  /** The last name; only for callers of the application's profile policy */
+  lastName?: string;
 }[];
 }, TarolUsersCode>> => {
         const r = requests.tarolUsers(query);
@@ -2160,6 +2168,14 @@ export function tarol(client: TarolClient) {
   id: string;
   /** The name to show */
   name: string;
+  /** The name they sign in with; only for callers of the application's profile policy */
+  userName?: string;
+  /** The e-mail address; only for callers of the application's profile policy */
+  email?: string;
+  /** The first name; only for callers of the application's profile policy */
+  firstName?: string;
+  /** The last name; only for callers of the application's profile policy */
+  lastName?: string;
 }[];
 }>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<{
   items: {
@@ -2167,6 +2183,14 @@ export function tarol(client: TarolClient) {
   id: string;
   /** The name to show */
   name: string;
+  /** The name they sign in with; only for callers of the application's profile policy */
+  userName?: string;
+  /** The e-mail address; only for callers of the application's profile policy */
+  email?: string;
+  /** The first name; only for callers of the application's profile policy */
+  firstName?: string;
+  /** The last name; only for callers of the application's profile policy */
+  lastName?: string;
 }[];
 }, TarolUsersCode>>;
       },
