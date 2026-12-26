@@ -13,6 +13,7 @@
     import AccountMenu from './lib/AccountMenu.svelte';
     import ChecklistView from './lib/ChecklistView.svelte';
     import Editor from './lib/Editor.svelte';
+    import History from './lib/History.svelte';
     import NavIcon from './lib/NavIcon.svelte';
     import { createOffline, setOffline } from './lib/offline.svelte';
     import Release from './lib/Release.svelte';
@@ -55,6 +56,7 @@
         void offline.load();
     });
     const roles = $derived(me.value?.roles ?? []);
+    const self = $derived(account && me.value ? { id: me.value.actor.id, name: account.user } : undefined);
     // with Entra ID: an account without a role, or a token the API never took, shows the sign-in page instead of empty lists
     const gate = $derived(account ? access(me) : 'ok');
     // a sign-in that ran out later leaves the page as it is, with what was typed, and the menu's foot asks to sign in again
@@ -131,6 +133,7 @@
             {/if}
         </div>
     {/if}
+    {#if admin}<History id={text(view, 'id')} {locale} {self} />{/if}
 {/snippet}
 {#snippet answersValue(value: unknown, field: string, view: Readonly<Record<string, unknown>>)}
     {@const definition = parseDefinition(text(view, 'definition'))}
