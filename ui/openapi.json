@@ -7753,6 +7753,22 @@
                           "name": {
                             "type": "string",
                             "description": "The name to show"
+                          },
+                          "userName": {
+                            "type": "string",
+                            "description": "The name they sign in with; only for callers of the application\u0027s profile policy"
+                          },
+                          "email": {
+                            "type": "string",
+                            "description": "The e-mail address; only for callers of the application\u0027s profile policy"
+                          },
+                          "firstName": {
+                            "type": "string",
+                            "description": "The first name; only for callers of the application\u0027s profile policy"
+                          },
+                          "lastName": {
+                            "type": "string",
+                            "description": "The last name; only for callers of the application\u0027s profile policy"
                           }
                         }
                       }
