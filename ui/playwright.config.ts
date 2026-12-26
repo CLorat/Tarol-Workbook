@@ -32,6 +32,7 @@ export default defineConfig({
                 ASPNETCORE_ENVIRONMENT: 'Development',
                 ASPNETCORE_URLS: 'http://127.0.0.1:5080',
                 Workbook__Seed: resolve(import.meta.dirname, '../seed/checklists.json'),
+                Workbook__Mcp__Enabled: 'true',
                 Workbook__Ai__Endpoint: 'http://127.0.0.1:5099',
                 Workbook__Ai__Model: 'e2e',
                 Workbook__Ai__Key: 'e2e-key',

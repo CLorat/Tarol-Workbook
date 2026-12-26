@@ -11,7 +11,7 @@ and runs, and write new checklists as drafts. It is **off** until `Workbook:Mcp:
 | `create_checklist` | a new checklist as a **draft**, answered with its link; a text with mistakes creates nothing and answers them by line | admin |
 
 Nothing releases a checklist (for testing or for work), changes or retires a checklist, or touches a run. Each tool runs the entries of `/api` as the caller, so
-roles, checks and the history are the app's. Answers hold what the runs hold, workers' names included: they go to the assistant
+roles, checks and the history are the app's. A checklist's history says when a change came through an assistant (below). Answers hold what the runs hold, workers' names included: they go to the assistant
 the person uses. Photos and the audit trail are left out.
 
 ## Settings
@@ -20,6 +20,7 @@ the person uses. Photos and the audit trail are left out.
 |---|---|
 | `Workbook:Mcp:Enabled` | `true` |
 | `Workbook:Mcp:Url` | the public address, `https://<host>/mcp`: no slash at the end |
+| `Workbook:Mcp:Clients:<name>` | optional: an assistant's client id, for its name in the history, e.g. `Workbook:Mcp:Clients:Claude` |
 | `Workbook:EntraId:TenantId`, `Workbook:EntraId:ClientId` | the directory and the app registration ([sign-in.md](sign-in.md)) |
 
 Outside Development the host doesn't start with MCP on and without Entra ID, nor without the address. The test site's shared
@@ -33,6 +34,21 @@ The app registration is the one people sign in to the app with: [sign-in.md](sig
    `https://<host>/mcp/access_as_user`, as the app asks for that scope too.
 2. *Authentication*, platform **Web**: the redirect addresses of the assistants, below.
 3. *Certificates & secrets*: a client secret for the assistants. It goes into their settings, never into Workbook's.
+
+## "Via Claude" in the history
+
+A checklist's page shows admins who changed it and when, and "via an AI assistant" when the change came through `/mcp` (W-47). The
+host records that itself; nothing needs to be set. For the assistant's name, set `Workbook:Mcp:Clients:Claude` to the client id
+Claude signs in with. While only one assistant uses the app's own registration, that id is right. **Two assistants need two
+client ids** (the host doesn't start with one id under two names), so each gets a registration of its own **[unverified]**:
+
+1. *App registrations → New registration*, single tenant, e.g. "Workbook – Claude", with the assistant's redirect address under
+   *Web* and a client secret of its own.
+2. Its *API permissions → My APIs → Workbook*: the delegated permission `access_as_user`, with admin consent.
+3. The assistant's settings get this registration's client id and secret; the address and the scope stay. Roles are still
+   assigned on Workbook's own registration.
+
+Changes from before W-47 say nothing about an assistant, whatever they came through.
 
 ## Claude
 

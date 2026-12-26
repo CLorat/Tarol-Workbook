@@ -28,6 +28,8 @@ No secret is needed: the app is a public client with PKCE.
 * An account without `admin`, `worker` or `it` is told to ask for a role, and sees nothing else.
 * The name and *Sign out* are at the foot of the menu. *Your name* on a new checklist starts with the signed-in name and can be
   changed.
+* A checklist's history names people as their token says (`name`, else `preferred_username`), from their first request on;
+  somebody whose token says neither is shown by their id.
 * When a sign-in runs out while somebody works, the page stays as it is. Answers are kept on the phone and sent after
   *Sign in again*. An admin is asked before leaving unsaved text.
 * Signing out with unsent answers asks first; they stay on that phone for that person.

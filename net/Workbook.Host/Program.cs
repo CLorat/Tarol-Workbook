@@ -26,10 +26,17 @@ var tarol = builder.Services.AddTarol(Workbook.GeneratedModule.Module.With(new S
     .UseWorkbookFiles(builder.Configuration)
     .AddReactionWorker()
     .AddProjections(p => p.AddModules())
+    // who changed a checklist, when, and whether through an assistant (W-47)
+    .AddWorkbookHistory()
     .AddSecurity(roles => { })
     // a checklist holds 100,000 characters (ChecklistSource): 6 bytes each at worst in JSON (a control character as \u0001),
     // so 1 MiB carries the longest; Tarol's default of 64 KiB refused a long checklist's draft with 413 (e2e/limits.spec.ts)
-    .AddEndpoints(o => o.MaxBody = WorkbookLimits.MaxBody)
+    .AddEndpoints(o =>
+    {
+        o.MaxBody = WorkbookLimits.MaxBody;
+        // the application recorded with every change (W-47)
+        o.Client = WorkbookHistory.ClientOf;
+    })
     // /health/live, /health/ready and /health/tarol (MapTarolHealth), after the store and the other parts, as it reads them
     .AddOperations()
     // Entra ID where Workbook:EntraId is configured (W-41), else by environment; after AddEndpoints, whose actor rule it sets
@@ -51,6 +58,8 @@ if (Directory.Exists(app.Environment.WebRootPath))
 }
 app.UseAuthentication();
 app.UseAuthorization();
+// the names of the people in the history, as their tokens say them (W-47)
+app.UseTarolUserNames();
 app.MapOpenApi();
 app.MapModules();
 app.MapTarolMe("/api/me");
@@ -61,6 +70,7 @@ app.MapWorkbookSignIn();
 app.MapTarolHealth();
 // the preview, the language, the AI draft and the PDF are operations, mapped by MapModules (model/operations.tarol)
 app.MapRunsElsewhere();
+app.MapWorkbookHistory();
 // /mcp for Claude and Microsoft Copilot, when Workbook:Mcp:Enabled says so (W-41)
 app.MapWorkbookMcp();
 

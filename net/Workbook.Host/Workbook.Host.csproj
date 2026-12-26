@@ -12,6 +12,9 @@
     <PackageReference Include="Tarol.Persistence.Npgsql" />
     <PackageReference Include="Tarol.Files.Npgsql" />
     <PackageReference Include="Tarol.Queries.Npgsql" />
+    <!-- the history of a checklist (WorkbookHistory) -->
+    <PackageReference Include="Tarol.Audit" />
+    <PackageReference Include="Tarol.Audit.Npgsql" />
     <!-- Microsoft Entra ID when Workbook:EntraId is set (WorkbookSignIn) -->
     <PackageReference Include="Tarol.Security.EntraId" />
     <!-- /mcp (Mcp/WorkbookMcp.cs) -->

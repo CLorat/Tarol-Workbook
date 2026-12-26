@@ -49,6 +49,33 @@ export interface AnswerItem {
 
 export type AnswerValue = string;
 
+export interface AuditActorView {
+  kind: string;
+  id: string;
+  onBehalfOf?: string | null;
+}
+
+export type AuditKind = "Created" | "Changed" | "Removed" | "Read" | "Denied";
+
+export interface AuditRow {
+  id: string;
+  at: string;
+  kind: AuditKind;
+  actor: AuditActorView;
+  streamType: string;
+  target: string;
+  stream: string;
+  before: JsonNode | null;
+  after: JsonNode | null;
+  event?: string | null;
+  field?: string | null;
+  capturedAt?: string | null;
+  device?: string | null;
+  client?: string | null;
+  view?: string | null;
+  code?: string | null;
+}
+
 export interface CancelRun {
   reason: Reason;
 }
@@ -199,6 +226,9 @@ export interface Item {
 export type ItemKey = string;
 
 export type ItemKind = "Check" | "YesNo" | "Number" | "Count" | "Text" | "Scan" | "Date" | "Photo" | "OneOf" | "ManyOf" | "Group" | "Repeat";
+
+/** Any JSON value */
+export type JsonNode = string | number | boolean | object | JsonNode[];
 
 export interface LanguageInfo {
   description: string;
@@ -733,8 +763,45 @@ export type StartTestRunInput = StartTestRun;
 /** The codes SummarizeRun answers with, as the backend declares them (x-tarol-errors). */
 export type SummarizeRunCode = "Auth.Forbidden" | "Run.NotFound";
 
+/** The codes TarolAudit answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAuditCode = "Auth.Forbidden" | "Auth.Tenant";
+
+/** The query-string parameters of TarolAudit. */
+export type TarolAuditQuery = {
+  /** One object's rows (the entity of an entity event, else the stream); repeat it for several objects in one list (at most 100) */
+  readonly target?: readonly string[] | undefined;
+  /** One actor's rows (its id) */
+  readonly actor?: string | undefined;
+  /** One aggregate type's rows */
+  readonly streamType?: string | undefined;
+  /** One field's rows */
+  readonly field?: string | undefined;
+  /** One kind of row */
+  readonly kind?: "Created" | "Changed" | "Removed" | "Read" | "Denied" | undefined;
+  /** Rows recorded at or after this time (RFC 3339) */
+  readonly from?: string | undefined;
+  /** Rows recorded at or before this time (RFC 3339) */
+  readonly to?: string | undefined;
+  /** The cursor of the previous page (its next) */
+  readonly after?: string | undefined;
+  /** The page size (1 to 200, default 50) */
+  readonly limit?: number | undefined;
+};
+
+/** A row of TarolAudit. */
+export type TarolAuditRow = AuditRow;
+
 /** The codes TarolMe answers with, as the backend declares them (x-tarol-errors). */
 export type TarolMeCode = "Auth.Tenant" | "Auth.Subject" | "Auth.Required";
+
+/** The codes TarolUsers answers with, as the backend declares them (x-tarol-errors). */
+export type TarolUsersCode = "Auth.Tenant" | "Auth.Subject" | "Auth.Required";
+
+/** The query-string parameters of TarolUsers. */
+export type TarolUsersQuery = {
+  /** The user ids (each an Actor.User id, the identity provider's subject) */
+  readonly id?: readonly string[] | undefined;
+};
 
 /** The codes TestPolicyView answers with, as the backend declares them (x-tarol-errors). */
 export type TestPolicyViewCode = "Auth.Forbidden" | "Tenant.Required" | "TestPolicy.NotFound";
@@ -749,6 +816,7 @@ export type ValueListsViewCode = "Auth.Forbidden" | "Tenant.Required" | "ValueLi
  */
 export const shapes = {
   enums: {
+    AuditKind: ["Created", "Changed", "Removed", "Read", "Denied"],
     ChecklistState: ["Draft", "Published", "Retired"],
     RunPhotoState: ["Kept", "Removed"],
     RunState: ["InProgress", "Completed", "Cancelled"],
@@ -1551,6 +1619,126 @@ export const shapes = {
       sort: ["Title", "Reference", "PerformedBy", "StartedAt"],
       facets: ["state", "checklist", "test"],
     },
+    tarolAudit: {
+      kind: "list",
+      params: {},
+      fields: {
+        id: {
+          type: "uuid",
+        },
+        at: {
+          type: "datetime",
+        },
+        kind: {
+          type: "enum",
+          enum: "AuditKind",
+        },
+        actor: {
+          type: "record",
+          record: "AuditActorView",
+          fields: {
+            kind: {
+              type: "text",
+            },
+            id: {
+              type: "text",
+            },
+            onBehalfOf: {
+              type: "text",
+              nullable: true,
+              optional: true,
+            },
+          },
+        },
+        streamType: {
+          type: "text",
+        },
+        target: {
+          type: "uuid",
+        },
+        stream: {
+          type: "uuid",
+        },
+        before: {
+          type: "unknown",
+          nullable: true,
+        },
+        after: {
+          type: "unknown",
+          nullable: true,
+        },
+        event: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+        field: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+        capturedAt: {
+          type: "datetime",
+          nullable: true,
+          optional: true,
+        },
+        device: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+        client: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+        view: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+        code: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+      },
+      filters: {
+        target: {
+          type: "list",
+          of: {
+            type: "uuid",
+          },
+          optional: true,
+        },
+        actor: {
+          type: "text",
+          optional: true,
+        },
+        streamType: {
+          type: "text",
+          optional: true,
+        },
+        field: {
+          type: "text",
+          optional: true,
+        },
+        kind: {
+          type: "enum",
+          values: ["Created", "Changed", "Removed", "Read", "Denied"],
+          optional: true,
+        },
+        from: {
+          type: "datetime",
+          optional: true,
+        },
+        to: {
+          type: "datetime",
+          optional: true,
+        },
+      },
+      sort: [],
+    },
     testPolicyView: {
       kind: "view",
       params: {},
@@ -1672,8 +1860,12 @@ export const requests = {
   startTestRun: (body: StartTestRunInput): ChangeRequest<Created<RunId>> => ({ method: 'POST', path: `/api/runs/test`, body }),
   /** GET /api/runs/{run}/summary */
   summarizeRun: ({ run }: { readonly run: RunId }): ReadRequest => ({ path: `/api/runs/${enc(run)}/summary` }),
+  /** Policy: history */
+  tarolAudit: (query: TarolAuditQuery = {}): ReadRequest => ({ path: `/api/history`, query }),
   /** GET /api/me */
   tarolMe: (): ReadRequest => ({ path: `/api/me` }),
+  /** GET /api/users */
+  tarolUsers: (query: TarolUsersQuery = {}): ReadRequest => ({ path: `/api/users`, query }),
   /** GET /api/test-policies */
   testPolicyView: (): ReadRequest => ({ path: `/api/test-policies` }),
   /** GET /api/value-lists */
@@ -1761,6 +1953,8 @@ export const limits = {
   checklists: { facets: { maxItems: 8 } },
   runPhotos: { facets: { maxItems: 8 } },
   runs: { facets: { maxItems: 8 } },
+  tarolAudit: { target: { maxItems: 100 }, limit: { minimum: 1, maximum: 200 } },
+  tarolUsers: { id: { maxItems: 100 } },
 } as const;
 
 /** The codes each operation answers with (x-tarol-errors), e.g. to check that a message catalogue has them all. */
@@ -1797,7 +1991,9 @@ export const errors = {
   startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   startTestRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ListMissing", "Run.NoVersionInTest", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   summarizeRun: ["Auth.Forbidden", "Run.NotFound"],
+  tarolAudit: ["Auth.Forbidden", "Auth.Tenant"],
   tarolMe: ["Auth.Tenant", "Auth.Subject", "Auth.Required"],
+  tarolUsers: ["Auth.Tenant", "Auth.Subject", "Auth.Required"],
   testPolicyView: ["Auth.Forbidden", "Tenant.Required", "TestPolicy.NotFound"],
   valueListsView: ["Auth.Forbidden", "Tenant.Required", "ValueLists.NotFound"],
 } as const;
@@ -1908,6 +2104,11 @@ export function tarol(client: TarolClient) {
         const r = requests.summarizeRun(p);
         return client.read<RunSummary>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<RunSummary, SummarizeRunCode>>;
       },
+      /** Policy: history */
+      tarolAudit: (query?: TarolAuditQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<TarolAuditRow>, TarolAuditCode>> => {
+        const r = requests.tarolAudit(query);
+        return client.read<Page<TarolAuditRow>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<TarolAuditRow>, TarolAuditCode>>;
+      },
       /** GET /api/me */
       tarolMe: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<{
   /** The subject claim */
@@ -1942,6 +2143,32 @@ export function tarol(client: TarolClient) {
   tenant: string | null;
   roles: string[];
 }, TarolMeCode>>;
+      },
+      /** GET /api/users */
+      tarolUsers: (query?: TarolUsersQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<{
+  items: {
+  /** The user id, as asked */
+  id: string;
+  /** The name to show */
+  name: string;
+}[];
+}, TarolUsersCode>> => {
+        const r = requests.tarolUsers(query);
+        return client.read<{
+  items: {
+  /** The user id, as asked */
+  id: string;
+  /** The name to show */
+  name: string;
+}[];
+}>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<{
+  items: {
+  /** The user id, as asked */
+  id: string;
+  /** The name to show */
+  name: string;
+}[];
+}, TarolUsersCode>>;
       },
       /** GET /api/test-policies */
       testPolicyView: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<TestPolicyView, TestPolicyViewCode>> => {
