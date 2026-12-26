@@ -51,6 +51,7 @@ namespace Workbook;
 [JsonSerializable(typeof(LanguageInfo))]
 [JsonSerializable(typeof(DraftChecklist))]
 [JsonSerializable(typeof(DraftResult))]
+[JsonSerializable(typeof(RunSummary))]
 [JsonSerializable(typeof(ChecklistDetails))]
 [JsonSerializable(typeof(ValueListsView))]
 [JsonSerializable(typeof(RunPhotoDetails))]

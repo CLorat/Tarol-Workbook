@@ -19,6 +19,8 @@ public static class ChecklistPrinter
             writer.StartReference(reference);
         foreach (var section in definition.Sections)
             writer.Section(section);
+        if (definition.Summary is { } summary)
+            writer.Summary(summary);
         return writer.ToString();
     }
 
@@ -35,6 +37,32 @@ public static class ChecklistPrinter
             var spec = Spec(reference);
             Line(0, "Reference is " + (spec.StartsWith("text, ", StringComparison.Ordinal) ? spec[6..] : spec));
         }
+
+        public void Summary(IReadOnlyList<SummaryLine> lines)
+        {
+            text.Append('\n');
+            Line(0, "Summary:");
+            foreach (var line in lines)
+                Line(2, $"{line.Label}: {MeasureText(line)}");
+        }
+
+        private string MeasureText(SummaryLine line) => line.Measure switch
+        {
+            Measure.Deviations => "count of deviations",
+            Measure.Count => "count of " + (all.First(i => i.Key == line.Of) is { Kind: ItemKind.Repeat } repeat ? repeat.Label : Name(line.Of!)),
+            Measure.Sum => "sum of " + Name(line.Of!),
+            Measure.Average => "average of " + Name(line.Of!),
+            Measure.Lowest => "lowest of " + Name(line.Of!),
+            Measure.Highest => "highest of " + Name(line.Of!),
+            _ => line.Measure switch
+            {
+                Measure.TotalTime => "total ",
+                Measure.AverageTime => "average ",
+                Measure.ShortestTime => "shortest ",
+                Measure.LongestTime => "longest ",
+                _ => "",
+            } + $"time from {Name(line.Of!)} to {Name(line.To!)}",
+        };
 
         public void Section(Section section)
         {

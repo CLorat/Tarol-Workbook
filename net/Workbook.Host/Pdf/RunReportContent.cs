@@ -56,8 +56,9 @@ public sealed record ReportSection(string Title, string? Text, IReadOnlyList<Rep
 /// <param name="Sections">The sections.</param>
 /// <param name="Footer">The line at the foot of every page.</param>
 /// <param name="Trail">The audit trail, every step in order; only in a report with the audit trail.</param>
+/// <param name="Summary">What the checklist's <c>Summary:</c> calculates, above the sections; empty without one.</param>
 public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> Fields, IReadOnlyList<ReportSection> Sections, string Footer,
-    IReadOnlyList<ReportTrailRow>? Trail = null)
+    IReadOnlyList<ReportTrailRow>? Trail = null, IReadOnlyList<SummaryResult>? Summary = null)
 {
     /// <summary>The report of a run.</summary>
     /// <param name="run">The run as its view shows it.</param>
@@ -163,7 +164,7 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
                 e.Item.Map(k => Question(definition, k.Value)).GetValueOrDefault(""), Detail(definition, e))).ToList()
             : null;
         return new RunReportContent(run.Title.Value, fields, sections,
-            $"{run.Title.Value} · {run.Reference.Value} · times in {zone.Id}", rows);
+            $"{run.Title.Value} · {run.Reference.Value} · times in {zone.Id}", rows, ChecklistSummary.Of(run).Lines);
     }
 
     /// <summary>What a report says where the run didn't record who or when (steps stored before they were).</summary>

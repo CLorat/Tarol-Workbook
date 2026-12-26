@@ -38,6 +38,17 @@ operation DraftChecklist implemented in code {
   raises AiUnavailable, RequestEmpty
 }
 
+/// What a run's summary says: the lines of its checklist's Summary, calculated (ChecklistSummary, W-44).
+extern record RunSummary
+
+/// A run's summary, calculated from its answers: shown before completing and at the top of the report.
+operation SummarizeRun implemented in code {
+  route GET "/api/runs/{run}/summary"
+  run: Run
+  reads Run at input.run
+  returns RunSummary
+}
+
 /// A filled-in checklist as a PDF; with trail, its audit trail at the end (W-19).
 operation PrintRun implemented in code {
   route GET "/api/runs/{run}/pdf"

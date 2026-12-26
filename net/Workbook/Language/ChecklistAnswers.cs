@@ -219,6 +219,17 @@ public static class ChecklistAnswers
             .SelectMany(i => context.Visit(i, [], 0));
     }
 
+    /// <summary>The instances of a repeat that shows: 1 … n of its count or rows, or the chosen options.</summary>
+    /// <param name="definition">The definition.</param>
+    /// <param name="repeat">The repeat, as <see cref="Showing(ChecklistDefinition, IReadOnlyDictionary{string, string})"/> lists it.</param>
+    /// <param name="answers">The answers by answer key.</param>
+    /// <returns>The instances.</returns>
+    public static IEnumerable<Instance> InstancesOf(ChecklistDefinition definition, Asked repeat, IReadOnlyDictionary<string, string> answers)
+    {
+        ArgumentNullException.ThrowIfNull(repeat);
+        return new Context(definition, answers).Instances(repeat.Item, repeat.Instances);
+    }
+
     /// <summary>Whether a section shows for the answers: it has no condition, or its condition holds.</summary>
     /// <param name="definition">The definition.</param>
     /// <param name="section">The section.</param>

@@ -91,6 +91,12 @@ export const appEn: Readonly<Record<string, string>> = {
     'run.date': 'Date',
     'run.answeredAt': 'Saved {time}',
     'run.complete': 'Complete the checklist',
+    'run.review': 'Read the report, then complete',
+    'run.completeNow': 'Complete now',
+    'run.back': 'Back to the questions',
+    'summary.title': 'Summary',
+    'summary.failed': 'The summary can’t be loaded right now.',
+    'summary.retry': 'Try again',
     'run.missing': '{count} required items are still open.',
     'run.unexplained': '{count} deviations need a note.',
     'run.goTo': 'Show',
@@ -183,7 +189,7 @@ export const appEn: Readonly<Record<string, string>> = {
     'editor.helpMore':
         'One question per line: the text, a colon, the kind of answer. Ranges and expect mark deviations, which need a note. The full description is below.',
     'editor.cheatSheet':
-        'Reference is like "LS-99999"\n\n# Arrival\n> Text right below a heading introduces the section.\nTruck licence plate: text, expect like "AA-AA 9999"\nDelivery note: text, pattern "LS-[0-9]{5}" (LS- and five digits)\nContainer: text, check ISO 6346, capitals\nSeal intact: yes / no, expect yes\n  > A note the worker reads with the question\n  If no:\n    Seal number: text, optional\n    Shift lead informed\nTemperature: number °C 2..7\n  If deviation:\n    Temperature log attached\nCarrier: text, from Carriers\n\n# Unloading\nPallets on the delivery note: count 1..40\nPallets received: count, same as Pallets on the delivery note\nFor each pallet:\n  Pallet label: scan QR code, split by ";" into SSCC / Batch / Best before\n  GS1 label: scan, split GS1 into SSCC (00) / Batch (10) / Best before (15)\n  SSCC: text, check GS1, unique across runs\n  Batch: text\n  Best before: date today+14..\n  Condition: ok / damaged / rejected, expect ok\n    If damaged or rejected:\n      What is damaged: many of wrapping / goods / pallet\n      Photos of the damage: photo 1..3\nFor each photo, as many as needed:\n  What it shows: text\nRemarks: text, optional\n\nIf Seal intact is no:\n  # Incident\n  Incident number: text\n\n// a comment line is ignored',
+        'Reference is like "LS-99999"\n\n# Arrival\n> Text right below a heading introduces the section.\nTruck licence plate: text, expect like "AA-AA 9999"\nDelivery note: text, pattern "LS-[0-9]{5}" (LS- and five digits)\nContainer: text, check ISO 6346, capitals\nSeal intact: yes / no, expect yes\n  > A note the worker reads with the question\n  If no:\n    Seal number: text, optional\n    Shift lead informed\nTemperature: number °C 2..7\n  If deviation:\n    Temperature log attached\nCarrier: text, from Carriers\n\n# Unloading\nPallets on the delivery note: count 1..40\nPallets received: count, same as Pallets on the delivery note\nFor each pallet:\n  Pallet label: scan QR code, split by ";" into SSCC / Batch / Best before\n  GS1 label: scan, split GS1 into SSCC (00) / Batch (10) / Best before (15)\n  SSCC: text, check GS1, unique across runs\n  Batch: text\n  Best before: date today+14..\n  Condition: ok / damaged / rejected, expect ok\n    If damaged or rejected:\n      What is damaged: many of wrapping / goods / pallet\n      Photos of the damage: photo 1..3\nFor each photo, as many as needed:\n  What it shows: text\nRemarks: text, optional\n\nIf Seal intact is no:\n  # Incident\n  Incident number: text\n\nSummary:\n  Pallets: count of pallets\n  Highest temperature: max of Temperature\n  Deviations: count of deviations\n  Label to condition: average time from SSCC to Condition\n\n// a comment line is ignored',
     'editor.language': 'The whole language',
     'editor.copyPrompt': 'Copy for a chat AI',
     'editor.copyPromptHint': 'Paste it into a chat AI, describe the checklist below it, and paste the answer here.',

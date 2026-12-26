@@ -40,6 +40,11 @@ If Seal intact is no:
   For each photo, as many as needed:
     What the photo shows: text
 
+Summary:
+  Pallets: count of pallets
+  Load space temperature: max of Load space temperature
+  Deviations: count of deviations
+
 // a comment line is ignored
 ```
 
@@ -53,10 +58,11 @@ If Seal intact is no:
 | `Question` | A line without a colon is a tick: the worker taps **Done**. |
 | `If …:` | The questions indented below it show only for some answers (see below). |
 | `For each …:` | The questions indented below it are asked once per pallet, document, … (see below). |
+| `Summary:` | The lines indented below it are calculated for the report (see below). |
 | `// …`, `<!-- …` | A comment. |
 
 Indent with two spaces, never tabs (in the editor the Tab key writes two spaces). A line that ends in a colon must start
-with `If` or `For each`.
+with `If` or `For each`, or be `Summary:`.
 
 ## Kinds of answers
 
@@ -324,7 +330,49 @@ For each damage, as many as needed:
 * At most 100 per `For each`, and at most three `For each` inside each other. An `If` inside a `For each` may look at the
   questions of the same pallet; questions inside a `For each` can't be looked at from outside it.
 
+## Summary: what the report calculates
+
+```checklist
+Pallets received: count 1..40
+For each pallet:
+  Dock scan: scan
+  Weight: number kg
+  Spot check: number °C 2..7, optional
+  Rack scan: scan
+
+Summary:
+  Pallets: count of pallets
+  Total weight: sum of Weight
+  Coldest spot check: min of Spot check
+  Warmest spot check: max of Spot check
+  Dock to rack: time from Dock scan to Rack scan
+  Longest dock to rack: longest time from Dock scan to Rack scan
+  Deviations: count of deviations
+```
+
+`Summary:` stands on its own line, not indented, once, anywhere in the checklist. Each line below it is what the reader sees,
+a colon, and what is calculated. The worker reads the summary with the whole report before completing, and it stands at the
+top of the PDF.
+
+| Write | Calculates |
+|---|---|
+| `count of pallets` | how many there are of a `For each pallet` |
+| `count of Question` | how many answers it has (a photo question: photos); for a count, the number counted, over all pallets |
+| `count of deviations` | how many answers deviate (`sum of deviations` is the same) |
+| `sum of Question` | a number's or a count's answers added up, over all pallets |
+| `average of`, `min of` (or `lowest of`), `max of` (or `highest of`) | their average (rounded to two decimals), the lowest, the highest |
+| `time from Question to Question` | the time between the two answers; in a `For each`, one per pallet |
+| `total time from … to …`, `average time …`, `shortest time …`, `longest time …` | one value over all pallets |
+
+* Questions are named by their text (or key), above or below. Both questions of a time are in the same `For each`, or one is
+  outside it (`time from Truck docked to Rack scan`).
+* Only questions that show count. When answers are missing, the summary says so ("11 of 12 answered") and calculates the rest.
+* A time counts from when each answer was saved **on the server**. Without a network, answers wait on the phone and get the time
+  they are sent, so a time measured in a hall without reception can be wrong. A corrected answer keeps the time it was first
+  given; one that was cleared and answered again counts from the new answer.
+
 ## Completing
 
 **Complete** is offered once every required question that shows has an answer and every deviation has a note, for every
-pallet and every document. The server checks this again.
+pallet and every document. It opens the report, the summary first and then every answer; **Complete now** at its end completes
+the checklist, **Back to the questions** goes on answering. The server checks this again.

@@ -43,6 +43,14 @@ async function tick(page: Page, key: string): Promise<void> {
     await expect(item(page, key).getByRole('button', { name: '✓ Done' })).toHaveAttribute('aria-pressed', 'true');
 }
 
+// Complete opens the report; its own button completes the run
+async function complete(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Complete the checklist' }).click();
+    await expect(page.getByRole('heading', { name: 'Read the report, then complete' })).toBeFocused();
+    await expect(page.getByText('Completed. The checklist is saved.')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Complete now' }).click();
+}
+
 test('a worker fills in a checklist on a phone and downloads the PDF', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Start a checklist', level: 1 })).toBeVisible();
@@ -112,7 +120,7 @@ test('a worker fills in a checklist on a phone and downloads the PDF', async ({ 
     await tick(page, 'goods-dry-and-covered');
     await tick(page, 'goods-receipt-booked-in-the-wms');
 
-    await page.getByRole('button', { name: 'Complete the checklist' }).click();
+    await complete(page);
     await expect(page.getByText('Completed. The checklist is saved.').first()).toBeVisible();
     await page.screenshot({ path: 'test-results/phone-completed.png' });
     const download = page.waitForEvent('download');
@@ -284,7 +292,7 @@ test('a repeat asks per carton, and an answer shows a whole section with rows th
     await tick(page, 'returns-booked-in-the-wms');
     await page.screenshot({ path: 'test-results/phone-repeat.png', fullPage: true });
 
-    await page.getByRole('button', { name: 'Complete the checklist' }).click();
+    await complete(page);
     await expect(page.getByText('Completed. The checklist is saved.').first()).toBeVisible();
     await expect(page.getByText('Carton 2', { exact: true })).toBeVisible();
     await expect(page.getByText('Crushed carton C-2').first()).toBeVisible();
@@ -301,4 +309,59 @@ test('a repeat asks per carton, and an answer shows a whole section with rows th
     await page.getByRole('link', { name: 'PDF with audit trail' }).click();
     expect((await withChanges).suggestedFilename()).toMatch(/-with-audit-trail\.pdf$/);
     await (await withChanges).saveAs('test-results/returns-with-audit-trail.pdf');
+});
+
+test('the report shows the summary before the run is completed, and after', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Find a checklist').fill('Put-away');
+    await page.getByRole('button', { name: /Put-away – dock to rack/ }).click();
+    await page.getByLabel('Delivery note or reference').fill('PA-E2E-1');
+    await page.getByLabel('Your name').fill('Sam Example');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await typeAnswer(page, 'pallets-to-put-away', '2');
+    const at = (key: string) => page.locator(`[id="item-pallet.${key}"]`);
+    const give = async (key: string, value: string, note?: string): Promise<void> => {
+        await at(key).getByRole('textbox').first().fill(value);
+        if (note) await at(key).getByLabel('Note').fill(note);
+        await at(key).getByRole('button', { name: 'Save' }).click();
+        await expect(at(key).getByText(`✓ ${value}`)).toBeVisible();
+    };
+    for (const [pallet, weight, temperature] of [
+        ['1', '400.5', '3.5'],
+        ['2', '320', '8'],
+    ] as const) {
+        await give(`${pallet}.dock-scan`, `P-${pallet}`);
+        await give(`${pallet}.weight`, weight);
+        await give(`${pallet}.temperature`, temperature, temperature === '8' ? 'Door stood open' : undefined);
+        // so that the time between the scans is more than nothing
+        await page.waitForTimeout(1100);
+        await give(`${pallet}.rack-scan`, `P-${pallet}`);
+    }
+
+    await page.getByRole('button', { name: 'Complete the checklist' }).click();
+    const summary = page.getByRole('region', { name: 'Summary' });
+    const line = (label: string) => summary.locator('.line').filter({ has: page.getByText(label, { exact: true }) });
+    await expect(line('Pallets')).toContainText('2');
+    await expect(line('Total weight')).toContainText('720.5 kg');
+    await expect(line('Lowest temperature')).toContainText('3.5 °C');
+    await expect(line('Highest temperature')).toContainText('8 °C');
+    await expect(line('Deviations')).toContainText('1');
+    await expect(line('Dock to rack')).toContainText(/Pallet 1: [1-9]\d* s\s*Pallet 2: [1-9]\d* s/);
+    await expect(page.getByText('Door stood open')).toBeVisible();
+    await page.screenshot({ path: 'test-results/phone-review.png', fullPage: true });
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ') ?? ''}`)).toEqual([]);
+
+    // back, a change, and the summary follows
+    await page.getByRole('button', { name: 'Back to the questions' }).click();
+    await at('2.weight').getByRole('textbox').first().fill('300');
+    await at('2.weight').getByRole('button', { name: 'Save' }).click();
+    await giveReason(page, 'Read the wrong scale');
+    await expect(at('2.weight').getByText('✓ 300 kg')).toBeVisible();
+    await complete(page);
+    await expect(page.getByText('Completed. The checklist is saved.').first()).toBeVisible();
+    await expect(line('Total weight')).toContainText('700.5 kg');
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download PDF' }).click();
+    await (await download).saveAs('test-results/put-away.pdf');
 });

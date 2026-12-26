@@ -13,6 +13,7 @@
         allItems,
         answered,
         expected,
+        measureText,
         offered,
         photosByKey,
         rows,
@@ -153,6 +154,21 @@
     </div>
 {:else}
     <div class="view">
+        {#if definition.summary}
+            <section>
+                <h3>{t('summary.title')}</h3>
+                <ul>
+                    {#each definition.summary as line (line.line)}
+                        <li>
+                            <div class="line">
+                                <span class="label">{line.label}</span>
+                                <span class="kind">{measureText(definition, line)}</span>
+                            </div>
+                        </li>
+                    {/each}
+                </ul>
+            </section>
+        {/if}
         {#each definition.sections as section, index (index)}
             <section>
                 {#if section.when}<span class="when">{condition(section.when)}</span>{/if}

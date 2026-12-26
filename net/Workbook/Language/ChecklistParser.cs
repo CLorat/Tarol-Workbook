@@ -117,6 +117,18 @@ public static partial class ChecklistParser
     [GeneratedRegex(@"^reference\s+is\s+(?<spec>.+)$", RegexOptions.IgnoreCase)]
     private static partial Regex ReferenceLine();
 
+    [GeneratedRegex(@"^(?<label>.+?)\s*:\s*(?<measure>(?:count|sum|average|lowest|min|highest|max|total|shortest|longest|time)\s.+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex SummaryText();
+
+    [GeneratedRegex(@"^(?:count|sum)\s+of\s+(?:the\s+)?deviations$", RegexOptions.IgnoreCase)]
+    private static partial Regex DeviationsMeasure();
+
+    [GeneratedRegex(@"^(?<how>count|sum|average|lowest|min|highest|max)\s+of\s+(?<of>.+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex OfMeasure();
+
+    [GeneratedRegex(@"^(?:(?<how>total|average|shortest|longest)\s+)?time\s+from\s+(?<between>.+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex TimeMeasure();
+
     [GeneratedRegex(@"^\d{0,3}[A-Z]$")]
     private static partial Regex Identifier();
 
@@ -149,6 +161,10 @@ public static partial class ChecklistParser
         private readonly List<Node> blocks = [];
         private SectionBuilder? section;
         private ItemBuilder? reference;
+        // the summary's lines as written, resolved once the whole checklist is read; the block's line and indentation while in it
+        private readonly List<(string Text, int Line)> summary = [];
+        private int? summaryLine;
+        private int? inSummary;
         private int count;
 
         public ParseResult Read()
@@ -172,6 +188,19 @@ public static partial class ChecklistParser
 
                 if (line.StartsWith("<!--", StringComparison.Ordinal) || line.StartsWith("//", StringComparison.Ordinal))
                     continue;
+
+                if (inSummary is { } block && indent > block)
+                {
+                    summary.Add((line, number));
+                    continue;
+                }
+                inSummary = null;
+                if (line.Equals("Summary:", StringComparison.OrdinalIgnoreCase))
+                {
+                    StartSummary(indent, number);
+                    stack.RemoveAll(n => n.Indent >= indent);
+                    continue;
+                }
 
                 if (line.StartsWith('>'))
                 {
@@ -226,6 +255,7 @@ public static partial class ChecklistParser
                 Error(1, "A checklist needs at least one question: Delivery note number: text.");
             Splits();
             SameAs();
+            var measured = Measures();
             // unique across runs: in a For each, the pallets of the run differ too
             foreach (var across in questions.Where(q => q.AcrossRuns && q.Scope.Count > 0))
                 across.Unique = true;
@@ -241,12 +271,141 @@ public static partial class ChecklistParser
             var ordered = diagnostics.OrderBy(d => d.Line).ToList();
             var definition = ordered.Count == 0
                 ? new ChecklistDefinition(sections.Select(s => new Section(s.Title, s.Text, s.Items.Select(b => b.Build()).ToList(), s.When)).ToList(),
-                    reference?.Build())
+                    reference?.Build(), measured.Count > 0 ? measured : null)
                 : null;
             return new ParseResult(definition, ordered, count);
         }
 
         private void Error(int line, string message) => diagnostics.Add(new Diagnostic(line, message));
+
+        // Summary: what the report calculates, once, not indented; its lines are indented below it
+        private void StartSummary(int indent, int line)
+        {
+            inSummary = indent;
+            if (indent > 0)
+                Error(line, "Summary: stands on its own line, not indented.");
+            else if (summaryLine is { } first)
+                Error(line, $"The summary is written once already, on line {first}: put its lines together.");
+            summaryLine ??= line;
+        }
+
+        // Total weight: sum of Weight / Pallets: count of pallets / Dock to rack: time from Dock scan to Rack scan
+        private List<SummaryLine> Measures()
+        {
+            var measured = new List<SummaryLine>();
+            foreach (var (text, line) in summary)
+            {
+                var match = SummaryText().Match(text);
+                if (match.Success && match.Groups["label"].Length > MaxLabelLength)
+                    Error(line, $"A line of the summary has at most {MaxLabelLength} characters before the colon.");
+                else if (match.Success && MeasureOf(match.Groups["measure"].Value.Trim(), line) is var (measure, of, to))
+                    measured.Add(new SummaryLine(match.Groups["label"].Value.Trim(), measure, of, to, line));
+                else if (!diagnostics.Any(d => d.Line == line))
+                    Error(line, "A line of the summary says what is calculated: Total weight: sum of Weight (count, sum, average, lowest or highest of a question), Deviations: count of deviations, Dock to rack: time from Dock scan to Rack scan.");
+            }
+            if (summaryLine is { } start && summary.Count == 0)
+                Error(start, "Summary: needs at least one line indented below it: Total weight: sum of Weight.");
+            return measured;
+        }
+
+        // null after an error, or when the text is no measure at all
+        private (Measure Measure, string? Of, string? To)? MeasureOf(string text, int line)
+        {
+            if (DeviationsMeasure().IsMatch(text))
+                return (Measure.Deviations, null, null);
+            if (TimeMeasure().Match(text) is { Success: true } time)
+                return TimeOf(time.Groups["how"].Value.ToLowerInvariant(), time.Groups["between"].Value, line);
+            if (OfMeasure().Match(text) is not { Success: true } match)
+                return null;
+            var how = match.Groups["how"].Value.ToLowerInvariant();
+            var name = match.Groups["of"].Value.Trim();
+            // the things a For each asks about: count of pallets
+            if (how == "count" && blocks.Select(b => b.Repeat).OfType<ItemBuilder>().FirstOrDefault(r => IsNoun(r, name)) is { } repeat)
+                return repeat.Repeat!.Source == RepeatSource.Count ? (Measure.Sum, repeat.Repeat.Of, null) : (Measure.Count, repeat.Key, null);
+            if (Single(name, line) is not { } target)
+                return null;
+            var number = target.Kind is ItemKind.Number or ItemKind.Count;
+            // a count's answer is the number itself
+            if (how == "count")
+                return (target.Kind == ItemKind.Count ? Measure.Sum : Measure.Count, target.Key, null);
+            if (!number)
+            {
+                Error(line, $"\"{target.Label}\" is no number: {how} of takes a number or a count.");
+                return null;
+            }
+            return (how switch
+            {
+                "sum" => Measure.Sum,
+                "average" => Measure.Average,
+                "lowest" or "min" => Measure.Lowest,
+                _ => Measure.Highest,
+            }, target.Key, null);
+        }
+
+        private static bool IsNoun(ItemBuilder repeat, string name) =>
+            new[] { repeat.Label, repeat.Label + "s", repeat.Label + "es", repeat.Key! }.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+        // the two questions of a time: split at the " to " that leaves a question on both sides (a question may hold " to ")
+        private (Measure Measure, string? Of, string? To)? TimeOf(string how, string between, int line)
+        {
+            var at = between.IndexOf(" to ", StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+            {
+                Error(line, "A time is between two questions: time from Dock scan to Rack scan.");
+                return null;
+            }
+            for (var i = at; i >= 0; i = between.IndexOf(" to ", i + 1, StringComparison.OrdinalIgnoreCase))
+            {
+                if (Matching(between[..i].Trim()).Count > 0 && Matching(between[(i + 4)..].Trim()).Count > 0)
+                {
+                    at = i;
+                    break;
+                }
+            }
+            if (Single(between[..at].Trim(), line) is not { } from || Single(between[(at + 4)..].Trim(), line) is not { } to)
+                return null;
+            if (ReferenceEquals(from, to))
+            {
+                Error(line, "A time is between two different questions: time from Dock scan to Rack scan.");
+                return null;
+            }
+            if (new[] { from, to }.FirstOrDefault(q => q.Kind == ItemKind.Photo) is { } photo)
+            {
+                Error(line, $"\"{photo.Label}\" takes photos: a time is between two answers.");
+                return null;
+            }
+            var (outer, inner) = from.Scope.Count <= to.Scope.Count ? (from, to) : (to, from);
+            if (outer.Scope.Where((r, i) => !ReferenceEquals(r, inner.Scope[i])).Any())
+            {
+                Error(line, $"\"{from.Label}\" and \"{to.Label}\" are asked in different For each, so no two answers belong together.");
+                return null;
+            }
+            return (how switch
+            {
+                "total" => Measure.TotalTime,
+                "average" => Measure.AverageTime,
+                "shortest" => Measure.ShortestTime,
+                "longest" => Measure.LongestTime,
+                _ => Measure.Time,
+            }, from.Key, to.Key);
+        }
+
+        private List<ItemBuilder> Matching(string name)
+        {
+            var byLabel = questions.Where(q => q.Label.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+            return byLabel.Count > 0 ? byLabel : questions.Where(q => q.Key == name).ToList();
+        }
+
+        private ItemBuilder? Single(string name, int line)
+        {
+            var matches = Matching(name);
+            if (matches.Count == 1)
+                return matches[0];
+            Error(line, matches.Count == 0
+                ? $"No question reads \"{name}\": write its text as it is written (or its key)."
+                : $"Several questions read \"{name}\": name one by its key ({string.Join(", ", matches.Select(m => m.Key))}).");
+            return null;
+        }
 
         // Reference is like "LS-99999": what the start form's reference looks like, once, not indented
         private void StartReference(string spec, int indent, Node? parent, int line)
@@ -1136,14 +1295,14 @@ public static partial class ChecklistParser
                     return Days(item, words[1], line);
                 case "photo" or "photos":
                     item.Kind = ItemKind.Photo;
-                    return Measure(item, words.Skip(1).ToList(), line);
+                    return UnitAndRange(item, words.Skip(1).ToList(), line);
                 case "scan":
                     item.Kind = ItemKind.Scan;
                     return Formats(item, part[words[0].Length..].Trim(), line);
                 case "number":
                 case "count":
                     item.Kind = words[0].Equals("count", StringComparison.OrdinalIgnoreCase) ? ItemKind.Count : ItemKind.Number;
-                    return Measure(item, words.Skip(1).ToList(), line);
+                    return UnitAndRange(item, words.Skip(1).ToList(), line);
                 case "text":
                     Error(line, "A text takes its length, in characters: text 6..10, text 18.");
                     return false;
@@ -1277,7 +1436,7 @@ public static partial class ChecklistParser
         ];
 
         // number °C 2..8 / count 1.. : a unit (any words that are no range) and at most one range
-        private bool Measure(ItemBuilder item, List<string> words, int line)
+        private bool UnitAndRange(ItemBuilder item, List<string> words, int line)
         {
             var unit = new List<string>();
             var ranged = false;

@@ -52,6 +52,17 @@ public sealed partial class DraftChecklistOperation(ILogger<DraftChecklistOperat
     }
 }
 
+/// <summary>A run's summary (<see cref="ChecklistSummary"/>, W-44): the run is read and granted by Tarol, as its view is.</summary>
+public sealed partial class SummarizeRunOperation
+{
+    /// <inheritdoc />
+    public partial Task<Result<RunSummary>> Run(SummarizeRun input, ChangeContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return Task.FromResult<Result<RunSummary>>(ChecklistSummary.Of(RunDetails.From(context.Read<Run>())));
+    }
+}
+
 /// <summary>Lays a run out as a PDF: QuestPDF, in the host (its licence and fonts are the host's).</summary>
 public interface IRunReport
 {

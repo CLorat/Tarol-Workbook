@@ -90,6 +90,10 @@ export const access = {
   startRun: {
     worker: "always"
   },
+  summarizeRun: {
+    admin: "always",
+    worker: "always"
+  },
   valueListsView: {
     admin: "always",
     worker: "always"

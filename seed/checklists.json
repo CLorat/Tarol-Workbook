@@ -129,6 +129,24 @@
       }
     },
     {
+      "CreateChecklist": {
+        "title": "Put-away – dock to rack",
+        "description": "Every pallet from the dock to its rack: weight, temperature, and how long it took."
+      },
+      "as": "putaway"
+    },
+    {
+      "SaveDraft": {
+        "checklist": "putaway",
+        "draft": "# Put-away\n> Scan every pallet at the dock and again at its rack: the report says how long each one took.\nPallets to put away: count 1..\nFor each pallet:\n  Dock scan: scan\n  Weight: number kg ..1200\n  Temperature: number °C 2..7\n  Rack scan: scan, same as Dock scan\n\nSummary:\n  Pallets: count of pallets\n  Total weight: sum of Weight\n  Lowest temperature: min of Temperature\n  Highest temperature: max of Temperature\n  Dock to rack: time from Dock scan to Rack scan\n  Average dock to rack: average time from Dock scan to Rack scan\n  Deviations: count of deviations\n"
+      }
+    },
+    {
+      "PublishChecklist": {
+        "checklist": "putaway"
+      }
+    },
+    {
       "StartRun": {
         "checklist": "standard",
         "reference": "LS-2026-04711",

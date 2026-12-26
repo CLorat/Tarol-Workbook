@@ -17,6 +17,7 @@
     import { createOffline, setOffline } from './lib/offline.svelte';
     import Runner from './lib/Runner.svelte';
     import RunPdfLink from './lib/RunPdfLink.svelte';
+    import RunSummary from './lib/RunSummary.svelte';
     import { access, type Account } from './lib/signin';
     import SignInPage from './lib/SignInPage.svelte';
     import Start from './lib/Start.svelte';
@@ -117,10 +118,9 @@
     {/if}
 {/snippet}
 {#snippet answersValue(value: unknown, field: string, view: Readonly<Record<string, unknown>>)}
-    <ChecklistView
-        definition={parseDefinition(text(view, 'definition'))}
-        answers={field === 'answers' ? (value as Answer[]) : []}
-    />
+    {@const definition = parseDefinition(text(view, 'definition'))}
+    {#if field === 'answers' && definition.summary}<RunSummary run={text(view, 'id') as RunId} />{/if}
+    <ChecklistView {definition} answers={field === 'answers' ? (value as Answer[]) : []} />
 {/snippet}
 {#snippet definitionValue(value: unknown)}
     <ChecklistView definition={parseDefinition(typeof value === 'string' ? value : '')} />

@@ -10,7 +10,8 @@ namespace Workbook.Language;
 /// <param name="Sections">The sections, in order.</param>
 /// <param name="Reference">What the delivery's reference on the start form looks like (<c>Reference is like "LS-99999"</c>):
 /// a text or a scan with its checks; <see langword="null"/>: any reference.</param>
-public sealed record ChecklistDefinition(IReadOnlyList<Section> Sections, Item? Reference = null)
+/// <param name="Summary">What the report calculates at its top (<c>Summary:</c>, W-44); <see langword="null"/>: nothing.</param>
+public sealed record ChecklistDefinition(IReadOnlyList<Section> Sections, Item? Reference = null, IReadOnlyList<SummaryLine>? Summary = null)
 {
     /// <summary>The definition as JSON (camelCase), as a run stores it.</summary>
     /// <returns>The JSON.</returns>
@@ -63,6 +64,53 @@ public sealed record ChecklistDefinition(IReadOnlyList<Section> Sections, Item? 
 /// <param name="Items">The items.</param>
 /// <param name="When">When the whole section shows: another item's answer (<see cref="Condition.Of"/>); <see langword="null"/>: always.</param>
 public sealed record Section(string Title, string? Text, IReadOnlyList<Item> Items, Condition? When = null);
+
+/// <summary>What a line of the summary calculates.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<Measure>))]
+public enum Measure
+{
+    /// <summary>How many answers deviate.</summary>
+    Deviations,
+
+    /// <summary>How many answers a question has, how many photos, or how many instances a For each.</summary>
+    Count,
+
+    /// <summary>A number's or a count's answers added up.</summary>
+    Sum,
+
+    /// <summary>Their average.</summary>
+    Average,
+
+    /// <summary>The lowest of them.</summary>
+    Lowest,
+
+    /// <summary>The highest of them.</summary>
+    Highest,
+
+    /// <summary>The time between two answers; in a For each, one per instance.</summary>
+    Time,
+
+    /// <summary>The instances' times added up.</summary>
+    TotalTime,
+
+    /// <summary>Their average.</summary>
+    AverageTime,
+
+    /// <summary>The shortest of them.</summary>
+    ShortestTime,
+
+    /// <summary>The longest of them.</summary>
+    LongestTime,
+}
+
+/// <summary>A line of the summary: <c>Total weight: sum of Weight</c>, <c>Dock to rack: time from Dock scan to Rack scan</c>.</summary>
+/// <param name="Label">What the reader sees before the value.</param>
+/// <param name="Measure">What it calculates.</param>
+/// <param name="Of">The key of the question (or the For each, for <see cref="Measure.Count"/>); a time's first question;
+/// <see langword="null"/> for <see cref="Measure.Deviations"/>.</param>
+/// <param name="To">The key of a time's second question.</param>
+/// <param name="Line">The line of the checklist's text it is written on.</param>
+public sealed record SummaryLine(string Label, Measure Measure, string? Of, string? To, int Line);
 
 /// <summary>What an item asks for.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ItemKind>))]

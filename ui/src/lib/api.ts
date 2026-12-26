@@ -54,6 +54,7 @@ export interface CancelRun {
 export interface ChecklistDefinition {
   sections: Section[];
   reference?: Item | null;
+  summary?: SummaryLine[] | null;
 }
 
 export interface ChecklistDetails {
@@ -192,6 +193,8 @@ export interface LanguageInfo {
   ai: boolean;
 }
 
+export type Measure = "Deviations" | "Count" | "Sum" | "Average" | "Lowest" | "Highest" | "Time" | "TotalTime" | "AverageTime" | "ShortestTime" | "LongestTime";
+
 export type Note = string;
 
 export interface ParseResult {
@@ -284,6 +287,10 @@ export interface RunPhotosRow {
 
 export type RunState = "InProgress" | "Completed" | "Cancelled";
 
+export interface RunSummary {
+  lines: SummaryResult[];
+}
+
 export interface RunsRow {
   id: string;
   title: string;
@@ -334,6 +341,27 @@ export interface StartRun {
   checklist: IdOfChecklist;
   reference: Reference;
   performedBy: PersonName;
+}
+
+export interface SummaryLine {
+  label: string;
+  measure: Measure;
+  of: string | null;
+  to: string | null;
+  line: number;
+}
+
+export interface SummaryPart {
+  where: string;
+  value: string;
+  detail: string | null;
+}
+
+export interface SummaryResult {
+  label: string;
+  value: string | null;
+  detail: string | null;
+  parts: SummaryPart[];
 }
 
 export type TrailAction = "Started" | "Answered" | "Withdrawn" | "PhotoAdded" | "PhotoRemoved" | "Completed" | "Cancelled";
@@ -607,6 +635,9 @@ export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotenc
 
 /** The input of StartRun. */
 export type StartRunInput = StartRun;
+
+/** The codes SummarizeRun answers with, as the backend declares them (x-tarol-errors). */
+export type SummarizeRunCode = "Auth.Forbidden" | "Run.NotFound";
 
 /** The codes TarolMe answers with, as the backend declares them (x-tarol-errors). */
 export type TarolMeCode = "Auth.Tenant" | "Auth.Subject" | "Auth.Required";
@@ -1373,6 +1404,8 @@ export const requests = {
   saveValueLists: (body: SaveValueListsInput): ChangeRequest<Created<ValueListsId> | undefined> => ({ method: 'POST', path: `/api/value-lists/save-value-lists`, body }),
   /** POST /api/runs */
   startRun: (body: StartRunInput): ChangeRequest<Created<RunId>> => ({ method: 'POST', path: `/api/runs`, body }),
+  /** GET /api/runs/{run}/summary */
+  summarizeRun: ({ run }: { readonly run: RunId }): ReadRequest => ({ path: `/api/runs/${enc(run)}/summary` }),
   /** GET /api/me */
   tarolMe: (): ReadRequest => ({ path: `/api/me` }),
   /** GET /api/value-lists */
@@ -1476,6 +1509,7 @@ export const errors = {
   saveDraft: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   saveValueLists: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "ValueLists.ListsInvalid"],
   startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
+  summarizeRun: ["Auth.Forbidden", "Run.NotFound"],
   tarolMe: ["Auth.Tenant", "Auth.Subject", "Auth.Required"],
   valueListsView: ["Auth.Forbidden", "Tenant.Required", "ValueLists.NotFound"],
 } as const;
@@ -1568,6 +1602,11 @@ export function tarol(client: TarolClient) {
       runs: (query?: RunsQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<RunsRow, RunsFacets>, RunsCode>> => {
         const r = requests.runs(query);
         return client.read<Page<RunsRow, RunsFacets>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<RunsRow, RunsFacets>, RunsCode>>;
+      },
+      /** GET /api/runs/{run}/summary */
+      summarizeRun: (p: { readonly run: RunId }, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<RunSummary, SummarizeRunCode>> => {
+        const r = requests.summarizeRun(p);
+        return client.read<RunSummary>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<RunSummary, SummarizeRunCode>>;
       },
       /** GET /api/me */
       tarolMe: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<{
