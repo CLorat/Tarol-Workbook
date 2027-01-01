@@ -11,7 +11,7 @@
       ]
     },
     "Workbook/asset_type.field_added": {
-      "version": 1,
+      "version": 2,
       "fields": [
         {
           "name": "key",
@@ -52,11 +52,21 @@
           "name": "choices",
           "type": "List<ChoiceText>",
           "pii": false
+        },
+        {
+          "name": "pattern",
+          "type": "FieldPattern?",
+          "pii": false
+        },
+        {
+          "name": "meaning",
+          "type": "PatternMeaning?",
+          "pii": false
         }
       ]
     },
     "Workbook/asset_type.field_changed": {
-      "version": 1,
+      "version": 2,
       "fields": [
         {
           "name": "key",
@@ -91,6 +101,16 @@
         {
           "name": "choices",
           "type": "List<ChoiceText>",
+          "pii": false
+        },
+        {
+          "name": "pattern",
+          "type": "FieldPattern?",
+          "pii": false
+        },
+        {
+          "name": "meaning",
+          "type": "PatternMeaning?",
           "pii": false
         }
       ]
@@ -1031,7 +1051,7 @@
       ]
     },
     "Workbook/AssetTypes": {
-      "version": 1,
+      "version": 2,
       "columns": [
         {
           "name": "name",

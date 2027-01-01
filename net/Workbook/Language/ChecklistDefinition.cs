@@ -246,6 +246,9 @@ public enum FormatKind
 
     /// <summary>A regular expression: <c>pattern "LS-\d{5}" ("LS- and five digits")</c>.</summary>
     Pattern,
+
+    /// <summary>Exactly this text, which is known about the asset (<c>same as known Licence plate</c>, W-53); only in a run.</summary>
+    Exactly,
 }
 
 /// <summary>The format a text's or a scan's answer has (refused otherwise) or is expected to have (a deviation otherwise).</summary>
@@ -298,6 +301,8 @@ public sealed record ValueList(
 /// <param name="List">For a text or a scan: the value list its answers come from, or are expected to (W-27).</param>
 /// <param name="Updates">The field of the asset its answer updates when the checklist is completed (<c>updates Mileage</c>, W-51).</param>
 /// <param name="Damage">In a run: the known damage it asks about (W-52).</param>
+/// <param name="Compare">How its answer is expected to compare with what is known about the asset (<c>at least Mileage</c>, W-53); a run has
+/// the values in <paramref name="Min"/>, <paramref name="From"/>, <paramref name="Expect"/> or <paramref name="Format"/> instead.</param>
 /// <param name="Unique">
 /// Whether its answer differs in every instance of its repeats (<c>SSCC: text, unique</c>): an answer an earlier instance gave
 /// already is a deviation, which needs a note.
@@ -329,7 +334,8 @@ public sealed record Item(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcrossRuns = false,
     ValueList? List = null,
     string? Updates = null,
-    KnownDamage? Damage = null)
+    KnownDamage? Damage = null,
+    IReadOnlyList<KnownRule>? Compare = null)
 {
     /// <summary>Whether a worker answers it: every kind but a group (a repeat answers with its number of rows).</summary>
     [JsonIgnore]

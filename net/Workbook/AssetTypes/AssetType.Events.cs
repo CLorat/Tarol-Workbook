@@ -13,11 +13,13 @@ public partial class AssetType
     public sealed record Renamed(AssetTypeName Name) : Event;
     private void On(Renamed e) => Name = e.Name;
 
-    public sealed record FieldAdded([property: AuditItem] FieldKey Key, FieldLabel Label, FieldKind Kind, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices) : Event;
-    private void On(FieldAdded e) => Fields = [.. Fields, new AssetField(e.Key, e.Label, e.Kind, e.Unit, e.Required, e.Min, e.Max, e.Choices, false)];
+    [EventType("asset_type.field_added", 2)]
+    public sealed record FieldAdded([property: AuditItem] FieldKey Key, FieldLabel Label, FieldKind Kind, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices, Option<FieldPattern> Pattern, Option<PatternMeaning> Meaning) : Event;
+    private void On(FieldAdded e) => Fields = [.. Fields, new AssetField(e.Key, e.Label, e.Kind, e.Unit, e.Required, e.Min, e.Max, e.Choices, e.Pattern, e.Meaning, false)];
 
-    public sealed record FieldChanged([property: AuditItem] FieldKey Key, FieldLabel Label, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices) : Event;
-    private void On(FieldChanged e) => Fields = [.. Fields.Select(f => f.Key == e.Key ? f with { Label = e.Label, Unit = e.Unit, Required = e.Required, Min = e.Min, Max = e.Max, Choices = e.Choices } : f)];
+    [EventType("asset_type.field_changed", 2)]
+    public sealed record FieldChanged([property: AuditItem] FieldKey Key, FieldLabel Label, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices, Option<FieldPattern> Pattern, Option<PatternMeaning> Meaning) : Event;
+    private void On(FieldChanged e) => Fields = [.. Fields.Select(f => f.Key == e.Key ? f with { Label = e.Label, Unit = e.Unit, Required = e.Required, Min = e.Min, Max = e.Max, Choices = e.Choices, Pattern = e.Pattern, Meaning = e.Meaning } : f)];
 
     public sealed record FieldRetired([property: AuditItem] FieldKey Key) : Event;
     private void On(FieldRetired e) => Fields = [.. Fields.Select(f => f.Key == e.Key ? f with { Retired = true } : f)];

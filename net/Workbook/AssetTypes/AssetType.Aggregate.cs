@@ -25,7 +25,7 @@ public partial class AssetType : AggregateRoot<AssetType>
         return Raise(new Renamed(name));
     }
 
-    public Result AddAssetField(FieldKey key, FieldLabel label, FieldKind kind, Option<FieldUnit> unit, bool required, decimal? min, decimal? max, IReadOnlyList<ChoiceText> choices)
+    public Result AddAssetField(FieldKey key, FieldLabel label, FieldKind kind, Option<FieldUnit> unit, bool required, decimal? min, decimal? max, IReadOnlyList<ChoiceText> choices, Option<FieldPattern> pattern, Option<PatternMeaning> meaning)
     {
         if (State is AssetTypeState.Retired)
             return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
@@ -44,11 +44,17 @@ public partial class AssetType : AggregateRoot<AssetType>
             return Invalid.Field("choices", AssetTypeErrors.ChoicesNeeded);
         if (!(kind == FieldKind.Choice || !choices.Any()))
             return Invalid.Field("choices", AssetTypeErrors.OnlyForChoices);
-        return Raise(new FieldAdded(key, label, kind, unit, required, min.ToOption(), max.ToOption(), choices));
+        if (!(kind == FieldKind.FreeText || pattern.IsNone))
+            return Invalid.Field("pattern", AssetTypeErrors.OnlyForTexts);
+        if (!(pattern.IsNone || WorkbookRules.ReadablePattern(pattern.GetValueOrThrow())))
+            return Invalid.Field("pattern", AssetTypeErrors.PatternUnreadable);
+        if (!(pattern.IsSome || meaning.IsNone))
+            return Invalid.Field("pattern", AssetTypeErrors.PatternMissing);
+        return Raise(new FieldAdded(key, label, kind, unit, required, min.ToOption(), max.ToOption(), choices, pattern, meaning));
     }
 
     /// <summary>Everything about a field but its key and its kind. Stored values stay as they are, also when they no longer fit.</summary>
-    public Result ChangeAssetField(FieldKey key, FieldLabel label, Option<FieldUnit> unit, bool required, decimal? min, decimal? max, IReadOnlyList<ChoiceText> choices)
+    public Result ChangeAssetField(FieldKey key, FieldLabel label, Option<FieldUnit> unit, bool required, decimal? min, decimal? max, IReadOnlyList<ChoiceText> choices, Option<FieldPattern> pattern, Option<PatternMeaning> meaning)
     {
         if (State is AssetTypeState.Retired)
             return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
@@ -66,7 +72,13 @@ public partial class AssetType : AggregateRoot<AssetType>
             return Invalid.Field("choices", AssetTypeErrors.ChoicesNeeded);
         if (!(choice || !choices.Any()))
             return Invalid.Field("choices", AssetTypeErrors.OnlyForChoices);
-        return Raise(new FieldChanged(key, label, unit, required, min.ToOption(), max.ToOption(), choices));
+        if (!(Fields.Any(f => f.Key == key && f.Kind == FieldKind.FreeText) || pattern.IsNone))
+            return Invalid.Field("pattern", AssetTypeErrors.OnlyForTexts);
+        if (!(pattern.IsNone || WorkbookRules.ReadablePattern(pattern.GetValueOrThrow())))
+            return Invalid.Field("pattern", AssetTypeErrors.PatternUnreadable);
+        if (!(pattern.IsSome || meaning.IsNone))
+            return Invalid.Field("pattern", AssetTypeErrors.PatternMissing);
+        return Raise(new FieldChanged(key, label, unit, required, min.ToOption(), max.ToOption(), choices, pattern, meaning));
     }
 
     /// <summary>The field takes no new value and is asked for no more; what is filled in stays. A field is never deleted.</summary>

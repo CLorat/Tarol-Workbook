@@ -124,6 +124,10 @@ public static partial class ChecklistParser
     [GeneratedRegex(@"^(?<type>[^,]+?)\s*(?:,\s*show\s+(?<show>.+))?$", RegexOptions.IgnoreCase)]
     private static partial Regex AssetText();
 
+    // at least Mileage, at most Mileage + 5000, same as known Licence plate
+    [GeneratedRegex(@"^(?:at\s+(?<how>least|most)(?:\s+(?<field>.+?)(?:\s+(?<sign>[+-])\s*(?<by>\d+(?:\.\d+)?))?)?|(?<how>same)\s+as\s+known(?:\s+(?<field>.+))?)$", RegexOptions.IgnoreCase)]
+    private static partial Regex KnownPart();
+
     [GeneratedRegex(@"\s+/\s+")]
     private static partial Regex SpacedSlash();
 
@@ -452,7 +456,7 @@ public static partial class ChecklistParser
             var first = spec.Split([' ', ','], 2)[0].ToLowerInvariant();
             if (!Spec(builder, first is "text" or "scan" ? spec : "text, " + spec, line))
                 return;
-            if (builder.Kind is not (ItemKind.Text or ItemKind.Scan) || builder.Optional || builder.Unique || builder.Split is not null || builder.Updates is not null
+            if (builder.Kind is not (ItemKind.Text or ItemKind.Scan) || builder.Optional || builder.Unique || builder.Split is not null || builder.Updates is not null || builder.Compare.Count > 0
                 || builder.SameAsName is not null || builder.Key != "reference" || builder.Format is { Expected: true })
             {
                 Error(line, "The reference takes what a text takes: like, pattern, a length (text 6..12), check …, digits, capitals; it is refused otherwise, so nothing is only expected.");
@@ -659,8 +663,8 @@ public static partial class ChecklistParser
             if (text.Equals("deviation", StringComparison.OrdinalIgnoreCase) || text.Equals("a deviation", StringComparison.OrdinalIgnoreCase))
             {
                 if (target.Kind is ItemKind.Check or ItemKind.Text or ItemKind.Scan or ItemKind.Photo or ItemKind.Date or ItemKind.ManyOf
-                    || (target.Kind is ItemKind.YesNo or ItemKind.OneOf && target.Expect.Count == 0)
-                    || (target.Kind is ItemKind.Number or ItemKind.Count && target.Min is null && target.Max is null))
+                    || (target.Compare.Count == 0 && ((target.Kind is ItemKind.YesNo or ItemKind.OneOf && target.Expect.Count == 0)
+                        || (target.Kind is ItemKind.Number or ItemKind.Count && target.Min is null && target.Max is null))))
                 {
                     Error(line, $"\"{target.Label}\" expects no answer, so it has no deviation: give it a range (2..8) or expect.");
                     return null;
@@ -887,6 +891,12 @@ public static partial class ChecklistParser
                         item.Capitals = true;
                     continue;
                 }
+                if (KnownPart().Match(part) is { Success: true } known)
+                {
+                    if (!Known(item, known, line))
+                        return false;
+                    continue;
+                }
                 if (lower.StartsWith("same as ", StringComparison.Ordinal))
                 {
                     item.SameAsName = part[8..].Trim();
@@ -1006,6 +1016,8 @@ public static partial class ChecklistParser
                 Error(line, "Only a text, a scan, a number, a count or a date is the same as another answer: SSCC on the paper: text, same as SSCC.");
                 return false;
             }
+            if (item.Compare.Count > 0 && !Compares(item, expect, line))
+                return false;
             if (item.Kind == ItemKind.Damages && (parts.Count > 1 && parts.Any(p => !p.StartsWith('#') && !p.Equals("damages", StringComparison.OrdinalIgnoreCase))))
             {
                 Error(line, "damages takes nothing more: Damage on the trailer: damages.");
@@ -1063,6 +1075,52 @@ public static partial class ChecklistParser
                 }
             }
             return true;
+        }
+
+        // at least Mileage, at most Mileage + 5000, same as known Licence plate: how the answer compares with what is known (W-53)
+        private bool Known(ItemBuilder item, Match part, int line)
+        {
+            var field = part.Groups["field"].Value.Trim();
+            var relation = part.Groups["how"].Value.ToLowerInvariant() switch { "least" => KnownRelation.AtLeast, "most" => KnownRelation.AtMost, _ => KnownRelation.Same };
+            if (field.Length == 0)
+            {
+                Error(line, "Say which field of the asset the answer is compared with: at least Mileage, same as known Licence plate.");
+                return false;
+            }
+            if (Plain().IsMatch(field))
+            {
+                Error(line, $"{part.Value.Trim()} names no field of the asset; numbers are a range: number 2..8, number 2.., number ..8.");
+                return false;
+            }
+            if (item.Compare.Any(r => r.Relation == relation || r.Relation == KnownRelation.Same || relation == KnownRelation.Same))
+            {
+                Error(line, "An answer is compared with one field at each end: at least Mileage, at most Mileage + 5000; or same as known Mileage alone.");
+                return false;
+            }
+            var by = part.Groups["by"].Success ? Number(part.Groups["by"].Value) : 0;
+            item.Compare.Add(new KnownRule(relation, field, part.Groups["sign"].Value == "-" ? -by : by));
+            return true;
+        }
+
+        // whether the question can be compared as written, and says each end once
+        private bool Compares(ItemBuilder item, string? expect, int line)
+        {
+            var same = item.Compare[0].Relation == KnownRelation.Same;
+            if (!same && item.Kind is not (ItemKind.Number or ItemKind.Count or ItemKind.Date))
+                Error(line, "Only a number, a count or a date is at least or at most what is known; anything else is the same: same as known Licence plate.");
+            else if (item.Kind is ItemKind.Check or ItemKind.ManyOf or ItemKind.Photo or ItemKind.Damages)
+                Error(line, "A tick, photos and many of aren't compared with what is known: same as known goes with yes / no, a number, a count, a text, a scan, a date or one of some choices.");
+            else if (item.Kind != ItemKind.Number && item.Compare.Any(r => r.By % 1 != 0))
+                Error(line, "A count and days are whole numbers: date, at least Next inspection + 30.");
+            else if (same && (expect is not null || item.Format is not null || item.List is { Expected: true }))
+                Error(line, "same as known says which answer is expected already: leave out the other one.");
+            else if (item.Kind is ItemKind.Number or ItemKind.Count or ItemKind.Date
+                && ((item.Compare.Any(r => r.Relation != KnownRelation.AtMost) && (item.Min is not null || item.From is not null))
+                    || (item.Compare.Any(r => r.Relation != KnownRelation.AtLeast) && (item.Max is not null || item.To is not null))))
+                Error(line, "The range and what is known say the same end twice: number km ..900000, at least Mileage.");
+            else
+                return true;
+            return false;
         }
 
         // the parts of a spec: separated by commas outside double quotes and brackets (a pattern, a separator or what a
@@ -1361,6 +1419,11 @@ public static partial class ChecklistParser
         // when a run starts
         private void Updates()
         {
+            if (asset is null)
+            {
+                foreach (var question in questions.Where(q => q.Compare.Count > 0))
+                    Error(question.Line, $"Say whose {question.Compare[0].Field} is known, on a line of its own: Asset is Trailer.");
+            }
             var fields = new Dictionary<string, ItemBuilder>(StringComparer.Ordinal);
             foreach (var question in questions.Where(q => q.Updates is not null))
             {
@@ -1668,9 +1731,11 @@ public static partial class ChecklistParser
         public string? SameAs { get; set; }
         public Split? Built { get; set; }
         public string? Updates { get; set; }
+        public List<KnownRule> Compare { get; } = [];
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs, AcrossRuns, List, Updates);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs, AcrossRuns, List, Updates,
+            Compare: Compare.Count > 0 ? Compare : null);
     }
 }
 

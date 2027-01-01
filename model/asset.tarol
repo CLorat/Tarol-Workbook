@@ -15,6 +15,11 @@ value ChoiceText: String (length 1..80, pattern "^\\S(.*\\S)?$") en "Choice"
 /// What is written on the asset: a licence plate, a fleet number. No spaces around it, or `KS-1` and `KS-1 ` were two trailers.
 value AssetNumber: String (length 1..60, pattern "^\\S(.*\\S)?$") en "Number"
 
+/// A regular expression the whole text matches, capitals ignored, as a checklist's `pattern` (TextChecks).
+value FieldPattern: String (length 1..300) en "Pattern"
+/// What a person reads instead of the pattern: `LS- and five digits`.
+value PatternMeaning: String (length 1..200, pattern "^\\S(.*\\S)?$") en "What it means"
+
 /// A field of an asset type.
 record AssetField {
   key: FieldKey
@@ -26,6 +31,9 @@ record AssetField {
   min: Decimal? en "At least"
   max: Decimal? en "At most"
   choices: List<ChoiceText> en "Choices"
+  /// How a text is written (W-53).
+  pattern: FieldPattern?
+  meaning: PatternMeaning?
   /// No new value; what is stored stays readable.
   retired: Bool en "No longer used"
 }
@@ -40,18 +48,23 @@ aggregate AssetType {
 
   event Defined en "Defined" { name: AssetTypeName  -> Active }
   event Renamed en "Renamed" { name: AssetTypeName }
-  event FieldAdded en "Field added" {
+  event FieldAdded version 2 en "Field added" {
     key: FieldKey  label: FieldLabel  kind: FieldKind  unit: FieldUnit?  required: Bool  min: Decimal?  max: Decimal?  choices: List<ChoiceText>
+    pattern: FieldPattern?  meaning: PatternMeaning?
     add fields {
       key <- event.key  label <- event.label  kind <- event.kind  unit <- event.unit  required <- event.required
-      min <- event.min  max <- event.max  choices <- event.choices  retired <- false
+      min <- event.min  max <- event.max  choices <- event.choices  pattern <- event.pattern  meaning <- event.meaning  retired <- false
     }
+    upcast from 1 { pattern <- null  meaning <- null }
   }
-  event FieldChanged en "Field changed" {
+  event FieldChanged version 2 en "Field changed" {
     key: FieldKey  label: FieldLabel  unit: FieldUnit?  required: Bool  min: Decimal?  max: Decimal?  choices: List<ChoiceText>
+    pattern: FieldPattern?  meaning: PatternMeaning?
     update fields where f => f.key == event.key {
       label <- event.label  unit <- event.unit  required <- event.required  min <- event.min  max <- event.max  choices <- event.choices
+      pattern <- event.pattern  meaning <- event.meaning
     }
+    upcast from 1 { pattern <- null  meaning <- null }
   }
   event FieldRetired en "Field retired" { key: FieldKey  update fields where f => f.key == event.key { retired <- true } }
   event FieldRestored en "Field used again" { key: FieldKey  update fields where f => f.key == event.key { retired <- false } }
@@ -67,7 +80,13 @@ aggregate AssetType {
   error OnlyForNumbers invalid en "Only a number has a unit and limits."
   error ChoicesNeeded invalid en "A choice needs at least one entry."
   error OnlyForChoices invalid en "Only a choice has entries."
+  error OnlyForTexts invalid en "Only a text has a pattern."
+  error PatternUnreadable invalid en "The pattern can't be read. It is a regular expression without lookaround or backreferences."
+  error PatternMissing invalid en "Say the pattern, too."
 }
+
+/// Whether a checklist would take the pattern (TextChecks.PatternMistake).
+rule readablePattern(pattern: FieldPattern) -> Bool implemented in code
 
 command DefineAssetType creates AssetType {
   name: AssetTypeName
@@ -91,6 +110,8 @@ command AddAssetField on AssetType {
   min: Decimal? en "At least"
   max: Decimal? en "At most"
   choices: List<ChoiceText> (count 0..100) en "Choices"
+  pattern: FieldPattern?
+  meaning: PatternMeaning?
   label en "Add a field"
   let numeric = input.kind == WholeNumber or input.kind == DecimalNumber
   guard room: count(fields) < 50 raises TooManyFields
@@ -100,6 +121,9 @@ command AddAssetField on AssetType {
   guard limitsOfNumber: numeric or (input.min == null and input.max == null) raises OnlyForNumbers at min
   guard choosable: input.kind != Choice or any(input.choices) raises ChoicesNeeded at choices
   guard chosen: input.kind == Choice or not any(input.choices) raises OnlyForChoices at choices
+  guard patternOfText: input.kind == FreeText or input.pattern == null raises OnlyForTexts at pattern
+  guard readable: input.pattern == null or readablePattern(input.pattern) raises PatternUnreadable at pattern
+  guard meaningOfPattern: input.pattern != null or input.meaning == null raises PatternMissing at pattern
   emits FieldAdded from input
 }
 
@@ -112,6 +136,8 @@ command ChangeAssetField on AssetType {
   min: Decimal? en "At least"
   max: Decimal? en "At most"
   choices: List<ChoiceText> (count 0..100) en "Choices"
+  pattern: FieldPattern?
+  meaning: PatternMeaning?
   label en "Change a field"
   let numeric = any(fields, f => f.key == input.key and (f.kind == WholeNumber or f.kind == DecimalNumber))
   let choice = any(fields, f => f.key == input.key and f.kind == Choice)
@@ -121,6 +147,9 @@ command ChangeAssetField on AssetType {
   guard limitsOfNumber: numeric or (input.min == null and input.max == null) raises OnlyForNumbers at min
   guard choosable: not choice or any(input.choices) raises ChoicesNeeded at choices
   guard chosen: choice or not any(input.choices) raises OnlyForChoices at choices
+  guard patternOfText: any(fields, f => f.key == input.key and f.kind == FreeText) or input.pattern == null raises OnlyForTexts at pattern
+  guard readable: input.pattern == null or readablePattern(input.pattern) raises PatternUnreadable at pattern
+  guard meaningOfPattern: input.pattern != null or input.meaning == null raises PatternMissing at pattern
   emits FieldChanged from input
 }
 
@@ -158,7 +187,7 @@ view AssetTypeDetails of AssetType {
   title name
 }
 
-list AssetTypes of AssetType {
+list AssetTypes of AssetType version 2 {
   columns name sort default, fields, state
   filter state
 }
@@ -284,6 +313,7 @@ aggregate Asset {
   error OutOfLimits invalid en "The number is outside the limits."
   error NoSuchDamage notFound en "The asset has no such damage."
   error NotAChoice invalid en "This isn't one of the choices."
+  error WrittenOtherwise invalid en "This isn't written as the field asks."
 }
 
 command AddAsset creates Asset {
@@ -303,7 +333,7 @@ command ChangeAssetNumber on Asset {
 }
 
 /// What the first value that can't be saved has wrong; Fits when all can.
-enum ValueProblem: Fits, Unknown, Twice, Unused, Kind, Decimals, Digits, Limits, Entry
+enum ValueProblem: Fits, Unknown, Twice, Unused, Kind, Decimals, Digits, Limits, Entry, Written
 
 /// The values as a save leaves them, those it changes (one without content is emptied), and what is wrong with what was sent.
 record ValuesRead { problem: ValueProblem  values: List<FieldValue>  changed: List<FieldValue> }
@@ -334,6 +364,7 @@ command SaveAssetValues on Asset {
   guard digits: saved.problem != ValueProblem.Digits raises TooManyDigits at values
   guard limits: saved.problem != ValueProblem.Limits raises OutOfLimits at values
   guard choice: saved.problem != ValueProblem.Entry raises NotAChoice at values
+  guard written: saved.problem != ValueProblem.Written raises WrittenOtherwise at values
   emits Filled { values <- saved.values  changed <- saved.changed  reason <- input.reason  at <- now  by <- currentUser }
 }
 

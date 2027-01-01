@@ -458,6 +458,30 @@ test AValueFromBeforeChecklistsUpdatedAssetsNamesNone {
   then reads { run <- null }
 }
 
+test AFieldFromBeforePatternsTakesAnyText {
+  when upcast AssetType.FieldAdded from 1 { key <- "plate"  label <- "Plate"  kind <- "FreeText"  unit <- null  required <- false  min <- null  max <- null  choices <- [] }
+  then reads { pattern <- null }
+}
+
+test APatternThatCannotBeReadIsRefused {
+  given DefineAssetType { name <- "Trailer" } by ada at 2027-01-04T08:00 -> trailer
+  when AddAssetField { key <- "plate"  label <- "Plate"  kind <- FreeText  required <- false  choices <- []  pattern <- "(?=KS)" } on trailer by ada
+  then error PatternUnreadable
+}
+
+test OnlyATextHasAPattern {
+  given DefineAssetType { name <- "Trailer" } by ada at 2027-01-04T08:00 -> trailer
+  when AddAssetField { key <- "mileage"  label <- "Mileage"  kind <- WholeNumber  required <- false  choices <- []  pattern <- "[0-9]+" } on trailer by ada
+  then error OnlyForTexts
+}
+
+test AMeaningNeedsItsPattern {
+  given DefineAssetType { name <- "Trailer" } by ada at 2027-01-04T08:00 -> trailer
+  given AddAssetField { key <- "plate"  label <- "Plate"  kind <- FreeText  required <- false  choices <- []  pattern <- "KS-[0-9]+" } on trailer by ada
+  when ChangeAssetField { key <- "plate"  label <- "Plate"  required <- false  choices <- []  meaning <- "a plate" } on trailer by ada
+  then error PatternMissing
+}
+
 test AnAssetOfAnotherTypeIsRefused {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2027-01-04T08:00
   given DefineAssetType { name <- "Forklift" } by ada -> forklift

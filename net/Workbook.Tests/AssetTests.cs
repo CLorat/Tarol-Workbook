@@ -17,6 +17,7 @@ public sealed class AssetTests
     {
         ["key"] = key, ["label"] = label, ["kind"] = kind, ["unit"] = unit, ["required"] = required, ["min"] = min, ["max"] = max,
         ["choices"] = new JsonArray([.. choices.Select(c => (JsonNode)c)]),
+        ["pattern"] = null, ["meaning"] = null,
     };
 
     private static JsonObject Value(string field, string? text = null, decimal? number = null, string? date = null, bool? flag = null) =>
@@ -116,6 +117,27 @@ public sealed class AssetTests
             await Refused(client, $"/api/assets/{asset}/save-asset-values", Save(type, null, Value("next-inspection", date: "2027-05-31"), value), code);
 
         Assert.Empty(Values(await Read(client, $"/api/assets/{asset}")));
+    }
+
+    // what was written before the pattern stays and is something to do; a new text has to fit it
+    [Fact]
+    public async Task ATextIsWrittenAsItsFieldAsks()
+    {
+        await using var host = WorkbookHost.Start();
+        using var client = host.As("admin");
+        var (type, asset) = await Trailer(client);
+        var save = $"/api/assets/{asset}/save-asset-values";
+        await Ok(client, save, Save(type, null, Value("remarks", text: "old")));
+        var patterned = Field("remarks", "Remarks", "FreeText");
+        patterned.Remove("kind");
+        patterned["pattern"] = "LS-[0-9]{5}";
+        patterned["meaning"] = "LS- and five digits";
+        await Ok(client, $"/api/asset-types/{type}/change-asset-field", patterned);
+
+        await Ok(client, save, Save(type, null, Value("remarks", text: "old"), Value("mileage", number: 10)));
+        await Refused(client, save, Save(type, null, Value("remarks", text: "LS-123")), "WrittenOtherwise");
+        await Ok(client, save, Save(type, null, Value("remarks", text: "ls-12345")));
+        Assert.Equal(["mileage=10", "remarks=ls-12345"], Values(await Read(client, $"/api/assets/{asset}")));
     }
 
     [Fact]

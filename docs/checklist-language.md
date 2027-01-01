@@ -93,6 +93,8 @@ After the kind, separated by commas:
   phone says “Not the same as SSCC (340…)”, the worker checks again or keeps it with a note, and the PDF says what the other
   answer was. Text compares without case and surrounding spaces, a number by its value. For a text, a scan, a number, a count
   or a date.
+* `at least Mileage`, `at most Mileage + 5000`, `same as known Licence plate`: the answer is expected to fit what is known about the
+  asset; see *The asset it is about*.
 * `expect x` (or `expect x / y`, `expect x or y`): the expected answers of a yes / no or a one-of question. Any other answer
   is a deviation.
 * `optional`: the question may stay unanswered. Every question is required otherwise, except a scan that fills other
@@ -223,6 +225,17 @@ Asset is Trailer, show Mileage / Next inspection / Remarks
     for a choice or a text, a text or a scan for a text. Otherwise the checklist can't be started, and the worker reads why.
   * A number outside the field's limits, or a choice the field doesn't have, is taken over and shows on the asset as something to do.
   * One question updates a field, and it isn't asked in a For each. It needs the line `Asset is …`.
+* **An answer compared with what is known** (a deviation otherwise: the worker corrects it, or keeps it with a note):
+  * `at least Mileage` and `at most Mileage`, for a number, a count or a date: `Mileage read: number km, at least Mileage, updates
+    Mileage`. With spaces around it, `+` or `-` adds to the known value, for a date in days: `at most Mileage + 5000` finds a digit too
+    many, `Next inspection: date, at least Next inspection + 1` a date that was only copied.
+  * `same as known Licence plate`, for a yes / no, one of some choices, a text, a scan, a number, a count or a date. A text compares
+    without case and surrounding spaces.
+  * It is the value from the start of the run. A field that is empty or no longer used expects nothing. The question fits the field as
+    with `updates`, and a field there isn't stops the start.
+  * A range can say the other end: `number km ..900000, at least Mileage`.
+* A question that `updates` a field is expected to be what the field takes, its limits or its pattern, where the question says nothing
+  itself. `If deviation:` below it needs something the question says, though.
 * `Damage on the trailer: damages` asks about the asset's damages, once in a checklist, on a line of its own kind:
   * One question for each damage that is open when the run starts, with its photos: `as known`, `worse` or `repaired`. `worse` is a
     deviation; its note says how it got worse, and it takes photos (optional).

@@ -42,4 +42,7 @@ public static class AssetErrors
 
     /// <summary>This isn't one of the choices.</summary>
     public const string NotAChoice = "Asset.NotAChoice";
+
+    /// <summary>This isn't written as the field asks.</summary>
+    public const string WrittenOtherwise = "Asset.WrittenOtherwise";
 }

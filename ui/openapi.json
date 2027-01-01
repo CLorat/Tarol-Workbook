@@ -883,6 +883,9 @@
           "AssetType.NotFound",
           "AssetType.OnlyForChoices",
           "AssetType.OnlyForNumbers",
+          "AssetType.OnlyForTexts",
+          "AssetType.PatternMissing",
+          "AssetType.PatternUnreadable",
           "AssetType.TooManyFields",
           "Auth.Forbidden",
           "Idempotency.DuplicateKey",
@@ -1101,6 +1104,9 @@
           "AssetType.NotFound",
           "AssetType.OnlyForChoices",
           "AssetType.OnlyForNumbers",
+          "AssetType.OnlyForTexts",
+          "AssetType.PatternMissing",
+          "AssetType.PatternUnreadable",
           "Auth.Forbidden",
           "Idempotency.DuplicateKey",
           "Idempotency.KeyReused",
@@ -4576,6 +4582,7 @@
           "Asset.OutOfLimits",
           "Asset.TooManyDigits",
           "Asset.TypeNotInUse",
+          "Asset.WrittenOtherwise",
           "Asset.WrongKind",
           "AssetType.NotFound",
           "Auth.Forbidden",
@@ -12737,7 +12744,9 @@
           "required",
           "min",
           "max",
-          "choices"
+          "choices",
+          "pattern",
+          "meaning"
         ],
         "type": "object",
         "properties": {
@@ -12789,6 +12798,26 @@
                 "code": "Count",
                 "min": 0,
                 "max": 100
+              }
+            ]
+          },
+          "pattern": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FieldPattern"
+              }
+            ]
+          },
+          "meaning": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PatternMeaning"
               }
             ]
           }
@@ -13110,6 +13139,8 @@
           "min",
           "max",
           "choices",
+          "pattern",
+          "meaning",
           "retired"
         ],
         "type": "object",
@@ -13155,6 +13186,26 @@
             "items": {
               "$ref": "#/components/schemas/ChoiceText"
             }
+          },
+          "pattern": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FieldPattern"
+              }
+            ]
+          },
+          "meaning": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PatternMeaning"
+              }
+            ]
           },
           "retired": {
             "type": "boolean"
@@ -13512,7 +13563,9 @@
           "required",
           "min",
           "max",
-          "choices"
+          "choices",
+          "pattern",
+          "meaning"
         ],
         "type": "object",
         "properties": {
@@ -13561,6 +13614,26 @@
                 "code": "Count",
                 "min": 0,
                 "max": 100
+              }
+            ]
+          },
+          "pattern": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FieldPattern"
+              }
+            ]
+          },
+          "meaning": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PatternMeaning"
               }
             ]
           }
@@ -14230,6 +14303,19 @@
           }
         ]
       },
+      "FieldPattern": {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string",
+        "x-tarol-rules": [
+          {
+            "rule": "Length",
+            "code": "Length",
+            "min": 1,
+            "max": 300
+          }
+        ]
+      },
       "FieldUnit": {
         "maxLength": 20,
         "minLength": 1,
@@ -14372,7 +14458,8 @@
       "FormatKind": {
         "enum": [
           "Like",
-          "Pattern"
+          "Pattern",
+          "Exactly"
         ],
         "type": "string"
       },
@@ -14584,6 +14671,15 @@
                 "$ref": "#/components/schemas/KnownDamage"
               }
             ]
+          },
+          "compare": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/KnownRule"
+            }
           }
         }
       },
@@ -14658,6 +14754,34 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "KnownRelation": {
+        "enum": [
+          "AtLeast",
+          "AtMost",
+          "Same"
+        ],
+        "type": "string"
+      },
+      "KnownRule": {
+        "required": [
+          "relation",
+          "field"
+        ],
+        "type": "object",
+        "properties": {
+          "relation": {
+            "$ref": "#/components/schemas/KnownRelation"
+          },
+          "field": {
+            "type": "string"
+          },
+          "by": {
+            "type": "number",
+            "format": "double",
+            "default": 0
           }
         }
       },
@@ -14766,6 +14890,25 @@
             "format": "int32"
           }
         }
+      },
+      "PatternMeaning": {
+        "maxLength": 200,
+        "minLength": 1,
+        "pattern": "^\\S(.*\\S)?$",
+        "type": "string",
+        "x-tarol-rules": [
+          {
+            "rule": "Length",
+            "code": "Length",
+            "min": 1,
+            "max": 200
+          },
+          {
+            "rule": "Pattern",
+            "code": "Pattern",
+            "pattern": "^\\S(.*\\S)?$"
+          }
+        ]
       },
       "PersonName": {
         "maxLength": 100,

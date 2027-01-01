@@ -2,7 +2,7 @@
 namespace Workbook;
 
 [Endpoint("POST /api/asset-types/{assetType}/add-asset-field")]
-public sealed partial record AddAssetField(Id<AssetType> AssetType, FieldKey Key, FieldLabel Label, FieldKind Kind, Option<FieldUnit> Unit, bool Required, decimal? Min, decimal? Max, [Count(0, 100)] IReadOnlyList<ChoiceText> Choices) : IChange<AssetType>, IValidatable
+public sealed partial record AddAssetField(Id<AssetType> AssetType, FieldKey Key, FieldLabel Label, FieldKind Kind, Option<FieldUnit> Unit, bool Required, decimal? Min, decimal? Max, [Count(0, 100)] IReadOnlyList<ChoiceText> Choices, Option<FieldPattern> Pattern, Option<PatternMeaning> Meaning) : IChange<AssetType>, IValidatable
 {
-    public Result Execute(AssetType assetType, ChangeContext context) => assetType.AddAssetField(Key, Label, Kind, Unit, Required, Min, Max, Choices);
+    public Result Execute(AssetType assetType, ChangeContext context) => assetType.AddAssetField(Key, Label, Kind, Unit, Required, Min, Max, Choices, Pattern, Meaning);
 }

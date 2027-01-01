@@ -3,7 +3,7 @@ namespace Workbook;
 
 /// <summary>Everything about a field but its key and its kind. Stored values stay as they are, also when they no longer fit.</summary>
 [Endpoint("POST /api/asset-types/{assetType}/change-asset-field")]
-public sealed partial record ChangeAssetField(Id<AssetType> AssetType, FieldKey Key, FieldLabel Label, Option<FieldUnit> Unit, bool Required, decimal? Min, decimal? Max, [Count(0, 100)] IReadOnlyList<ChoiceText> Choices) : IChange<AssetType>, IValidatable
+public sealed partial record ChangeAssetField(Id<AssetType> AssetType, FieldKey Key, FieldLabel Label, Option<FieldUnit> Unit, bool Required, decimal? Min, decimal? Max, [Count(0, 100)] IReadOnlyList<ChoiceText> Choices, Option<FieldPattern> Pattern, Option<PatternMeaning> Meaning) : IChange<AssetType>, IValidatable
 {
-    public Result Execute(AssetType assetType, ChangeContext context) => assetType.ChangeAssetField(Key, Label, Unit, Required, Min, Max, Choices);
+    public Result Execute(AssetType assetType, ChangeContext context) => assetType.ChangeAssetField(Key, Label, Unit, Required, Min, Max, Choices, Pattern, Meaning);
 }

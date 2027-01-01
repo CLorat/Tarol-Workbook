@@ -42,6 +42,8 @@ export interface AddAssetField {
   min: number | null;
   max: number | null;
   choices: ChoiceText[];
+  pattern: FieldPattern | null;
+  meaning: PatternMeaning | null;
 }
 
 export interface AddDamage {
@@ -111,6 +113,8 @@ export interface AssetField {
   min: number | null;
   max: number | null;
   choices: ChoiceText[];
+  pattern: FieldPattern | null;
+  meaning: PatternMeaning | null;
   retired: boolean;
 }
 
@@ -194,6 +198,8 @@ export interface ChangeAssetField {
   min: number | null;
   max: number | null;
   choices: ChoiceText[];
+  pattern: FieldPattern | null;
+  meaning: PatternMeaning | null;
 }
 
 export interface ChangeAssetNumber {
@@ -329,6 +335,8 @@ export type FieldKind = "FreeText" | "WholeNumber" | "DecimalNumber" | "Calendar
 
 export type FieldLabel = string;
 
+export type FieldPattern = string;
+
 export type FieldUnit = string;
 
 export interface FieldUpdate {
@@ -356,7 +364,7 @@ export interface Format {
   expected: boolean;
 }
 
-export type FormatKind = "Like" | "Pattern";
+export type FormatKind = "Like" | "Pattern" | "Exactly";
 
 export type IdOfAsset = AssetId;
 
@@ -396,6 +404,7 @@ export interface Item {
   list?: ValueList | null;
   updates?: string | null;
   damage?: KnownDamage | null;
+  compare?: KnownRule[] | null;
 }
 
 export type ItemKey = string;
@@ -408,6 +417,14 @@ export type JsonNode = string | number | boolean | Record<string, unknown> | Jso
 export interface KnownDamage {
   number: number;
   photos: string[];
+}
+
+export type KnownRelation = "AtLeast" | "AtMost" | "Same";
+
+export interface KnownRule {
+  relation: KnownRelation;
+  field: string;
+  by?: number;
 }
 
 export interface KnownValue {
@@ -432,6 +449,8 @@ export interface ParseResult {
   diagnostics: Diagnostic[];
   itemCount: number;
 }
+
+export type PatternMeaning = string;
 
 export type PersonName = string;
 
@@ -721,7 +740,7 @@ export type AddAssetCode = "Asset.AssetNumberTaken" | "Asset.TypeNotInUse" | "As
 export type AddAssetInput = AddAsset;
 
 /** The codes AddAssetField answers with, as the backend declares them (x-tarol-errors). */
-export type AddAssetFieldCode = "AssetType.AssetTypeNameTaken" | "AssetType.AssetTypeRetired" | "AssetType.BoundsReversed" | "AssetType.ChoicesNeeded" | "AssetType.FieldKeyTaken" | "AssetType.NotFound" | "AssetType.OnlyForChoices" | "AssetType.OnlyForNumbers" | "AssetType.TooManyFields" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+export type AddAssetFieldCode = "AssetType.AssetTypeNameTaken" | "AssetType.AssetTypeRetired" | "AssetType.BoundsReversed" | "AssetType.ChoicesNeeded" | "AssetType.FieldKeyTaken" | "AssetType.NotFound" | "AssetType.OnlyForChoices" | "AssetType.OnlyForNumbers" | "AssetType.OnlyForTexts" | "AssetType.PatternMissing" | "AssetType.PatternUnreadable" | "AssetType.TooManyFields" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
 
 /** The input of AddAssetField. */
 export type AddAssetFieldInput = { readonly assetType: AssetTypeId } & AddAssetField;
@@ -826,7 +845,7 @@ export type CancelRunCode = "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Ide
 export type CancelRunInput = { readonly run: RunId } & CancelRun;
 
 /** The codes ChangeAssetField answers with, as the backend declares them (x-tarol-errors). */
-export type ChangeAssetFieldCode = "AssetType.AssetTypeNameTaken" | "AssetType.AssetTypeRetired" | "AssetType.BoundsReversed" | "AssetType.ChoicesNeeded" | "AssetType.FieldUnknown" | "AssetType.NotFound" | "AssetType.OnlyForChoices" | "AssetType.OnlyForNumbers" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+export type ChangeAssetFieldCode = "AssetType.AssetTypeNameTaken" | "AssetType.AssetTypeRetired" | "AssetType.BoundsReversed" | "AssetType.ChoicesNeeded" | "AssetType.FieldUnknown" | "AssetType.NotFound" | "AssetType.OnlyForChoices" | "AssetType.OnlyForNumbers" | "AssetType.OnlyForTexts" | "AssetType.PatternMissing" | "AssetType.PatternUnreadable" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
 
 /** The input of ChangeAssetField. */
 export type ChangeAssetFieldInput = { readonly assetType: AssetTypeId } & ChangeAssetField;
@@ -1142,7 +1161,7 @@ export type RunsFacets = {
 };
 
 /** The codes SaveAssetValues answers with, as the backend declares them (x-tarol-errors). */
-export type SaveAssetValuesCode = "Asset.AssetNumberTaken" | "Asset.AssetRetired" | "Asset.FieldNotUsed" | "Asset.FieldTwice" | "Asset.NoSuchField" | "Asset.NotAChoice" | "Asset.NotFound" | "Asset.NotWhole" | "Asset.OtherType" | "Asset.OutOfLimits" | "Asset.TooManyDigits" | "Asset.TypeNotInUse" | "Asset.WrongKind" | "AssetType.NotFound" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+export type SaveAssetValuesCode = "Asset.AssetNumberTaken" | "Asset.AssetRetired" | "Asset.FieldNotUsed" | "Asset.FieldTwice" | "Asset.NoSuchField" | "Asset.NotAChoice" | "Asset.NotFound" | "Asset.NotWhole" | "Asset.OtherType" | "Asset.OutOfLimits" | "Asset.TooManyDigits" | "Asset.TypeNotInUse" | "Asset.WrittenOtherwise" | "Asset.WrongKind" | "AssetType.NotFound" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
 
 /** The input of SaveAssetValues. */
 export type SaveAssetValuesInput = { readonly asset: AssetId } & SaveAssetValues;
@@ -1311,6 +1330,14 @@ export const shapes = {
             type: "text",
           },
         },
+        pattern: {
+          type: "text",
+          nullable: true,
+        },
+        meaning: {
+          type: "text",
+          nullable: true,
+        },
       },
     },
     addDamage: {
@@ -1420,6 +1447,14 @@ export const shapes = {
           of: {
             type: "text",
           },
+        },
+        pattern: {
+          type: "text",
+          nullable: true,
+        },
+        meaning: {
+          type: "text",
+          nullable: true,
         },
       },
     },
@@ -2103,6 +2138,14 @@ export const shapes = {
                   type: "text",
                 },
               },
+              pattern: {
+                type: "text",
+                nullable: true,
+              },
+              meaning: {
+                type: "text",
+                nullable: true,
+              },
               retired: {
                 type: "boolean",
               },
@@ -2157,6 +2200,14 @@ export const shapes = {
                 of: {
                   type: "text",
                 },
+              },
+              pattern: {
+                type: "text",
+                nullable: true,
+              },
+              meaning: {
+                type: "text",
+                nullable: true,
               },
               retired: {
                 type: "boolean",
@@ -3153,6 +3204,8 @@ export const rules = {
     "unit": [{"rule":"Length","code":"Length","min":1,"max":20}, {"rule":"Pattern","code":"Pattern","pattern":"^\\S(.*\\S)?$"}],
     "required": [{"rule":"Required","code":"Required"}],
     "choices": [{"rule":"Required","code":"Required"}, {"rule":"Count","code":"Count","min":0,"max":100}],
+    "pattern": [{"rule":"Length","code":"Length","min":1,"max":300}],
+    "meaning": [{"rule":"Length","code":"Length","min":1,"max":200}, {"rule":"Pattern","code":"Pattern","pattern":"^\\S(.*\\S)?$"}],
   },
   addDamage: {
     "what": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":2000}],
@@ -3177,6 +3230,8 @@ export const rules = {
     "unit": [{"rule":"Length","code":"Length","min":1,"max":20}, {"rule":"Pattern","code":"Pattern","pattern":"^\\S(.*\\S)?$"}],
     "required": [{"rule":"Required","code":"Required"}],
     "choices": [{"rule":"Required","code":"Required"}, {"rule":"Count","code":"Count","min":0,"max":100}],
+    "pattern": [{"rule":"Length","code":"Length","min":1,"max":300}],
+    "meaning": [{"rule":"Length","code":"Length","min":1,"max":200}, {"rule":"Pattern","code":"Pattern","pattern":"^\\S(.*\\S)?$"}],
   },
   changeAssetNumber: {
     "number": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":60}, {"rule":"Pattern","code":"Pattern","pattern":"^\\S(.*\\S)?$"}],
@@ -3294,7 +3349,7 @@ export const limits = {
 /** The codes each operation answers with (x-tarol-errors), e.g. to check that a message catalogue has them all. */
 export const errors = {
   addAsset: ["Asset.AssetNumberTaken", "Asset.TypeNotInUse", "AssetType.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
-  addAssetField: ["AssetType.AssetTypeNameTaken", "AssetType.AssetTypeRetired", "AssetType.BoundsReversed", "AssetType.ChoicesNeeded", "AssetType.FieldKeyTaken", "AssetType.NotFound", "AssetType.OnlyForChoices", "AssetType.OnlyForNumbers", "AssetType.TooManyFields", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  addAssetField: ["AssetType.AssetTypeNameTaken", "AssetType.AssetTypeRetired", "AssetType.BoundsReversed", "AssetType.ChoicesNeeded", "AssetType.FieldKeyTaken", "AssetType.NotFound", "AssetType.OnlyForChoices", "AssetType.OnlyForNumbers", "AssetType.OnlyForTexts", "AssetType.PatternMissing", "AssetType.PatternUnreadable", "AssetType.TooManyFields", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   addDamage: ["Asset.AssetNumberTaken", "Asset.AssetRetired", "Asset.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   addPhoto: ["Auth.Forbidden", "File.Empty", "File.TenantErased", "File.TooLarge", "File.TypeMismatch", "File.TypeNotAllowed", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.RunClosed", "RunPhoto.NotAPhotoQuestion", "Stream.VersionConflict"],
   answerItem: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AnswerInvalid", "Run.NotFound", "Run.NoteRequired", "Run.ReasonRequired", "Run.RunClosed", "Run.UnknownItem", "Stream.VersionConflict"],
@@ -3303,7 +3358,7 @@ export const errors = {
   assetTypes: ["Auth.Forbidden", "Projection.Building"],
   assets: ["Auth.Forbidden", "Projection.Building"],
   cancelRun: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.RunClosed", "RunState.NotAllowed", "Stream.VersionConflict"],
-  changeAssetField: ["AssetType.AssetTypeNameTaken", "AssetType.AssetTypeRetired", "AssetType.BoundsReversed", "AssetType.ChoicesNeeded", "AssetType.FieldUnknown", "AssetType.NotFound", "AssetType.OnlyForChoices", "AssetType.OnlyForNumbers", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  changeAssetField: ["AssetType.AssetTypeNameTaken", "AssetType.AssetTypeRetired", "AssetType.BoundsReversed", "AssetType.ChoicesNeeded", "AssetType.FieldUnknown", "AssetType.NotFound", "AssetType.OnlyForChoices", "AssetType.OnlyForNumbers", "AssetType.OnlyForTexts", "AssetType.PatternMissing", "AssetType.PatternUnreadable", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   changeAssetNumber: ["Asset.AssetNumberTaken", "Asset.AssetRetired", "Asset.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   checklistDetails: ["Auth.Forbidden", "Checklist.NotFound"],
   checklists: ["Auth.Forbidden", "Projection.Building"],
@@ -3338,7 +3393,7 @@ export const errors = {
   runPhotoDetailsPhoto: ["Auth.Forbidden", "File.NotFound", "RunPhoto.NotFound"],
   runPhotos: ["Auth.Forbidden", "Projection.Building"],
   runs: ["Auth.Forbidden", "Projection.Building"],
-  saveAssetValues: ["Asset.AssetNumberTaken", "Asset.AssetRetired", "Asset.FieldNotUsed", "Asset.FieldTwice", "Asset.NoSuchField", "Asset.NotAChoice", "Asset.NotFound", "Asset.NotWhole", "Asset.OtherType", "Asset.OutOfLimits", "Asset.TooManyDigits", "Asset.TypeNotInUse", "Asset.WrongKind", "AssetType.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  saveAssetValues: ["Asset.AssetNumberTaken", "Asset.AssetRetired", "Asset.FieldNotUsed", "Asset.FieldTwice", "Asset.NoSuchField", "Asset.NotAChoice", "Asset.NotFound", "Asset.NotWhole", "Asset.OtherType", "Asset.OutOfLimits", "Asset.TooManyDigits", "Asset.TypeNotInUse", "Asset.WrittenOtherwise", "Asset.WrongKind", "AssetType.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   saveDraft: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   saveValueLists: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "ValueLists.ListsInvalid"],
   setRequiredTestRuns: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "TestPolicy.TestRunsOutOfRange"],

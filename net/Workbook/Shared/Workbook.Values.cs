@@ -15,14 +15,14 @@ public enum DamageFinding { New, Worse, Repaired }
 
 /// <summary>What the first value that can't be saved has wrong; Fits when all can.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ValueProblem>))]
-public enum ValueProblem { Fits, Unknown, Twice, Unused, Kind, Decimals, Digits, Limits, Entry }
+public enum ValueProblem { Fits, Unknown, Twice, Unused, Kind, Decimals, Digits, Limits, Entry, Written }
 
 /// <summary>What a trail entry records.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<TrailAction>))]
 public enum TrailAction { Started, Answered, Withdrawn, PhotoAdded, PhotoRemoved, Completed, Cancelled }
 
 /// <summary>A field of an asset type.</summary>
-public sealed partial record AssetField(FieldKey Key, FieldLabel Label, FieldKind Kind, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices, bool Retired) : IValidatable;
+public sealed partial record AssetField(FieldKey Key, FieldLabel Label, FieldKind Kind, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices, Option<FieldPattern> Pattern, Option<PatternMeaning> Meaning, bool Retired) : IValidatable;
 
 /// <summary>The value of one field: exactly the member of the field's kind is filled (AssetFields); none empties the field.</summary>
 public sealed partial record FieldValue(FieldKey Field, [Length(1, 2000)] Option<string> Text, Option<decimal> Number, Option<DateOnly> Date, Option<bool> Flag) : IValidatable;

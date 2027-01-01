@@ -84,7 +84,13 @@ test('what a completed checklist found out is known at the next handover', async
     const item = (key: string) => worker.locator(`#item-${key}`);
     await expect(item('mileage-read').getByText('Updates the Trailer: Mileage')).toBeVisible();
     await item('kind').getByRole('button', { name: 'return' }).click();
-    await item('mileage-read').getByRole('textbox').fill('121300');
+    // less than is known is a deviation: a typo is corrected before it is saved
+    await expect(item('mileage-read').getByText('Expected: at least 120500 km')).toBeVisible();
+    await item('mileage-read').getByRole('textbox').fill('12130');
+    await expect(item('mileage-read').getByText(/^Deviation: expected at least 120500 km/)).toBeVisible();
+    await worker.screenshot({ path: 'test-results/phone-below-known.png' });
+    await item('mileage-read').getByLabel('Mileage read').fill('121300');
+    await expect(item('mileage-read').getByText(/^Deviation/)).toHaveCount(0);
     await item('mileage-read').getByRole('button', { name: 'Save' }).click();
     await item('damage-on-the-trailer--new').getByRole('button', { name: 'No' }).click();
     await item('trailer-is-now').getByRole('button', { name: 'in the workshop' }).click();

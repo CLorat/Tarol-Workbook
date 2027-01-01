@@ -16,7 +16,8 @@
     } from '@clorat/tarol-design';
     import { action, query } from '@clorat/tarol-svelte';
     import { requests, type AssetField, type AssetTypeDetails, type AssetTypeId, type FieldKind } from './api';
-    import { freshKey } from './assets';
+    import { formatOf, freshKey } from './assets';
+    import { formatText } from './checklist';
 
     const { id }: { id: string } = $props();
     const t = getMessages();
@@ -44,6 +45,8 @@
     let min = $state<number | null>(null);
     let max = $state<number | null>(null);
     let choices = $state('');
+    let pattern = $state('');
+    let meaning = $state('');
     const numeric = $derived(kind === 'WholeNumber' || kind === 'DecimalNumber');
     const entries = $derived([
         ...new Set(
@@ -64,6 +67,8 @@
         min = field?.min ?? null;
         max = field?.max ?? null;
         choices = field?.choices.join('\n') ?? '';
+        pattern = field?.pattern ?? '';
+        meaning = field?.meaning ?? '';
         add.reset();
         change.reset();
         formOpen = true;
@@ -80,6 +85,8 @@
             min: numeric ? min : null,
             max: numeric ? max : null,
             choices: kind === 'Choice' ? entries : [],
+            pattern: kind === 'FreeText' ? pattern.trim() || null : null,
+            meaning: kind === 'FreeText' ? meaning.trim() || null : null,
         };
         const result = changing
             ? await change.run({ ...definition, key: changing.key })
@@ -119,6 +126,8 @@
         else if (field.min !== null) out.push(t('assets.atLeast', { min: field.min }));
         else if (field.max !== null) out.push(t('assets.atMost', { max: field.max }));
         if (field.choices.length > 0) out.push(field.choices.join(' / '));
+        const format = formatOf(field);
+        if (format) out.push(formatText(format));
         if (field.required) out.push(t('field.AssetField.required'));
         if (field.retired) out.push(t('field.AssetField.retired'));
         return out.join(' · ');
@@ -237,6 +246,22 @@
                     <NumberField label={t('field.AssetField.min')} step="any" bind:value={min} />
                     <NumberField label={t('field.AssetField.max')} step="any" bind:value={max} />
                 </div>
+            {/if}
+            {#if kind === 'FreeText'}
+                <TextField
+                    label={t('field.AssetField.pattern')}
+                    hint={t('assets.patternHint')}
+                    bind:value={pattern}
+                    maxlength={300}
+                    autocomplete="off"
+                />
+                <TextField
+                    label={t('field.AssetField.meaning')}
+                    hint={t('assets.meaningHint')}
+                    bind:value={meaning}
+                    maxlength={200}
+                    autocomplete="off"
+                />
             {/if}
             {#if kind === 'Choice'}
                 <TextField

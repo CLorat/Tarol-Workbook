@@ -18,9 +18,9 @@ public static class WorkbookSeed
         new SeedCommand<RenameAssetType>("RenameAssetType", "AssetType", Json.GetTypeInfo<RenameAssetType>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["assetType", "name"], Required = ["assetType", "name"], References = [new("assetType", "AssetType")] },
         new SeedCommand<AddAssetField>("AddAssetField", "AssetType", Json.GetTypeInfo<AddAssetField>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
-            { Members = ["assetType", "key", "label", "kind", "unit", "required", "min", "max", "choices"], Required = ["assetType", "key", "label", "kind", "required"], Lists = ["choices"], References = [new("assetType", "AssetType")] },
+            { Members = ["assetType", "key", "label", "kind", "unit", "required", "min", "max", "choices", "pattern", "meaning"], Required = ["assetType", "key", "label", "kind", "required"], Lists = ["choices"], References = [new("assetType", "AssetType")] },
         new SeedCommand<ChangeAssetField>("ChangeAssetField", "AssetType", Json.GetTypeInfo<ChangeAssetField>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
-            { Members = ["assetType", "key", "label", "unit", "required", "min", "max", "choices"], Required = ["assetType", "key", "label", "required"], Lists = ["choices"], References = [new("assetType", "AssetType")] },
+            { Members = ["assetType", "key", "label", "unit", "required", "min", "max", "choices", "pattern", "meaning"], Required = ["assetType", "key", "label", "required"], Lists = ["choices"], References = [new("assetType", "AssetType")] },
         new SeedCommand<RetireAssetField>("RetireAssetField", "AssetType", Json.GetTypeInfo<RetireAssetField>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["assetType", "key"], Required = ["assetType", "key"], References = [new("assetType", "AssetType")] },
         new SeedCommand<RestoreAssetField>("RestoreAssetField", "AssetType", Json.GetTypeInfo<RestoreAssetField>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))

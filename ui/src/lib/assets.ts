@@ -2,13 +2,13 @@
 // net/Workbook/Assets/AssetFields.cs, so a form says at each field what the server would refuse; both read the cases of
 // fixtures/asset-values.json in their tests. The server decides.
 import type { AssetField, FieldValue } from './api';
-import { keyOf } from './checklist';
+import { keyOf, matches, type Format } from './checklist';
 
 /** What a form holds for one field: a text (also a date or a choice), a number, yes or no, or nothing. */
 export type Entry = string | number | boolean | null;
 
 /** What is wrong with a value; the model's ValueProblem without the three that only a hand-written request can cause. */
-export type Problem = 'Fits' | 'Unused' | 'Kind' | 'Decimals' | 'Digits' | 'Limits' | 'Entry';
+export type Problem = 'Fits' | 'Unused' | 'Kind' | 'Decimals' | 'Digits' | 'Limits' | 'Entry' | 'Written';
 
 const mostDigits = 15;
 const plain = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 20 });
@@ -25,6 +25,8 @@ export function problemOf(field: AssetField, value: FieldValue): Problem {
     )
         return 'Kind';
     if (field.kind === 'Choice' && value.text !== null && !field.choices.includes(value.text)) return 'Entry';
+    const format = formatOf(field);
+    if (format && value.text !== null && !matches(format, value.text)) return 'Written';
     if (value.number === null) return 'Fits';
     if (field.kind === 'WholeNumber' && !Number.isInteger(value.number)) return 'Decimals';
     const digits = plain
@@ -36,6 +38,14 @@ export function problemOf(field: AssetField, value: FieldValue): Problem {
     return low || (field.max !== null && value.number > field.max) ? 'Limits' : 'Fits';
 }
 
+/** How a field's text is written (W-53), as a checklist's `expect pattern` says it; none when any text goes. */
+export function formatOf(field: AssetField): Format | undefined {
+    if (field.kind !== 'FreeText' || field.pattern === null) return undefined;
+    const format: Format = { kind: 'Pattern', written: [field.pattern], pattern: field.pattern, expected: true };
+    if (field.meaning !== null) format.description = field.meaning;
+    return format;
+}
+
 /** The backend's code for a problem, which has a text in the model's messages. */
 export const codes: Readonly<Record<Exclude<Problem, 'Fits'>, string>> = {
     Unused: 'Asset.FieldNotUsed',
@@ -44,6 +54,7 @@ export const codes: Readonly<Record<Exclude<Problem, 'Fits'>, string>> = {
     Digits: 'Asset.TooManyDigits',
     Limits: 'Asset.OutOfLimits',
     Entry: 'Asset.NotAChoice',
+    Written: 'Asset.WrittenOtherwise',
 };
 
 /** What a stored value holds. */

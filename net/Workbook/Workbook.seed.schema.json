@@ -150,6 +150,23 @@
                     },
                     "minItems": 0,
                     "maxItems": 100
+                  },
+                  "pattern": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "meaning": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^\\S(.*\\S)?$"
                   }
                 },
                 "additionalProperties": false,
@@ -231,6 +248,23 @@
                     },
                     "minItems": 0,
                     "maxItems": 100
+                  },
+                  "pattern": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "meaning": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^\\S(.*\\S)?$"
                   }
                 },
                 "additionalProperties": false,

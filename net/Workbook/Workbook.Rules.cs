@@ -4,6 +4,9 @@ namespace Workbook;
 /// <summary>The context's rules; a rule implemented in code is a partial method you write in a file of your own.</summary>
 public static partial class WorkbookRules
 {
+    /// <summary>Whether a checklist would take the pattern (TextChecks.PatternMistake).</summary>
+    public static partial bool ReadablePattern(FieldPattern pattern);
+
     /// <summary>Reads what was sent against the type's fields and what is stored (AssetFields).</summary>
     public static partial ValuesRead ReadValues(IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> sent);
 
