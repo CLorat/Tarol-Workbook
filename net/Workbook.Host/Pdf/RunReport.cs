@@ -87,6 +87,10 @@ public static class RunReport
             column.Spacing(4);
             column.Item().Text(content.Title).FontSize(17).Bold();
             column.Item().PaddingVertical(6).Element(box => Fields(box, content.Fields));
+            if (content.Known is { Count: > 0 } known)
+                column.Item().PaddingBottom(4).Element(part => Known(part, "Known about the asset at the start", known));
+            if (content.Changed is { Count: > 0 } changed)
+                column.Item().PaddingBottom(4).Element(part => Known(part, "Changed on the asset by this checklist", changed));
             if (content.Summary is { Count: > 0 } summary)
                 column.Item().PaddingBottom(4).Element(part => Summary(part, summary));
             foreach (var section in content.Sections)
@@ -122,6 +126,20 @@ public static class RunReport
                 table.Cell().PaddingVertical(1).Text(field.Value);
             }
         });
+
+    // what was known about the asset before the checks, so a damage noted here can be told from an earlier one
+    private static void Known(IContainer container, string title, IReadOnlyList<ReportField> known) => container.Column(column =>
+    {
+        column.Item().BorderBottom(0.8f).PaddingBottom(2).Text(title).FontSize(12).Bold();
+        foreach (var field in known)
+        {
+            column.Item().ShowEntire().BorderBottom(0.3f).BorderColor(Rule).PaddingVertical(4).PaddingHorizontal(4).Row(row =>
+            {
+                row.ConstantItem(AnswerWidth).PaddingRight(8).Text(field.Label);
+                row.RelativeItem().Text(field.Value);
+            });
+        }
+    });
 
     // what the checklist calculates, above the answers; a For each's times three to a row
     private static void Summary(IContainer container, IReadOnlyList<SummaryResult> lines) => container.Column(column =>

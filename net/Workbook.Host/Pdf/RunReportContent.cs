@@ -57,9 +57,12 @@ public sealed record ReportSection(string Title, string? Text, IReadOnlyList<Rep
 /// <param name="Footer">The line at the foot of every page.</param>
 /// <param name="Trail">The audit trail, every step in order; only in a report with the audit trail.</param>
 /// <param name="Test">Whether it is a test run: every page says so (W-45).</param>
+/// <param name="Changed">What the completed checklist changed on the asset (W-51); <see langword="null"/> or empty without.</param>
+/// <param name="Known">What was known about the asset when the run started (W-50); <see langword="null"/> or empty without.</param>
 /// <param name="Summary">What the checklist's <c>Summary:</c> calculates, above the sections; empty without one.</param>
 public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> Fields, IReadOnlyList<ReportSection> Sections, string Footer,
-    IReadOnlyList<ReportTrailRow>? Trail = null, IReadOnlyList<SummaryResult>? Summary = null, bool Test = false)
+    IReadOnlyList<ReportTrailRow>? Trail = null, IReadOnlyList<SummaryResult>? Summary = null, bool Test = false,
+    IReadOnlyList<ReportField>? Known = null, IReadOnlyList<ReportField>? Changed = null)
 {
     /// <summary>The report of a run.</summary>
     /// <param name="run">The run as its view shows it.</param>
@@ -87,9 +90,10 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
         var values = answers.ToDictionary(a => a.Key, a => a.Value.Value.Value, StringComparer.Ordinal);
         var given = run.Answers.Select(a => KeyValuePair.Create(a.Item.Value, a.Value.Value)).ToList();
 
-        var fields = new List<ReportField>
-        {
+        List<ReportField> fields =
+        [
             new("Reference", run.Reference.Value),
+            .. run.AssetNumber.TryGetValue(out AssetNumber number) ? [new ReportField("Asset", $"{number.Value} ({definition.Asset?.Type})")] : Array.Empty<ReportField>(),
             new("Customer", run.Customer.Map(c => c.Value).GetValueOrDefault("—")),
             new("Checklist version", run.ChecklistVersion.ToString(CultureInfo.InvariantCulture)),
             new("Checked by", run.PerformedBy.Value),
@@ -103,7 +107,7 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
                 _ => "In progress (not completed)",
             }),
             new("Deviations", run.Deviations.ToString(CultureInfo.InvariantCulture)),
-        };
+        ];
         if (run.CancelReason.TryGetValue(out Reason reason))
             fields.Add(new("Cancelled because", reason.Value));
 
@@ -165,7 +169,9 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
                 e.Item.Map(k => Question(definition, k.Value)).GetValueOrDefault(""), Detail(definition, e))).ToList()
             : null;
         return new RunReportContent(run.Title.Value, fields, sections,
-            $"{run.Title.Value} · {run.Reference.Value} · times in {zone.Id}", rows, ChecklistSummary.Of(run).Lines, run.Test);
+            $"{run.Title.Value} · {run.Reference.Value} · times in {zone.Id}", rows, ChecklistSummary.Of(run).Lines, run.Test,
+            [.. (definition.Asset?.Known ?? []).Select(k => new ReportField(k.Label, k.Shown))],
+            [.. (definition.Asset?.Changed(run.AssetValues) ?? []).Select(k => new ReportField(k.Label, k.Shown))]);
     }
 
     /// <summary>What a report says where the run didn't record who or when (steps stored before they were).</summary>

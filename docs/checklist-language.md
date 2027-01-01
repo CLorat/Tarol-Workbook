@@ -197,6 +197,42 @@ rule and refuses another reference, and so does the server; nothing is only expe
 start. Once per checklist; without the line any reference goes. A question called Reference (`Reference: text`) stays a
 question.
 
+## The asset it is about
+
+A checklist for something the warehouse checks again and again, a trailer or a forklift, says which type of asset it is about, on
+a line of its own, not indented, once:
+
+```
+Asset is Trailer, show Mileage / Next inspection / Remarks
+```
+
+* The types and their fields are defined in the app, under Assets. Case is ignored.
+* The start form asks which trailer: the worker types or scans its number, or taps it. Only one that is in use can be chosen.
+* The run shows what is known about it above the questions, and the PDF prints it. The run copies the values when it starts, so
+  it reads the same however the trailer changes later.
+* After `show` come the fields by their labels, with a space on both sides of each `/`; they show in that order, and one that is
+  empty says so. Without `show` (`Asset is Trailer`), everything that is filled in shows.
+* A checklist that names a type or a field there isn't can't be started; the worker reads why. The editor doesn't check these
+  names, since an admin changes them on their own.
+* `updates` after a question's kind takes its answer over to the asset as soon as the checklist is completed:
+  `Mileage read: number km, updates Mileage`, `Trailer is now: free / rented, updates Status`. The next checklist on the trailer
+  shows the new value, the asset's history names the checklist it comes from, and an admin can correct it there.
+  * The answer replaces what was there, a text too. A question without an answer, or one that didn't show, changes nothing. A test
+    run and a cancelled checklist change nothing.
+  * The question fits the field: yes / no for yes or no, a number or a count for a number, a date for a date, one of some choices
+    for a choice or a text, a text or a scan for a text. Otherwise the checklist can't be started, and the worker reads why.
+  * A number outside the field's limits, or a choice the field doesn't have, is taken over and shows on the asset as something to do.
+  * One question updates a field, and it isn't asked in a For each. It needs the line `Asset is …`.
+* `Damage on the trailer: damages` asks about the asset's damages, once in a checklist, on a line of its own kind:
+  * One question for each damage that is open when the run starts, with its photos: `as known`, `worse` or `repaired`. `worse` is a
+    deviation; its note says how it got worse, and it takes photos (optional).
+  * Then whether there is a new one (a deviation too), how many, and for each one where and what, with 1 to 10 photos.
+  * When the checklist is completed, the asset has the new damages, the worse ones say how, and a repaired one is no longer asked
+    about. It stays on the asset's page, and an admin corrects a damage there, adds one, or says it isn't repaired after all.
+  * It takes nothing more (no `optional`, no `expect`), and nothing can depend on it. A note below it shows at the new ones.
+  * A checklist without this line shows the open damages with what is known about the asset, whatever `show` names.
+* A question that starts the same takes its colon: `Asset is clean: yes / no`.
+
 ## Deviations
 
 A deviation is an answer outside the range, the expected answers, the expected days or the expected format, a unique

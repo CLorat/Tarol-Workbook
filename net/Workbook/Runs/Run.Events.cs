@@ -3,8 +3,8 @@ namespace Workbook;
 
 public partial class Run
 {
-    [EventType("run.started", 2)]
-    public sealed record Started(Id<Checklist> Checklist, ChecklistTitle Title, Option<CustomerName> Customer, int ChecklistVersion, string Definition, Reference Reference, PersonName PerformedBy, string StartedBy, DateTimeOffset StartedAt, bool Test) : Event;
+    [EventType("run.started", 3)]
+    public sealed record Started(Id<Checklist> Checklist, ChecklistTitle Title, Option<CustomerName> Customer, int ChecklistVersion, string Definition, Reference Reference, PersonName PerformedBy, string StartedBy, DateTimeOffset StartedAt, bool Test, Option<Id<Asset>> Asset, Option<AssetNumber> AssetNumber) : Event;
     private void On(Started e)
     {
         Checklist = e.Checklist;
@@ -17,6 +17,8 @@ public partial class Run
         StartedBy = e.StartedBy;
         StartedAt = e.StartedAt;
         Test = e.Test;
+        Asset = e.Asset;
+        AssetNumber = e.AssetNumber;
         Trail = [.. Trail, new TrailEntry(TrailAction.Started, e.StartedAt, e.StartedBy, Option.None, Option.None, Option.None, Option.None, Option.None)];
         State = RunState.InProgress;
     }
@@ -69,6 +71,26 @@ public partial class Run
         Reference = e.Reference;
         PerformedBy = e.PerformedBy;
         CompletedAt = e.CompletedAt;
+    }
+
+    /// <summary>
+    /// A completed checklist says what it found out about its asset, and the asset takes it over (TakeOverAnswers, W-51). Never of a
+    /// test run.
+    /// </summary>
+    public sealed record AssetUpdated(Id<Asset> Asset, Id<Run> Run, Reference Reference, IReadOnlyList<FieldValue> AssetValues, DateTimeOffset At, string By) : Event;
+    private void On(AssetUpdated e)
+    {
+        Asset = e.Asset;
+        Reference = e.Reference;
+        AssetValues = e.AssetValues;
+    }
+
+    /// <summary>A completed checklist says what it found out about the asset's damages (`damages`, W-52). Never of a test run.</summary>
+    public sealed record DamagesReported(Id<Asset> Asset, Id<Run> Run, Reference Reference, IReadOnlyList<DamageFound> Found, DateTimeOffset At, string By) : Event;
+    private void On(DamagesReported e)
+    {
+        Asset = e.Asset;
+        Reference = e.Reference;
     }
 
     [EventType("run.cancelled", 2)]

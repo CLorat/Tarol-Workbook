@@ -177,11 +177,12 @@ internal static class WorkbookHost
     /// <param name="run">The run.</param>
     /// <param name="fileName">The photo's name on the phone.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
+    /// <param name="item">The photo question.</param>
     /// <returns>The response.</returns>
-    public static async Task<HttpResponseMessage> PostPhoto(this HttpClient client, string run, string fileName, CancellationToken cancellationToken)
+    public static async Task<HttpResponseMessage> PostPhoto(this HttpClient client, string run, string fileName, CancellationToken cancellationToken, string item = "photo-of-the-damage")
     {
         using var form = new MultipartFormDataContent();
-        var input = new JsonObject { ["run"] = run, ["item"] = "photo-of-the-damage" };
+        var input = new JsonObject { ["run"] = run, ["item"] = item };
         form.Add(new StringContent(input.ToJsonString(), Encoding.UTF8, "application/json"), "input");
         var picture = new ByteArrayContent(await File.ReadAllBytesAsync(Path.Combine(Root(), "ui", "e2e", "fixtures", "damage-1.jpg"), cancellationToken));
         picture.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
@@ -189,7 +190,9 @@ internal static class WorkbookHost
         return await client.PostAsync("/api/run-photos", form, cancellationToken);
     }
 
-    private static string Root()
+    /// <summary>The repository's folder.</summary>
+    /// <returns>Its path.</returns>
+    public static string Root()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "tarol.json")))

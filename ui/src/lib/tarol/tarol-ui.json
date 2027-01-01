@@ -67,6 +67,24 @@
       "icon": "run"
     },
     {
+      "name": "AssetsScreen",
+      "context": "Workbook",
+      "route": "/assets",
+      "title": "screen.AssetsScreen",
+      "reads": [],
+      "actions": [],
+      "roles": [
+        "admin",
+        "worker"
+      ],
+      "navigation": {
+        "hidden": false,
+        "group": "Work"
+      },
+      "code": true,
+      "icon": "asset"
+    },
+    {
       "name": "ChecklistsScreen",
       "context": "Workbook",
       "route": "/checklists",
@@ -166,6 +184,47 @@
     }
   ],
   "reads": {
+    "assetDetails": {
+      "kind": "view",
+      "aggregate": "Asset",
+      "title": "number",
+      "references": {
+        "type": "AssetType"
+      }
+    },
+    "assets": {
+      "kind": "list",
+      "aggregate": "Asset",
+      "columns": [
+        "number",
+        "type",
+        "typeName",
+        "values",
+        "damages",
+        "openDamages",
+        "state"
+      ],
+      "references": {
+        "type": "AssetType"
+      },
+      "copies": {
+        "typeName": "type"
+      }
+    },
+    "assetTypeDetails": {
+      "kind": "view",
+      "aggregate": "AssetType",
+      "title": "name"
+    },
+    "assetTypes": {
+      "kind": "list",
+      "aggregate": "AssetType",
+      "columns": [
+        "name",
+        "fields",
+        "state"
+      ]
+    },
     "checklistDetails": {
       "kind": "view",
       "aggregate": "Checklist",
@@ -195,6 +254,7 @@
       "aggregate": "Run",
       "title": "reference",
       "references": {
+        "asset": "Asset",
         "checklist": "Checklist"
       },
       "users": [
@@ -246,6 +306,8 @@
         "checklist",
         "checklistVersion",
         "reference",
+        "asset",
+        "assetNumber",
         "performedBy",
         "startedAt",
         "completedAt",
@@ -255,6 +317,7 @@
         "state"
       ],
       "references": {
+        "asset": "Asset",
         "checklist": "Checklist"
       }
     },
@@ -274,6 +337,14 @@
     }
   },
   "pickers": {
+    "Asset": {
+      "list": "assets",
+      "label": "number"
+    },
+    "AssetType": {
+      "list": "assetTypes",
+      "label": "name"
+    },
     "Checklist": {
       "list": "checklists",
       "label": "title"
@@ -288,6 +359,9 @@
     }
   },
   "hints": {
+    "addDamage": {
+      "what": "multiline"
+    },
     "answerItem": {
       "value": "multiline",
       "note": "multiline",
@@ -299,6 +373,9 @@
     "clearAnswer": {
       "reason": "multiline"
     },
+    "correctDamage": {
+      "what": "multiline"
+    },
     "createChecklist": {
       "description": "multiline"
     },
@@ -306,6 +383,15 @@
       "description": "multiline"
     },
     "removePhoto": {
+      "reason": "multiline"
+    },
+    "reopenDamage": {
+      "reason": "multiline"
+    },
+    "repairDamage": {
+      "reason": "multiline"
+    },
+    "saveAssetValues": {
       "reason": "multiline"
     },
     "saveDraft": {
@@ -322,19 +408,56 @@
     "createChecklist": {
       "Checklist.TitleTaken": "title"
     },
+    "defineAssetType": {
+      "AssetType.AssetTypeNameTaken": "name"
+    },
+    "renameAssetType": {
+      "AssetType.AssetTypeNameTaken": "name"
+    },
     "renameChecklist": {
       "Checklist.TitleTaken": "title"
     }
   },
   "access": {
+    "addAsset": {
+      "admin": "always"
+    },
+    "addAssetField": {
+      "admin": "always"
+    },
+    "addDamage": {
+      "admin": "always"
+    },
     "addPhoto": {
       "worker": "always"
     },
     "answerItem": {
       "worker": "always"
     },
+    "assetDetails": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "assets": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "assetTypeDetails": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "assetTypes": {
+      "admin": "always",
+      "worker": "always"
+    },
     "cancelRun": {
       "worker": "always"
+    },
+    "changeAssetField": {
+      "admin": "always"
+    },
+    "changeAssetNumber": {
+      "admin": "always"
     },
     "checklistDetails": {
       "admin": "always",
@@ -353,7 +476,13 @@
     "copyChecklist": {
       "admin": "always"
     },
+    "correctDamage": {
+      "admin": "always"
+    },
     "createChecklist": {
+      "admin": "always"
+    },
+    "defineAssetType": {
       "admin": "always"
     },
     "describeChecklist": {
@@ -372,6 +501,12 @@
       "admin": "always",
       "worker": "always"
     },
+    "reactivateAsset": {
+      "admin": "always"
+    },
+    "reactivateAssetType": {
+      "admin": "always"
+    },
     "reactivateChecklist": {
       "admin": "always"
     },
@@ -384,7 +519,28 @@
     "removePhoto": {
       "worker": "always"
     },
+    "renameAssetType": {
+      "admin": "always"
+    },
     "renameChecklist": {
+      "admin": "always"
+    },
+    "reopenDamage": {
+      "admin": "always"
+    },
+    "repairDamage": {
+      "admin": "always"
+    },
+    "restoreAssetField": {
+      "admin": "always"
+    },
+    "retireAsset": {
+      "admin": "always"
+    },
+    "retireAssetField": {
+      "admin": "always"
+    },
+    "retireAssetType": {
       "admin": "always"
     },
     "retireChecklist": {
@@ -410,6 +566,9 @@
       "admin": "always",
       "worker": "always"
     },
+    "saveAssetValues": {
+      "admin": "always"
+    },
     "saveDraft": {
       "admin": "always"
     },
@@ -423,6 +582,9 @@
       "it": "always"
     },
     "startRun": {
+      "worker": "always"
+    },
+    "startRunOnAsset": {
       "worker": "always"
     },
     "startTestRun": {

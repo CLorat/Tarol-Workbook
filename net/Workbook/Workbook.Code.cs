@@ -32,6 +32,46 @@ public static partial class WorkbookRules
     public static partial string WithLists(string definition, ValueListsSource lists) =>
         definition.Length == 0 ? definition : ValueListsText.WithValues(ChecklistDefinition.FromJson(definition), lists.Value).ToJson();
 
+    // the asset a checklist is about (W-50): chosen at the start, with what is known about it copied in
+    public static partial bool AsksForAsset(string definition) => ChecklistDefinition.FromJson(definition).Asset is not null;
+
+    public static partial bool IsAbout(string definition, AssetTypeName type) =>
+        ChecklistDefinition.FromJson(definition).Asset is { } asset && asset.Type.Equals(type.Value, StringComparison.OrdinalIgnoreCase);
+
+    public static partial bool ShowsFieldsOf(string definition, IReadOnlyList<AssetField> fields) =>
+        ChecklistDefinition.FromJson(definition) is var read
+        && (read.Asset?.Show ?? []).Concat(read.AllItems().Select(i => i.Updates).OfType<string>()).All(s => AssetUse.Find(fields, s) is not null);
+
+    public static partial bool UpdatesFit(string definition, IReadOnlyList<AssetField> fields) =>
+        ChecklistDefinition.FromJson(definition).AllItems().All(i => i.Updates is not { } name || AssetUse.Find(fields, name) is not { } field || AssetUse.Fits(i.Kind, field.Kind));
+
+    public static partial IReadOnlyList<FieldValue> FoundOut(string definition, IReadOnlyList<Answer> answers) =>
+        AssetUse.FoundOut(ChecklistDefinition.FromJson(definition), answers.ToDictionary(a => a.Item.Value, a => a.Value.Value, StringComparer.Ordinal));
+
+    // the asset's damages (W-52)
+    public static partial IReadOnlyList<DamageFound> DamagesFound(string definition, IReadOnlyList<Answer> answers, IReadOnlyList<PhotoOf> photos) =>
+        DamageQuestions.Found(ChecklistDefinition.FromJson(definition), answers.ToDictionary(a => a.Item.Value, StringComparer.Ordinal), photos);
+
+    public static partial DamagesRead DamagesAfter(IReadOnlyList<Damage> damages, IReadOnlyList<DamageFound> found, DateTimeOffset at, Id<Run> run, Reference reference) =>
+        AssetDamages.After(damages, found, at, run, reference);
+
+    public static partial DamagesRead WithDamage(IReadOnlyList<Damage> damages, DamageText what, DateTimeOffset at) => AssetDamages.With(damages, what.Value, at);
+
+    public static partial DamagesRead DescribedDamage(IReadOnlyList<Damage> damages, int number, DamageText what) =>
+        AssetDamages.Changed(damages, number, AssetAction.DamageCorrected, d => d with { What = what.Value });
+
+    public static partial DamagesRead TurnedDamage(IReadOnlyList<Damage> damages, int number, bool repaired) =>
+        AssetDamages.Changed(damages, number, repaired ? AssetAction.DamageRepaired : AssetAction.DamageReopened, d => d with { Repaired = repaired });
+
+    public static partial ValuesRead LaidOver(IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> found) => AssetFields.LaidOver(stored, found);
+
+    public static partial string WithAsset(string definition, IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values, IReadOnlyList<Damage> damages)
+    {
+        var read = ChecklistDefinition.FromJson(definition);
+        return read.Asset is { } asset
+            ? (DamageQuestions.Write(read, damages) with { Asset = asset.With(fields, values, read.AllItems(), damages) }).ToJson() : definition;
+    }
+
     public static partial bool HasItem(string definition, ItemKey item) =>
         ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is not null;
 
@@ -63,6 +103,12 @@ public static partial class WorkbookRules
     // a photo question at that answer key, below its most photos
     public static partial bool TakesPhoto(string definition, ItemKey item, IReadOnlyList<PhotoOf> photos) =>
         ChecklistAnswers.TakesPhoto(ChecklistDefinition.FromJson(definition), item.Value, photos.Select(p => p.Item.Value));
+
+    // an asset's values against the fields an admin defined for its type (W-49)
+    public static partial ValuesRead ReadValues(IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> sent) =>
+        AssetFields.Read(fields, stored, sent);
+
+    public static partial bool Holds(IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> sent) => AssetFields.Holds(stored, sent);
 
     // the test runs (W-45): everybody in the run's trail tested, not only who started or completed it
     public static partial IReadOnlyList<string> TestersOf(IReadOnlyList<TrailEntry> trail, string completedBy) =>

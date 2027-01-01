@@ -18,6 +18,963 @@
           {
             "type": "object",
             "properties": {
+              "DefineAssetType": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^\\S(.*\\S)?$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the AssetType, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "DefineAssetType"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "RenameAssetType": {
+                "type": "object",
+                "properties": {
+                  "assetType": {
+                    "description": "The name of a AssetType an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^\\S(.*\\S)?$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "assetType",
+                  "name"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the AssetType, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "RenameAssetType"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "AddAssetField": {
+                "type": "object",
+                "properties": {
+                  "assetType": {
+                    "description": "The name of a AssetType an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,59}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^\\S(.*\\S)?$"
+                  },
+                  "kind": {
+                    "enum": [
+                      "FreeText",
+                      "WholeNumber",
+                      "DecimalNumber",
+                      "CalendarDate",
+                      "YesNo",
+                      "Choice"
+                    ]
+                  },
+                  "unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 20,
+                    "pattern": "^\\S(.*\\S)?$"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "min": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "max": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "^\\S(.*\\S)?$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 100
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "assetType",
+                  "key",
+                  "label",
+                  "kind",
+                  "required"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the AssetType, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "AddAssetField"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Everything about a field but its key and its kind. Stored values stay as they are, also when they no longer fit.",
+            "type": "object",
+            "properties": {
+              "ChangeAssetField": {
+                "type": "object",
+                "properties": {
+                  "assetType": {
+                    "description": "The name of a AssetType an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,59}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "^\\S(.*\\S)?$"
+                  },
+                  "unit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 20,
+                    "pattern": "^\\S(.*\\S)?$"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "min": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "max": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "^\\S(.*\\S)?$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 100
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "assetType",
+                  "key",
+                  "label",
+                  "required"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the AssetType, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ChangeAssetField"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "The field takes no new value and is asked for no more; what is filled in stays. A field is never deleted.",
+            "type": "object",
+            "properties": {
+              "RetireAssetField": {
+                "type": "object",
+                "properties": {
+                  "assetType": {
+                    "description": "The name of a AssetType an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,59}$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "assetType",
+                  "key"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the AssetType, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "RetireAssetField"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "RestoreAssetField": {
+                "type": "object",
+                "properties": {
+                  "assetType": {
+                    "description": "The name of a AssetType an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,59}$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "assetType",
+                  "key"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the AssetType, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "RestoreAssetField"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "RetireAssetType": {
+                "type": "object",
+                "properties": {
+                  "assetType": {
+                    "description": "The name of a AssetType an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "assetType"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the AssetType, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "RetireAssetType"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ReactivateAssetType": {
+                "type": "object",
+                "properties": {
+                  "assetType": {
+                    "description": "The name of a AssetType an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "assetType"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the AssetType, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ReactivateAssetType"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "AddAsset": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a AssetType an earlier step created."
+                  },
+                  "number": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "pattern": "^\\S(.*\\S)?$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "number"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "AddAsset"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ChangeAssetNumber": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "number": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "pattern": "^\\S(.*\\S)?$"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "number"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ChangeAssetNumber"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Changes the fields it names; all others keep their value, so a form older than a field empties nothing. Only what is new is checked: a stored value that a stricter definition no longer takes doesn't block the other fields.",
+            "type": "object",
+            "properties": {
+              "SaveAssetValues": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a AssetType an earlier step created."
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,59}$"
+                        },
+                        "text": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 2000
+                        },
+                        "number": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "date": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date"
+                        },
+                        "flag": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "field"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "type"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "SaveAssetValues"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "A completed checklist updates its asset right away; an admin corrects it afterwards (owner, W-51). Nothing the worker found out is lost: a value outside the field's limits is kept and shows as something to do, and an asset retired meanwhile takes it too.",
+            "type": "object",
+            "properties": {
+              "TakeOverAnswers": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "run": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a Run an earlier step created."
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "found": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,59}$"
+                        },
+                        "text": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 2000
+                        },
+                        "number": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "date": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date"
+                        },
+                        "flag": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "field"
+                      ]
+                    }
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "by": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "run",
+                  "reference",
+                  "at",
+                  "by"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "TakeOverAnswers"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "A completed checklist notes new damages and what became of known ones, right away as it updates fields; an admin corrects it.",
+            "type": "object",
+            "properties": {
+              "TakeOverDamages": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "run": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a Run an earlier step created."
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "found": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "finding": {
+                          "enum": [
+                            "New",
+                            "Worse",
+                            "Repaired"
+                          ]
+                        },
+                        "damage": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "what": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "photos": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The name of a RunPhoto an earlier step created."
+                          }
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "finding",
+                        "photos"
+                      ]
+                    }
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "by": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "run",
+                  "reference",
+                  "at",
+                  "by"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "TakeOverDamages"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "AddDamage": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "what": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "what"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "AddDamage"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "CorrectDamage": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "damage": {
+                    "type": "integer"
+                  },
+                  "what": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "damage",
+                  "what"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "CorrectDamage"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "RepairDamage": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "damage": {
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "damage"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "RepairDamage"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ReopenDamage": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "damage": {
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "damage"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ReopenDamage"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "RetireAsset": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "RetireAsset"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ReactivateAsset": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ReactivateAsset"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
               "CreateChecklist": {
                 "type": "object",
                 "properties": {
@@ -737,6 +1694,66 @@
             },
             "required": [
               "StartTestRun"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "description": "Starts a checklist that is about an asset (`Asset is Trailer`), for one of them: a real run, or a test run of the version in test. The run keeps what is known about the asset now, so the worker sees it and the report says the same later.",
+            "type": "object",
+            "properties": {
+              "StartRunOnAsset": {
+                "type": "object",
+                "properties": {
+                  "checklist": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a Checklist an earlier step created."
+                  },
+                  "asset": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a Asset an earlier step created."
+                  },
+                  "assetType": {
+                    "description": "The name of a AssetType an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "performedBy": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "test": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "checklist",
+                  "asset",
+                  "assetType",
+                  "reference",
+                  "performedBy",
+                  "test"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Run, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "StartRunOnAsset"
             ],
             "additionalProperties": false
           },

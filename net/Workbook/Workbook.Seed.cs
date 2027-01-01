@@ -13,6 +13,44 @@ public static class WorkbookSeed
 
     /// <summary>Workbook's commands as Tarol-Net's seed runner reads and runs them (N-40).</summary>
     public static SeedRunner Runner { get; } = new("Workbook", [
+        new SeedCommand<DefineAssetType>("DefineAssetType", "AssetType", Json.GetTypeInfo<DefineAssetType>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["name"], Required = ["name"], Title = "name" },
+        new SeedCommand<RenameAssetType>("RenameAssetType", "AssetType", Json.GetTypeInfo<RenameAssetType>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["assetType", "name"], Required = ["assetType", "name"], References = [new("assetType", "AssetType")] },
+        new SeedCommand<AddAssetField>("AddAssetField", "AssetType", Json.GetTypeInfo<AddAssetField>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["assetType", "key", "label", "kind", "unit", "required", "min", "max", "choices"], Required = ["assetType", "key", "label", "kind", "required"], Lists = ["choices"], References = [new("assetType", "AssetType")] },
+        new SeedCommand<ChangeAssetField>("ChangeAssetField", "AssetType", Json.GetTypeInfo<ChangeAssetField>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["assetType", "key", "label", "unit", "required", "min", "max", "choices"], Required = ["assetType", "key", "label", "required"], Lists = ["choices"], References = [new("assetType", "AssetType")] },
+        new SeedCommand<RetireAssetField>("RetireAssetField", "AssetType", Json.GetTypeInfo<RetireAssetField>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["assetType", "key"], Required = ["assetType", "key"], References = [new("assetType", "AssetType")] },
+        new SeedCommand<RestoreAssetField>("RestoreAssetField", "AssetType", Json.GetTypeInfo<RestoreAssetField>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["assetType", "key"], Required = ["assetType", "key"], References = [new("assetType", "AssetType")] },
+        new SeedCommand<RetireAssetType>("RetireAssetType", "AssetType", Json.GetTypeInfo<RetireAssetType>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["assetType"], Required = ["assetType"], References = [new("assetType", "AssetType")] },
+        new SeedCommand<ReactivateAssetType>("ReactivateAssetType", "AssetType", Json.GetTypeInfo<ReactivateAssetType>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["assetType"], Required = ["assetType"], References = [new("assetType", "AssetType")] },
+        new SeedCommand<AddAsset>("AddAsset", "Asset", Json.GetTypeInfo<AddAsset>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["type", "number"], Required = ["type", "number"], References = [new("type", "AssetType")], Title = "number" },
+        new SeedCommand<ChangeAssetNumber>("ChangeAssetNumber", "Asset", Json.GetTypeInfo<ChangeAssetNumber>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset", "number"], Required = ["asset", "number"], References = [new("asset", "Asset")] },
+        new SeedCommand<SaveAssetValues>("SaveAssetValues", "Asset", Json.GetTypeInfo<SaveAssetValues>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset", "type", "values", "reason"], Required = ["asset", "type"], Lists = ["values"], References = [new("asset", "Asset"), new("type", "AssetType")] },
+        new SeedCommand<TakeOverAnswers>("TakeOverAnswers", "Asset", Json.GetTypeInfo<TakeOverAnswers>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset", "run", "reference", "found", "at", "by"], Required = ["asset", "run", "reference", "at", "by"], Lists = ["found"], References = [new("asset", "Asset"), new("run", "Run")] },
+        new SeedCommand<TakeOverDamages>("TakeOverDamages", "Asset", Json.GetTypeInfo<TakeOverDamages>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset", "run", "reference", "found", "at", "by"], Required = ["asset", "run", "reference", "at", "by"], Lists = ["found"], References = [new("asset", "Asset"), new("run", "Run")] },
+        new SeedCommand<AddDamage>("AddDamage", "Asset", Json.GetTypeInfo<AddDamage>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset", "what"], Required = ["asset", "what"], References = [new("asset", "Asset")] },
+        new SeedCommand<CorrectDamage>("CorrectDamage", "Asset", Json.GetTypeInfo<CorrectDamage>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset", "damage", "what"], Required = ["asset", "damage", "what"], References = [new("asset", "Asset")] },
+        new SeedCommand<RepairDamage>("RepairDamage", "Asset", Json.GetTypeInfo<RepairDamage>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset", "damage", "reason"], Required = ["asset", "damage"], References = [new("asset", "Asset")] },
+        new SeedCommand<ReopenDamage>("ReopenDamage", "Asset", Json.GetTypeInfo<ReopenDamage>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset", "damage", "reason"], Required = ["asset", "damage"], References = [new("asset", "Asset")] },
+        new SeedCommand<RetireAsset>("RetireAsset", "Asset", Json.GetTypeInfo<RetireAsset>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset"], Required = ["asset"], References = [new("asset", "Asset")] },
+        new SeedCommand<ReactivateAsset>("ReactivateAsset", "Asset", Json.GetTypeInfo<ReactivateAsset>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset"], Required = ["asset"], References = [new("asset", "Asset")] },
         new SeedCommand<CreateChecklist>("CreateChecklist", "Checklist", Json.GetTypeInfo<CreateChecklist>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["title", "customer", "description"], Required = ["title"], Title = "title" },
         new SeedCommand<CopyChecklist>("CopyChecklist", "Checklist", Json.GetTypeInfo<CopyChecklist>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
@@ -47,6 +85,8 @@ public static class WorkbookSeed
             { Members = ["checklist", "reference", "performedBy"], Required = ["checklist", "reference", "performedBy"], References = [new("checklist", "Checklist")], Title = "reference" },
         new SeedCommand<StartTestRun>("StartTestRun", "Run", Json.GetTypeInfo<StartTestRun>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["checklist", "reference", "performedBy"], Required = ["checklist", "reference", "performedBy"], References = [new("checklist", "Checklist")], Title = "reference" },
+        new SeedCommand<StartRunOnAsset>("StartRunOnAsset", "Run", Json.GetTypeInfo<StartRunOnAsset>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["checklist", "asset", "assetType", "reference", "performedBy", "test"], Required = ["checklist", "asset", "assetType", "reference", "performedBy", "test"], References = [new("checklist", "Checklist"), new("asset", "Asset"), new("assetType", "AssetType")], Title = "reference" },
         new SeedCommand<AnswerItem>("AnswerItem", "Run", Json.GetTypeInfo<AnswerItem>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["run", "item", "value", "note", "reason"], Required = ["run", "item", "value"], References = [new("run", "Run")] },
         new SeedCommand<ClearAnswer>("ClearAnswer", "Run", Json.GetTypeInfo<ClearAnswer>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))

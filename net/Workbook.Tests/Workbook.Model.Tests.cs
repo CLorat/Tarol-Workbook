@@ -1115,4 +1115,338 @@ public sealed class WorkbookModelTests
         var published1 = Assert.IsType<Checklist.Published>(codec.Decode(Checklist.StreamType, new EventType("checklist.published", 1), """{"currentVersion":1,"definition":"{}","itemCount":1}"""u8));
         Assert.True(published1.PublishedBy.IsNone);
     }
+
+    [Fact]
+    public void ARunFromBeforeAssetsIsAboutNone()
+    {
+        var codec = new EventCodec(Json);
+        global::Workbook.GeneratedModule.Module.Aggregates!(codec);
+        var started1 = Assert.IsType<Run.Started>(codec.Decode(Run.StreamType, new EventType("run.started", 2), """{"checklist":"0193f3c2-5a00-7000-8000-000000000002","title":"Inbound","checklistVersion":1,"definition":"{}","reference":"LS-1","performedBy":"Kim","startedBy":"kim","startedAt":"2026-12-19T10:00:00Z","test":false}"""u8));
+        Assert.True(started1.Asset.IsNone);
+    }
+
+    [Fact]
+    public async Task AChecklistAboutAnAssetStartsWithIt()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new SaveValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given SaveValueLists: {outcome1.Result}");
+        var outcome2 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given DefineAssetType: {outcome2.Result}");
+        var trailer = (Id<AssetType>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new AddAsset(trailer, new AssetNumber("HH-TR 101")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddAsset: {outcome3.Result}");
+        var one = (Id<Asset>)outcome3.Result.GetValueOrThrow().StreamId;
+        var outcome4 = await test.When(new CreateChecklist(new ChecklistTitle("Handover"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given CreateChecklist: {outcome4.Result}");
+        var handover = (Id<Checklist>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new SaveDraft(handover, new ChecklistSource("Asset is Trailer\nClean: yes / no\n")), Actor.User("ada"));
+        Assert.True(outcome5.Result.IsSuccess, $"given SaveDraft: {outcome5.Result}");
+        var outcome6 = await test.When(new ReleaseForTesting(handover), Actor.User("ada"));
+        Assert.True(outcome6.Result.IsSuccess, $"given ReleaseForTesting: {outcome6.Result}");
+        var outcome7 = await test.When(new StartRunOnAsset(handover, one, trailer, new Reference("R-1"), new PersonName("Kim"), true), Actor.User("kim"));
+        var run = (Id<Run>)outcome7.Result.GetValueOrThrow().StreamId;
+        Assert.Equal(RunState.InProgress, test.Load(run).State);
+    }
+
+    [Fact]
+    public async Task AChecklistAboutAnAssetDoesntStartWithoutIt()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new SaveValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given SaveValueLists: {outcome1.Result}");
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Handover"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var handover = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(handover, new ChecklistSource("Asset is Trailer\nClean: yes / no\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new ReleaseForTesting(handover), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given ReleaseForTesting: {outcome4.Result}");
+        var outcome5 = await test.When(new StartTestRun(handover, new Reference("R-1"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error AssetNeeded");
+        Assert.Equal(RunErrors.AssetNeeded, Assert.IsType<Error>(violation5).Code);
+    }
+
+    [Fact]
+    public async Task ADamageIsRepairedAndBack()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAsset(trailer, new AssetNumber("HH-TR 101")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAsset: {outcome2.Result}");
+        var one = (Id<Asset>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new AddDamage(one, new DamageText("Scratch on the left")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddDamage: {outcome3.Result}");
+        var outcome4 = await test.When(new RepairDamage(one, 1, Option.None), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given RepairDamage: {outcome4.Result}");
+        var outcome5 = await test.When(new ReopenDamage(one, 1, new Reason("Only painted over")), Actor.User("ada"));
+        var damagesNoted5 = Assert.Single(outcome5.Events.OfType<Asset.DamagesNoted>());
+    }
+
+    [Fact]
+    public async Task ARepairedDamageIsNotRepairedAgain()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAsset(trailer, new AssetNumber("HH-TR 101")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAsset: {outcome2.Result}");
+        var one = (Id<Asset>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new AddDamage(one, new DamageText("Scratch on the left")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddDamage: {outcome3.Result}");
+        var outcome4 = await test.When(new RepairDamage(one, 1, Option.None), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given RepairDamage: {outcome4.Result}");
+        var outcome5 = await test.When(new RepairDamage(one, 1, Option.None), Actor.User("ada"));
+        Assert.Empty(outcome5.Events);
+    }
+
+    [Fact]
+    public async Task OnlyADamageThatIsKnownIsCorrected()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAsset(trailer, new AssetNumber("HH-TR 101")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAsset: {outcome2.Result}");
+        var one = (Id<Asset>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new AddDamage(one, new DamageText("Scratch on the left")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddDamage: {outcome3.Result}");
+        var outcome4 = await test.When(new CorrectDamage(one, 2, new DamageText("Dent")), Actor.User("ada"));
+        Assert.True(outcome4.Result.TryGetValue(out Violation? violation4), "expected the error NoSuchDamage");
+        Assert.Equal(AssetErrors.NoSuchDamage, Assert.IsType<Error>(violation4).Code);
+    }
+
+    [Fact]
+    public void AValueFromBeforeChecklistsUpdatedAssetsNamesNone()
+    {
+        var codec = new EventCodec(Json);
+        global::Workbook.GeneratedModule.Module.Aggregates!(codec);
+        var filled1 = Assert.IsType<Asset.Filled>(codec.Decode(Asset.StreamType, new EventType("asset.filled", 1), """{"values":[],"changed":[],"at":"2027-01-01T10:00:00Z","by":"ada"}"""u8));
+        Assert.True(filled1.Run.IsNone);
+    }
+
+    [Fact]
+    public async Task AnAssetOfAnotherTypeIsRefused()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new SaveValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given SaveValueLists: {outcome1.Result}");
+        var outcome2 = await test.When(new DefineAssetType(new AssetTypeName("Forklift")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given DefineAssetType: {outcome2.Result}");
+        var forklift = (Id<AssetType>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new AddAsset(forklift, new AssetNumber("FL 7")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddAsset: {outcome3.Result}");
+        var seven = (Id<Asset>)outcome3.Result.GetValueOrThrow().StreamId;
+        var outcome4 = await test.When(new CreateChecklist(new ChecklistTitle("Handover"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given CreateChecklist: {outcome4.Result}");
+        var handover = (Id<Checklist>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new SaveDraft(handover, new ChecklistSource("Asset is Trailer\nClean: yes / no\n")), Actor.User("ada"));
+        Assert.True(outcome5.Result.IsSuccess, $"given SaveDraft: {outcome5.Result}");
+        var outcome6 = await test.When(new ReleaseForTesting(handover), Actor.User("ada"));
+        Assert.True(outcome6.Result.IsSuccess, $"given ReleaseForTesting: {outcome6.Result}");
+        var outcome7 = await test.When(new StartRunOnAsset(handover, seven, forklift, new Reference("R-1"), new PersonName("Kim"), true), Actor.User("kim"));
+        Assert.True(outcome7.Result.TryGetValue(out Violation? violation7), "expected the error AssetOfOtherType");
+        Assert.Contains(Assert.IsType<Invalid>(violation7).Errors, error => error.Code == RunErrors.AssetOfOtherType);
+    }
+
+    [Fact]
+    public async Task ATrailerTypeWithFields()
+    {
+        var tenant = Id<ITenant>.New();
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        test.At(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAssetField(trailer, new FieldKey("mileage"), new FieldLabel("Mileage"), FieldKind.WholeNumber, new FieldUnit("km"), true, 0.0m, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAssetField: {outcome2.Result}");
+        var outcome3 = await test.When(new AddAssetField(trailer, new FieldKey("next-inspection"), new FieldLabel("Next inspection"), FieldKind.CalendarDate, Option.None, false, null, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddAssetField: {outcome3.Result}");
+        var outcome4 = await test.When(new AddAssetField(trailer, new FieldKey("status"), new FieldLabel("Status"), FieldKind.Choice, Option.None, false, null, null, new ChoiceText[] { new ChoiceText("free"), new ChoiceText("rented") }), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given AddAssetField: {outcome4.Result}");
+        test.At(new DateTimeOffset(2027, 1, 1, 9, 0, 0, TimeSpan.Zero));
+        var outcome5 = await test.When(new AddAsset(trailer, new AssetNumber("KS-TR 101")), Actor.User("ada"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AddAsset: {outcome5.Result}");
+        var asset = (Id<Asset>)outcome5.Result.GetValueOrThrow().StreamId;
+        Assert.Equal(AssetState.InUse, test.Load(asset).State);
+        var assetsRows = ProjectionTest<AssetsRow>.Over(test.Store);
+        await assetsRows.CatchUp();
+        var page1 = (await assetsRows.Search(new ListQuery(tenant.Value) { Filters = [new ColumnFilter(nameof(AssetsRow.Type), trailer.Value)], Count = true })).GetValueOrThrow();
+        Assert.Equal(1L, page1.Total);
+    }
+
+    [Fact]
+    public async Task OneNumberPerTypeUntilTheAssetIsRetired()
+    {
+        var tenant = Id<ITenant>.New();
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        // from ATrailerTypeWithFields
+        test.At(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAssetField(trailer, new FieldKey("mileage"), new FieldLabel("Mileage"), FieldKind.WholeNumber, new FieldUnit("km"), true, 0.0m, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAssetField: {outcome2.Result}");
+        var outcome3 = await test.When(new AddAssetField(trailer, new FieldKey("next-inspection"), new FieldLabel("Next inspection"), FieldKind.CalendarDate, Option.None, false, null, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddAssetField: {outcome3.Result}");
+        var outcome4 = await test.When(new AddAssetField(trailer, new FieldKey("status"), new FieldLabel("Status"), FieldKind.Choice, Option.None, false, null, null, new ChoiceText[] { new ChoiceText("free"), new ChoiceText("rented") }), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given AddAssetField: {outcome4.Result}");
+        test.At(new DateTimeOffset(2027, 1, 1, 9, 0, 0, TimeSpan.Zero));
+        var outcome5 = await test.When(new AddAsset(trailer, new AssetNumber("KS-TR 101")), Actor.User("ada"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AddAsset: {outcome5.Result}");
+        var asset = (Id<Asset>)outcome5.Result.GetValueOrThrow().StreamId;
+        Assert.Equal(AssetState.InUse, test.Load(asset).State);
+        var assetsRows = ProjectionTest<AssetsRow>.Over(test.Store);
+        await assetsRows.CatchUp();
+        var page1 = (await assetsRows.Search(new ListQuery(tenant.Value) { Filters = [new ColumnFilter(nameof(AssetsRow.Type), trailer.Value)], Count = true })).GetValueOrThrow();
+        Assert.Equal(1L, page1.Total);
+
+        var outcome6 = await test.When(new AddAsset(trailer, new AssetNumber("ks-tr 101")), Actor.User("ada"));
+        Assert.True(outcome6.Result.TryGetValue(out Violation? violation6), "expected the error AssetNumberTaken");
+        Assert.Equal(AssetErrors.AssetNumberTaken, Assert.IsType<Error>(violation6).Code);
+        var outcome7 = await test.When(new DefineAssetType(new AssetTypeName("Forklift")), Actor.User("ada"));
+        Assert.True(outcome7.Result.IsSuccess, $"given DefineAssetType: {outcome7.Result}");
+        var forklift = (Id<AssetType>)outcome7.Result.GetValueOrThrow().StreamId;
+        var outcome8 = await test.When(new AddAsset(forklift, new AssetNumber("KS-TR 101")), Actor.User("ada"));
+        var asset2 = (Id<Asset>)outcome8.Result.GetValueOrThrow().StreamId;
+        Assert.True(outcome8.Result.IsSuccess, $"{outcome8.Result}");
+        var outcome9 = await test.When(new RetireAsset(asset), Actor.User("ada"));
+        Assert.True(outcome9.Result.IsSuccess, $"given RetireAsset: {outcome9.Result}");
+        var outcome10 = await test.When(new AddAsset(trailer, new AssetNumber("KS-TR 101")), Actor.User("ada"));
+        var asset3 = (Id<Asset>)outcome10.Result.GetValueOrThrow().StreamId;
+        Assert.True(outcome10.Result.IsSuccess, $"{outcome10.Result}");
+        var outcome11 = await test.When(new ReactivateAsset(asset), Actor.User("ada"));
+        Assert.True(outcome11.Result.TryGetValue(out Violation? violation11), "expected the error AssetNumberTaken");
+        Assert.Equal(AssetErrors.AssetNumberTaken, Assert.IsType<Error>(violation11).Code);
+    }
+
+    [Fact]
+    public async Task ARetiredAssetIsNotChanged()
+    {
+        var tenant = Id<ITenant>.New();
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        // from ATrailerTypeWithFields
+        test.At(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAssetField(trailer, new FieldKey("mileage"), new FieldLabel("Mileage"), FieldKind.WholeNumber, new FieldUnit("km"), true, 0.0m, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAssetField: {outcome2.Result}");
+        var outcome3 = await test.When(new AddAssetField(trailer, new FieldKey("next-inspection"), new FieldLabel("Next inspection"), FieldKind.CalendarDate, Option.None, false, null, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddAssetField: {outcome3.Result}");
+        var outcome4 = await test.When(new AddAssetField(trailer, new FieldKey("status"), new FieldLabel("Status"), FieldKind.Choice, Option.None, false, null, null, new ChoiceText[] { new ChoiceText("free"), new ChoiceText("rented") }), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given AddAssetField: {outcome4.Result}");
+        test.At(new DateTimeOffset(2027, 1, 1, 9, 0, 0, TimeSpan.Zero));
+        var outcome5 = await test.When(new AddAsset(trailer, new AssetNumber("KS-TR 101")), Actor.User("ada"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AddAsset: {outcome5.Result}");
+        var asset = (Id<Asset>)outcome5.Result.GetValueOrThrow().StreamId;
+        Assert.Equal(AssetState.InUse, test.Load(asset).State);
+        var assetsRows = ProjectionTest<AssetsRow>.Over(test.Store);
+        await assetsRows.CatchUp();
+        var page1 = (await assetsRows.Search(new ListQuery(tenant.Value) { Filters = [new ColumnFilter(nameof(AssetsRow.Type), trailer.Value)], Count = true })).GetValueOrThrow();
+        Assert.Equal(1L, page1.Total);
+
+        var outcome6 = await test.When(new RetireAsset(asset), Actor.User("ada"));
+        Assert.True(outcome6.Result.IsSuccess, $"given RetireAsset: {outcome6.Result}");
+        var outcome7 = await test.When(new ChangeAssetNumber(asset, new AssetNumber("KS-TR 102")), Actor.User("ada"));
+        Assert.True(outcome7.Result.TryGetValue(out Violation? violation7), "expected the error AssetRetired");
+        Assert.Equal(AssetErrors.AssetRetired, Assert.IsType<Error>(violation7).Code);
+        var outcome8 = await test.When(new ReactivateAsset(asset), Actor.User("ada"));
+        Assert.Equal(AssetState.InUse, test.Load(asset).State);
+    }
+
+    [Fact]
+    public async Task ARetiredTypeGetsNoNewAssets()
+    {
+        var tenant = Id<ITenant>.New();
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        // from ATrailerTypeWithFields
+        test.At(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAssetField(trailer, new FieldKey("mileage"), new FieldLabel("Mileage"), FieldKind.WholeNumber, new FieldUnit("km"), true, 0.0m, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAssetField: {outcome2.Result}");
+        var outcome3 = await test.When(new AddAssetField(trailer, new FieldKey("next-inspection"), new FieldLabel("Next inspection"), FieldKind.CalendarDate, Option.None, false, null, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddAssetField: {outcome3.Result}");
+        var outcome4 = await test.When(new AddAssetField(trailer, new FieldKey("status"), new FieldLabel("Status"), FieldKind.Choice, Option.None, false, null, null, new ChoiceText[] { new ChoiceText("free"), new ChoiceText("rented") }), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given AddAssetField: {outcome4.Result}");
+        test.At(new DateTimeOffset(2027, 1, 1, 9, 0, 0, TimeSpan.Zero));
+        var outcome5 = await test.When(new AddAsset(trailer, new AssetNumber("KS-TR 101")), Actor.User("ada"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AddAsset: {outcome5.Result}");
+        var asset = (Id<Asset>)outcome5.Result.GetValueOrThrow().StreamId;
+        Assert.Equal(AssetState.InUse, test.Load(asset).State);
+        var assetsRows = ProjectionTest<AssetsRow>.Over(test.Store);
+        await assetsRows.CatchUp();
+        var page1 = (await assetsRows.Search(new ListQuery(tenant.Value) { Filters = [new ColumnFilter(nameof(AssetsRow.Type), trailer.Value)], Count = true })).GetValueOrThrow();
+        Assert.Equal(1L, page1.Total);
+
+        var outcome6 = await test.When(new RetireAssetType(trailer), Actor.User("ada"));
+        Assert.True(outcome6.Result.IsSuccess, $"given RetireAssetType: {outcome6.Result}");
+        var outcome7 = await test.When(new AddAsset(trailer, new AssetNumber("KS-TR 102")), Actor.User("ada"));
+        Assert.True(outcome7.Result.TryGetValue(out Violation? violation7), "expected the error TypeNotInUse");
+        Assert.Equal(AssetErrors.TypeNotInUse, Assert.IsType<Error>(violation7).Code);
+        var outcome8 = await test.When(new AddAssetField(trailer, new FieldKey("colour"), new FieldLabel("Colour"), FieldKind.FreeText, Option.None, false, null, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome8.Result.TryGetValue(out Violation? violation8), "expected the error AssetTypeRetired");
+        Assert.Equal(AssetTypeErrors.AssetTypeRetired, Assert.IsType<Error>(violation8).Code);
+    }
+
+    [Fact]
+    public async Task AFieldSaysOnlyWhatItsKindHas()
+    {
+        var tenant = Id<ITenant>.New();
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero), Json).InTenant(tenant);
+        // from ATrailerTypeWithFields
+        test.At(new DateTimeOffset(2027, 1, 1, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAssetField(trailer, new FieldKey("mileage"), new FieldLabel("Mileage"), FieldKind.WholeNumber, new FieldUnit("km"), true, 0.0m, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAssetField: {outcome2.Result}");
+        var outcome3 = await test.When(new AddAssetField(trailer, new FieldKey("next-inspection"), new FieldLabel("Next inspection"), FieldKind.CalendarDate, Option.None, false, null, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddAssetField: {outcome3.Result}");
+        var outcome4 = await test.When(new AddAssetField(trailer, new FieldKey("status"), new FieldLabel("Status"), FieldKind.Choice, Option.None, false, null, null, new ChoiceText[] { new ChoiceText("free"), new ChoiceText("rented") }), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given AddAssetField: {outcome4.Result}");
+        test.At(new DateTimeOffset(2027, 1, 1, 9, 0, 0, TimeSpan.Zero));
+        var outcome5 = await test.When(new AddAsset(trailer, new AssetNumber("KS-TR 101")), Actor.User("ada"));
+        Assert.True(outcome5.Result.IsSuccess, $"given AddAsset: {outcome5.Result}");
+        var asset = (Id<Asset>)outcome5.Result.GetValueOrThrow().StreamId;
+        Assert.Equal(AssetState.InUse, test.Load(asset).State);
+        var assetsRows = ProjectionTest<AssetsRow>.Over(test.Store);
+        await assetsRows.CatchUp();
+        var page1 = (await assetsRows.Search(new ListQuery(tenant.Value) { Filters = [new ColumnFilter(nameof(AssetsRow.Type), trailer.Value)], Count = true })).GetValueOrThrow();
+        Assert.Equal(1L, page1.Total);
+
+        var outcome6 = await test.When(new AddAssetField(trailer, new FieldKey("mileage"), new FieldLabel("Mileage again"), FieldKind.WholeNumber, Option.None, false, null, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome6.Result.TryGetValue(out Violation? violation6), "expected the error FieldKeyTaken");
+        Assert.Equal(AssetTypeErrors.FieldKeyTaken, Assert.IsType<Error>(violation6).Code);
+        var outcome7 = await test.When(new AddAssetField(trailer, new FieldKey("tyres"), new FieldLabel("Tyres"), FieldKind.Choice, Option.None, false, null, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome7.Result.TryGetValue(out Violation? violation7), "expected the error ChoicesNeeded");
+        Assert.Contains(Assert.IsType<Invalid>(violation7).Errors, error => error.Code == AssetTypeErrors.ChoicesNeeded);
+        var outcome8 = await test.When(new AddAssetField(trailer, new FieldKey("tyres"), new FieldLabel("Tyres"), FieldKind.FreeText, Option.None, false, null, null, new ChoiceText[] { new ChoiceText("good") }), Actor.User("ada"));
+        Assert.True(outcome8.Result.TryGetValue(out Violation? violation8), "expected the error OnlyForChoices");
+        Assert.Contains(Assert.IsType<Invalid>(violation8).Errors, error => error.Code == AssetTypeErrors.OnlyForChoices);
+        var outcome9 = await test.When(new AddAssetField(trailer, new FieldKey("tread"), new FieldLabel("Tread"), FieldKind.DecimalNumber, Option.None, false, 9.0m, 2.0m, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome9.Result.TryGetValue(out Violation? violation9), "expected the error BoundsReversed");
+        Assert.Contains(Assert.IsType<Invalid>(violation9).Errors, error => error.Code == AssetTypeErrors.BoundsReversed);
+        var outcome10 = await test.When(new AddAssetField(trailer, new FieldKey("colour"), new FieldLabel("Colour"), FieldKind.FreeText, new FieldUnit("km"), false, null, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome10.Result.TryGetValue(out Violation? violation10), "expected the error OnlyForNumbers");
+        Assert.Contains(Assert.IsType<Invalid>(violation10).Errors, error => error.Code == AssetTypeErrors.OnlyForNumbers);
+        var outcome11 = await test.When(new ChangeAssetField(trailer, new FieldKey("status"), new FieldLabel("Status"), Option.None, false, null, null, new ChoiceText[] { }), Actor.User("ada"));
+        Assert.True(outcome11.Result.TryGetValue(out Violation? violation11), "expected the error ChoicesNeeded");
+        Assert.Contains(Assert.IsType<Invalid>(violation11).Errors, error => error.Code == AssetTypeErrors.ChoicesNeeded);
+        var outcome12 = await test.When(new RetireAssetField(trailer, new FieldKey("colour")), Actor.User("ada"));
+        Assert.True(outcome12.Result.TryGetValue(out Violation? violation12), "expected the error FieldUnknown");
+        Assert.Equal(AssetTypeErrors.FieldUnknown, Assert.IsType<Error>(violation12).Code);
+    }
 }

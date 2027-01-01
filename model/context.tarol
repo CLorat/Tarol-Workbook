@@ -9,6 +9,8 @@ context Workbook {
   term Checklist "A list of items to check, written by an admin in the checklist language; published in numbered versions"
   term Run "One checklist filled in by a worker for one delivery: its answers, and the checklist version it followed"
   term Answer "What the worker entered for one item: a value and, for a deviation, a note"
+  term Asset "Something the warehouse checks again and again, such as a trailer, with what is known about it now"
+  term AssetType "A kind of asset and the fields its assets have, defined by an admin in the app"
   term Deviation "An answer outside what the checklist expects: a number out of range, or an unexpected choice"
 }
 

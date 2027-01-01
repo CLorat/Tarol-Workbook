@@ -11,6 +11,10 @@
     import { query, setTarol } from '@clorat/tarol-svelte';
     import { requests, rules, shapes, type Answer, type RunId } from './lib/api';
     import AccountMenu from './lib/AccountMenu.svelte';
+    import AssetPage from './lib/AssetPage.svelte';
+    import Assets from './lib/Assets.svelte';
+    import AssetTypePage from './lib/AssetTypePage.svelte';
+    import AssetTypes from './lib/AssetTypes.svelte';
     import ChecklistView from './lib/ChecklistView.svelte';
     import Editor from './lib/Editor.svelte';
     import History from './lib/History.svelte';
@@ -111,6 +115,14 @@
         />{/key}
 {/snippet}
 {#snippet policyPage()}<TestPolicyEditor />{/snippet}
+{#snippet assetsPage()}<Assets {admin} {locale} />{/snippet}
+{#snippet assetPage(params: Readonly<Record<string, string>>)}
+    {#key params['id']}<AssetPage id={params['id'] ?? ''} {admin} {locale} />{/key}
+{/snippet}
+{#snippet assetTypesPage()}<AssetTypes />{/snippet}
+{#snippet assetTypePage(params: Readonly<Record<string, string>>)}
+    {#key params['id']}<AssetTypePage id={params['id'] ?? ''} />{/key}
+{/snippet}
 {#snippet listsPage()}<ValueListsEditor />{/snippet}
 {#snippet icon(name: string)}<NavIcon {name} />{/snippet}
 
@@ -183,6 +195,10 @@
             '/runs/:id/fill': fillPage,
             '/checklists/:id/edit': editPage,
             '/checklists/:id/release': releasePage,
+            '/assets': assetsPage,
+            '/assets/:id': assetPage,
+            // a worker has no business there: the server refuses every change, and the page would only offer what it refuses
+            ...(admin ? { '/asset-types': assetTypesPage, '/asset-types/:id': assetTypePage } : {}),
             '/value-lists': listsPage,
             '/test-policy': policyPage,
         }}

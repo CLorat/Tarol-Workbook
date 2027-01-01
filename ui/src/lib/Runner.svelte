@@ -17,6 +17,7 @@
     import type { ChangeRequest } from '@clorat/tarol-client';
     import { requests, type RunDetails, type RunId, type RunPhotoId } from './api';
     import ChecklistView from './ChecklistView.svelte';
+    import KnownValues from './KnownValues.svelte';
     import ItemCard from './ItemCard.svelte';
     import { codeOf, keptOf, keptPhotos, withKept, type Kept, type KeptKind } from './offline';
     import { getOffline } from './offline.svelte';
@@ -41,6 +42,7 @@
         rows,
         showing,
         showingIn,
+        changedOn,
         splitCode,
         type Split,
         type SplitError,
@@ -336,6 +338,12 @@
     }
 
     // the labels of the questions a split fills
+    function updateOf(item: string): string | undefined {
+        const asset = definition.asset;
+        const field = asset?.updates?.find((u) => u.item === item);
+        return asset && field ? t('run.updates', { type: asset.type, field: field.label }) : undefined;
+    }
+
     function fills(split: Split | undefined): string[] {
         if (!split) return [];
         const items = new Map(allItems(definition).map((i) => [i.key, i.label]));
@@ -486,7 +494,9 @@
             {#if r.test}<p class="test">{t('run.testNotice')}</p>{/if}
             <h1>{r.title}</h1>
             <p class="meta">
-                <strong>{r.reference}</strong> · {r.performedBy}{r.customer ? ` · ${r.customer}` : ''}
+                <strong>{r.reference}</strong>{r.assetNumber ? ` · ${r.assetNumber}` : ''} · {r.performedBy}{r.customer
+                    ? ` · ${r.customer}`
+                    : ''}
             </p>
             {#if !closed}
                 <div
@@ -568,6 +578,16 @@
                 {/each}
             </div>
         {/if}
+        {#if definition.asset && r.assetNumber}
+            {@const which = { type: definition.asset.type, number: r.assetNumber }}
+            <KnownValues
+                title={t(closed ? 'run.knownThen' : 'run.known', which)}
+                values={definition.asset.known ?? []}
+            />
+            {#if r.assetValues.length > 0}
+                <KnownValues title={t('run.changed', which)} values={changedOn(definition.asset, r.assetValues)} />
+            {/if}
+        {/if}
         {#if closed}
             {#if definition.summary}<RunSummary run={id as RunId} />{/if}
             <ChecklistView {definition} answers={r.answers} photos={r.photos} />
@@ -642,6 +662,7 @@
                                             error={errors[key]}
                                             notice={notices[key]}
                                             fills={fills(row.asked.item.split)}
+                                            updates={updateOf(row.asked.item.key)}
                                             duplicate={row.asked.item.unique
                                                 ? (value: string) => twinOf(key, value)
                                                 : undefined}

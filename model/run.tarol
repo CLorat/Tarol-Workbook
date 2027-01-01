@@ -13,6 +13,12 @@ aggregate Run {
   performedBy: PersonName
   startedBy: User
   startedAt: DateTime
+  /// The asset the checklist is about, when it says so (`Asset is Trailer`), and the number it had at the start. What was known
+  /// about it then is copied into the definition, as a value list's values are (W-50).
+  asset: Asset?
+  assetNumber: AssetNumber?
+  /// What the completed checklist changed on the asset (`updates Mileage`, W-51).
+  assetValues: List<FieldValue>
   /// A test run tries out a version in test: it is no record of a delivery and is marked as a test everywhere (W-45).
   test: Bool = false
   answers: List<Answer>
@@ -28,11 +34,12 @@ aggregate Run {
   states en "Status" InProgress initial en "In progress", Completed, Cancelled
   frozen in Completed, Cancelled raises RunClosed
 
-  event Started version 2 en "Started" {
+  event Started version 3 en "Started" {
     checklist: Checklist  title: ChecklistTitle  customer: CustomerName?  checklistVersion: Int  definition: Text
-    reference: Reference  performedBy: PersonName  startedBy: User  startedAt: DateTime  test: Bool
+    reference: Reference  performedBy: PersonName  startedBy: User  startedAt: DateTime  test: Bool  asset: Asset?  assetNumber: AssetNumber?
     add trail { action <- Started  at <- event.startedAt  by <- event.startedBy }
     upcast from 1 { test <- false }
+    upcast from 2 { asset <- null  assetNumber <- null }
     -> InProgress
   }
   event Answered en "Answered" {
@@ -71,6 +78,15 @@ aggregate Run {
   event TestCompleted en "Test completed" {
     checklist: Checklist  run: Run  version: Int  reference: Reference  performedBy: PersonName  testers: List<User>  deviations: Int  completedAt: DateTime
   }
+  /// A completed checklist says what it found out about its asset, and the asset takes it over (TakeOverAnswers, W-51). Never of a
+  /// test run.
+  event AssetUpdated en "Asset updated" {
+    asset: Asset  run: Run  reference: Reference  assetValues: List<FieldValue>  at: DateTime  by: User
+  }
+  /// A completed checklist says what it found out about the asset's damages (`damages`, W-52). Never of a test run.
+  event DamagesReported en "Damages reported" {
+    asset: Asset  run: Run  reference: Reference  found: List<DamageFound>  at: DateTime  by: User
+  }
   event Cancelled version 2 en "Cancelled" {
     cancelReason: Reason?  cancelledBy: User?  cancelledAt: DateTime?
     add trail { action <- TrailAction.Cancelled  at <- event.cancelledAt  by <- event.cancelledBy  reason <- event.cancelReason }
@@ -84,6 +100,12 @@ aggregate Run {
   error UnknownItem invalid en "The checklist has no such item."
   error AnswerInvalid invalid en "This answer doesn't fit the item."
   error ListMissing conflict en "The checklist takes answers from a value list that doesn't exist; an admin adds it under Value lists."
+  error AssetNeeded conflict en "The checklist is about an asset: choose it."
+  error NoAssetAsked conflict en "The checklist isn't about an asset."
+  error AssetOfOtherType invalid en "The checklist is about assets of another type."
+  error AssetNotInUse conflict en "The asset is no longer used."
+  error AssetFieldMissing conflict en "The checklist shows a field the asset type doesn't have; an admin corrects it in the checklist's text."
+  error AssetFieldKind conflict en "An answer doesn't fit the field it updates; an admin corrects it in the checklist's text."
   error ReferenceInvalid invalid en "This reference doesn't look as the checklist says."
   error NoteRequired invalid en "The answer is a deviation: say what happened in a note."
   error ReasonRequired invalid en "The answer was saved already: say why it changes."
@@ -133,6 +155,7 @@ command StartRun creates Run {
   // the published definition with the values of its lists, as the run keeps it
   let withValues = withLists(Checklist.definition, ValueLists.source)
   guard isPublished: Checklist.state == Published raises ChecklistNotPublished
+  guard noAsset: not asksForAsset(Checklist.definition) raises AssetNeeded
   guard listsKnown: listsKnown(Checklist.definition, ValueLists.source) raises ListMissing
   guard referenceFits: referenceFits(withValues, input.reference) raises ReferenceInvalid at reference
   emits Started {
@@ -153,12 +176,50 @@ command StartTestRun creates Run {
   reads ValueLists
   let withValues = withLists(Checklist.candidateDefinition, ValueLists.source)
   guard inTest: Checklist.inTest raises NoVersionInTest
+  guard noAsset: not asksForAsset(Checklist.candidateDefinition) raises AssetNeeded
   guard listsKnown: listsKnown(Checklist.candidateDefinition, ValueLists.source) raises ListMissing
   guard referenceFits: referenceFits(withValues, input.reference) raises ReferenceInvalid at reference
   emits Started {
     checklist <- input.checklist  title <- Checklist.title  customer <- Checklist.customer  checklistVersion <- Checklist.lastVersion
     definition <- withValues  reference <- input.reference  performedBy <- input.performedBy
     startedBy <- currentUser  startedAt <- now  test <- true
+  }
+}
+
+/// Starts a checklist that is about an asset (`Asset is Trailer`), for one of them: a real run, or a test run of the version in
+/// test. The run keeps what is known about the asset now, so the worker sees it and the report says the same later.
+command StartRunOnAsset creates Run {
+  checklist: Checklist
+  asset: Asset
+  /// The asset's type, as the caller read it: a command reads only what its input names.
+  assetType: AssetType
+  reference: Reference
+  performedBy: PersonName
+  test: Bool = false
+  label en "Start checklist"
+  route POST "/api/runs/on-asset"
+  reads Checklist at input.checklist
+  reads Asset at input.asset
+  reads AssetType at input.assetType
+  reads ValueLists
+  let base = if input.test then Checklist.candidateDefinition else Checklist.definition
+  let withValues = withLists(base, ValueLists.source)
+  let withAsset = withAsset(withValues, AssetType.fields, Asset.values, Asset.damages)
+  guard isPublished: input.test or Checklist.state == Published raises ChecklistNotPublished
+  guard inTest: not input.test or Checklist.inTest raises NoVersionInTest
+  guard asked: asksForAsset(base) raises NoAssetAsked
+  guard itsType: Asset.type == input.assetType raises AssetOfOtherType at asset
+  guard rightType: isAbout(base, AssetType.name) raises AssetOfOtherType at asset
+  guard assetInUse: Asset.state == InUse raises AssetNotInUse
+  guard fieldsKnown: showsFieldsOf(base, AssetType.fields) raises AssetFieldMissing
+  guard updatesFit: updatesFit(base, AssetType.fields) raises AssetFieldKind
+  guard listsKnown: listsKnown(base, ValueLists.source) raises ListMissing
+  guard referenceFits: referenceFits(withValues, input.reference) raises ReferenceInvalid at reference
+  emits Started {
+    checklist <- input.checklist  title <- Checklist.title  customer <- Checklist.customer
+    checklistVersion <- if input.test then Checklist.lastVersion else Checklist.currentVersion
+    definition <- withAsset  reference <- input.reference  performedBy <- input.performedBy
+    startedBy <- currentUser  startedAt <- now  test <- input.test  asset <- input.asset  assetNumber <- Asset.number
   }
 }
 
@@ -198,8 +259,16 @@ command ClearAnswer on Run {
 command CompleteRun on Run {
   label en "Complete"
   transitions InProgress -> Completed
+  let found = foundOut(definition, answers)
+  let damages = damagesFound(definition, answers, photos)
   guard complete: isComplete(definition, answers, photos, startedAt) raises Incomplete
   emits Completed { completedAt <- now  completedBy <- currentUser }
+  emits AssetUpdated when not test and asset != null and count(found) > 0 {
+    asset <- asset  run <- id  reference <- reference  assetValues <- found  at <- now  by <- currentUser
+  }
+  emits DamagesReported when not test and asset != null and count(damages) > 0 {
+    asset <- asset  run <- id  reference <- reference  found <- damages  at <- now  by <- currentUser
+  }
   emits TestCompleted when test {
     checklist <- checklist  run <- id  version <- checklistVersion  reference <- reference  performedBy <- performedBy
     testers <- testersOf(trail, currentUser)  deviations <- deviations  completedAt <- now
@@ -218,6 +287,21 @@ rule testersOf(trail: List<TrailEntry>, completedBy: User) -> List<User> impleme
 /// Whether the delivery's reference looks as the checklist says (Reference is like "LS-99999"); any does when it says nothing
 /// (ChecklistAnswers).
 rule referenceFits(definition: Text, reference: Reference) -> Bool implemented in code
+/// Whether the checklist is about an asset (`Asset is Trailer`, AssetUse).
+rule asksForAsset(definition: Text) -> Bool implemented in code
+/// Whether it is about assets of the type with this name; case is ignored.
+rule isAbout(definition: Text, type: AssetTypeName) -> Bool implemented in code
+/// Whether the type has every field the checklist shows or updates.
+rule showsFieldsOf(definition: Text, fields: List<AssetField>) -> Bool implemented in code
+/// Whether each answer that updates a field is of the field's kind: a number for a number, a choice for a choice.
+rule updatesFit(definition: Text, fields: List<AssetField>) -> Bool implemented in code
+/// What the answers say about the asset: the value of each field the checklist updates, without the questions that don't show or
+/// have no answer.
+rule foundOut(definition: Text, answers: List<Answer>) -> List<FieldValue> implemented in code
+/// What the answers say about the asset's damages: new ones, and known ones that got worse or are repaired.
+rule damagesFound(definition: Text, answers: List<Answer>, photos: List<PhotoOf>) -> List<DamageFound> implemented in code
+/// The definition with what is known about the asset copied in, as the run keeps it.
+rule withAsset(definition: Text, fields: List<AssetField>, values: List<FieldValue>, damages: List<Damage>) -> Text implemented in code
 /// Whether every value list the checklist names exists (ValueListsText).
 rule listsKnown(definition: Text, lists: ValueListsSource) -> Bool implemented in code
 /// The definition with the values of the lists it names copied in, as the run keeps it (ValueListsText).
@@ -239,11 +323,11 @@ rule overwrites(definition: Text, answers: List<Answer>, item: ItemKey, value: A
 rule isComplete(definition: Text, answers: List<Answer>, photos: List<PhotoOf>, startedAt: DateTime) -> Bool implemented in code
 
 view RunDetails of Run {
-  shows title, test, customer, checklist, checklistVersion, reference, performedBy, startedBy, startedAt, completedAt, completedBy, cancelReason, cancelledBy, cancelledAt, answerCount, deviations, state, answers, photos, trail, definition
+  shows title, test, customer, checklist, checklistVersion, reference, asset, assetNumber, assetValues, performedBy, startedBy, startedAt, completedAt, completedBy, cancelReason, cancelledBy, cancelledAt, answerCount, deviations, state, answers, photos, trail, definition
   title reference
 }
 
-list Runs of Run version 2 {
-  columns title sort, test, customer, checklist, checklistVersion, reference sort, performedBy sort, startedAt sort descending default, completedAt, answers, answerCount, deviations, state
-  filter state, customer, checklist, test
+list Runs of Run version 3 {
+  columns title sort, test, customer, checklist, checklistVersion, reference sort, asset, assetNumber, performedBy sort, startedAt sort descending default, completedAt, answers, answerCount, deviations, state
+  filter state, customer, checklist, test, asset
 }

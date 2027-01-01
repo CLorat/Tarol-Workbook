@@ -117,6 +117,16 @@ public static partial class ChecklistParser
     [GeneratedRegex(@"^reference\s+is\s+(?<spec>.+)$", RegexOptions.IgnoreCase)]
     private static partial Regex ReferenceLine();
 
+    // without a colon: "Asset is clean: yes / no" stays a question
+    [GeneratedRegex(@"^asset\s+is\s+(?<spec>[^:]+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex AssetLine();
+
+    [GeneratedRegex(@"^(?<type>[^,]+?)\s*(?:,\s*show\s+(?<show>.+))?$", RegexOptions.IgnoreCase)]
+    private static partial Regex AssetText();
+
+    [GeneratedRegex(@"\s+/\s+")]
+    private static partial Regex SpacedSlash();
+
     [GeneratedRegex(@"^(?<label>.+?)\s*:\s*(?<measure>(?:count|sum|average|lowest|min|highest|max|total|shortest|longest|time)\s.+)$", RegexOptions.IgnoreCase)]
     private static partial Regex SummaryText();
 
@@ -161,6 +171,9 @@ public static partial class ChecklistParser
         private readonly List<Node> blocks = [];
         private SectionBuilder? section;
         private ItemBuilder? reference;
+        private AssetUse? asset;
+        private readonly List<ItemBuilder> damages = [];
+        private int assetLine;
         // the summary's lines as written, resolved once the whole checklist is read; the block's line and indentation while in it
         private readonly List<(string Text, int Line)> summary = [];
         private int? summaryLine;
@@ -238,6 +251,12 @@ public static partial class ChecklistParser
                     continue;
                 }
 
+                if (AssetLine().Match(line) is { Success: true } assetText)
+                {
+                    StartAsset(assetText.Groups["spec"].Value.Trim(), indent, parent, number);
+                    continue;
+                }
+
                 if (parent is { Question: not null })
                 {
                     Error(number, "A line indented below a question starts with If …: (questions for some answers) or > (a note).");
@@ -247,6 +266,13 @@ public static partial class ChecklistParser
                 if (item is null)
                     continue;
                 Place(parent, item);
+                if (item.Kind == ItemKind.Damages)
+                {
+                    // no answer of its own, so nothing looks at it; its note goes to the questions in its place
+                    damages.Add(item);
+                    stack.Add(new Node(indent, number) { Question = item, Scope = item.Scope });
+                    continue;
+                }
                 questions.Add(item);
                 stack.Add(new Node(indent, number) { Question = item, Scope = item.Scope });
             }
@@ -255,6 +281,8 @@ public static partial class ChecklistParser
                 Error(1, "A checklist needs at least one question: Delivery note number: text.");
             Splits();
             SameAs();
+            Updates();
+            Damages();
             var measured = Measures();
             // unique across runs: in a For each, the pallets of the run differ too
             foreach (var across in questions.Where(q => q.AcrossRuns && q.Scope.Count > 0))
@@ -271,7 +299,7 @@ public static partial class ChecklistParser
             var ordered = diagnostics.OrderBy(d => d.Line).ToList();
             var definition = ordered.Count == 0
                 ? new ChecklistDefinition(sections.Select(s => new Section(s.Title, s.Text, s.Items.Select(b => b.Build()).ToList(), s.When)).ToList(),
-                    reference?.Build(), measured.Count > 0 ? measured : null)
+                    reference?.Build(), measured.Count > 0 ? measured : null, asset)
                 : null;
             return new ParseResult(definition, ordered, count);
         }
@@ -424,13 +452,43 @@ public static partial class ChecklistParser
             var first = spec.Split([' ', ','], 2)[0].ToLowerInvariant();
             if (!Spec(builder, first is "text" or "scan" ? spec : "text, " + spec, line))
                 return;
-            if (builder.Kind is not (ItemKind.Text or ItemKind.Scan) || builder.Optional || builder.Unique || builder.Split is not null
+            if (builder.Kind is not (ItemKind.Text or ItemKind.Scan) || builder.Optional || builder.Unique || builder.Split is not null || builder.Updates is not null
                 || builder.SameAsName is not null || builder.Key != "reference" || builder.Format is { Expected: true })
             {
                 Error(line, "The reference takes what a text takes: like, pattern, a length (text 6..12), check …, digits, capitals; it is refused otherwise, so nothing is only expected.");
                 return;
             }
             reference = builder;
+        }
+
+        // Asset is Trailer, show Mileage / Remarks: what the checklist is about, once, not indented. Whether there is such a type
+        // with these fields is known when a run starts: an admin changes them in the app
+        private void StartAsset(string spec, int indent, Node? parent, int line)
+        {
+            if (indent > 0 || parent is not null)
+            {
+                Error(line, "Asset is …: stands on its own line, not indented: Asset is Trailer.");
+                return;
+            }
+            if (asset is not null)
+            {
+                Error(line, $"The asset is named once already, on line {assetLine}: a checklist is about one.");
+                return;
+            }
+            var match = AssetText().Match(spec);
+            var show = match.Groups["show"] is { Success: true } named ? SpacedSlash().Split(named.Value.Trim()) : null;
+            if (!match.Success || show?.Any(s => s.Length == 0 || s.Contains(',', StringComparison.Ordinal)) == true)
+            {
+                Error(line, "Say the asset's type, and after show the fields the worker sees: Asset is Trailer, or Asset is Trailer, show Mileage / Remarks. (A question about it takes a colon: Asset is clean: yes / no.)");
+                return;
+            }
+            if (show is not null && show.GroupBy(s => s, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            {
+                Error(line, $"The field {twice.Key} is there twice.");
+                return;
+            }
+            asset = new AssetUse(match.Groups["type"].Value.Trim(), show);
+            assetLine = line;
         }
 
         // > a note: below a heading the section's text, indented below a question its hint
@@ -839,6 +897,16 @@ public static partial class ChecklistParser
                     }
                     continue;
                 }
+                if (lower == "updates" || lower.StartsWith("updates ", StringComparison.Ordinal))
+                {
+                    if (part.Length < 9 || item.Updates is not null)
+                    {
+                        Error(line, "Say which field of the asset the answer updates, one per question: updates Mileage.");
+                        return false;
+                    }
+                    item.Updates = part[8..].Trim();
+                    continue;
+                }
                 if (lower.StartsWith("check ", StringComparison.Ordinal))
                 {
                     var name = lower[6..].Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
@@ -936,6 +1004,16 @@ public static partial class ChecklistParser
             if (item.SameAsName is not null && item.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
             {
                 Error(line, "Only a text, a scan, a number, a count or a date is the same as another answer: SSCC on the paper: text, same as SSCC.");
+                return false;
+            }
+            if (item.Kind == ItemKind.Damages && (parts.Count > 1 && parts.Any(p => !p.StartsWith('#') && !p.Equals("damages", StringComparison.OrdinalIgnoreCase))))
+            {
+                Error(line, "damages takes nothing more: Damage on the trailer: damages.");
+                return false;
+            }
+            if (item.Updates is not null && item.Kind is (ItemKind.Check or ItemKind.ManyOf or ItemKind.Photo))
+            {
+                Error(line, "A tick, photos and many of update no field: updates goes with yes / no, a number, a count, a text, a scan, a date or one of some choices.");
                 return false;
             }
             if (item.List is not null && item.Kind is not (ItemKind.Text or ItemKind.Scan))
@@ -1263,6 +1341,38 @@ public static partial class ChecklistParser
             }
         }
 
+        // Damage: damages: the known ones and new ones, once in a checklist about an asset
+        private void Damages()
+        {
+            foreach (var line in damages)
+            {
+                if (asset is null)
+                    Error(line.Line, "Say whose damages, on a line of its own: Asset is Trailer.");
+                else if (line.Scope.Count > 0)
+                    Error(line.Line, "The damages are asked once, not in a For each: every known damage has its own question already.");
+                else if (!ReferenceEquals(line, damages[0]))
+                    Error(line.Line, $"The damages are asked already, on line {damages[0].Line}.");
+                else if (line.Children.Count > 0)
+                    Error(line.Children[0].Line, "Nothing depends on the damages: they have no answer of their own.");
+            }
+        }
+
+        // updates Mileage: once per field and asked once, so there is one answer to take over. Whether the type has the field is known
+        // when a run starts
+        private void Updates()
+        {
+            var fields = new Dictionary<string, ItemBuilder>(StringComparer.Ordinal);
+            foreach (var question in questions.Where(q => q.Updates is not null))
+            {
+                if (asset is null)
+                    Error(question.Line, $"Say what the checklist is about, on a line of its own, so that \"{question.Label}\" can update it: Asset is Trailer.");
+                else if (question.Scope.Count > 0)
+                    Error(question.Line, $"\"{question.Label}\" is asked once for each {question.Scope[^1].Label}, so it has no single answer to update {question.Updates} with.");
+                else if (!fields.TryAdd(KeyOf(question.Updates!), question))
+                    Error(question.Line, $"{question.Updates} is updated by \"{fields[KeyOf(question.Updates!)].Label}\" already, on line {fields[KeyOf(question.Updates!)].Line}.");
+            }
+        }
+
         // what a GS1 AI's data may answer: a date only a date (or a text), a measure a number, a count a count or a number
         private static bool Fills(Gs1Kind ai, ItemKind question) => question is ItemKind.Text or ItemKind.Scan || ai switch
         {
@@ -1293,6 +1403,12 @@ public static partial class ChecklistParser
                 case "date" when words.Length == 2:
                     item.Kind = ItemKind.Date;
                     return Days(item, words[1], line);
+                case "damages" when words.Length == 1:
+                    item.Kind = ItemKind.Damages;
+                    return true;
+                case "damages":
+                    Error(line, "damages takes nothing more: Damage on the trailer: damages.");
+                    return false;
                 case "photo" or "photos":
                     item.Kind = ItemKind.Photo;
                     return UnitAndRange(item, words.Skip(1).ToList(), line);
@@ -1335,7 +1451,7 @@ public static partial class ChecklistParser
             }
             if (list is null)
             {
-                Error(line, $"\"{part}\" is no kind of answer. Use check, yes / no, number, count, text, scan, photo, date, a / b / c (one of them) or many of a / b / c.");
+                Error(line, $"\"{part}\" is no kind of answer. Use check, yes / no, number, count, text, scan, photo, date, damages, a / b / c (one of them) or many of a / b / c.");
                 return false;
             }
             var options = Slash().Split(list).Select(o => o.Trim()).Where(o => o.Length > 0).ToArray();
@@ -1551,9 +1667,10 @@ public static partial class ChecklistParser
         public string? SameAsName { get; set; }
         public string? SameAs { get; set; }
         public Split? Built { get; set; }
+        public string? Updates { get; set; }
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs, AcrossRuns, List);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs, AcrossRuns, List, Updates);
     }
 }
 

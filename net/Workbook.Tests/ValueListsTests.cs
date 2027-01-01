@@ -169,7 +169,7 @@ public sealed class ValueListsTests
         var answer = new Answer(ItemKey.Create("dock").GetValueOrThrow(), AnswerValue.Create("Dock 9").GetValueOrThrow(),
             Tarol.Options.Option.Some(Note.Create("Dock 2 was blocked").GetValueOrThrow()), true, at, "kim");
         var run = new RunDetails(Guid.Empty, ChecklistTitle.Create("Outbound").GetValueOrThrow(), false, Tarol.Options.Option.None,
-            (Tarol.StronglyTypedId.Id<Checklist>)Guid.Empty, 1, Reference.Create("TO-1").GetValueOrThrow(), PersonName.Create("Kim").GetValueOrThrow(),
+            (Tarol.StronglyTypedId.Id<Checklist>)Guid.Empty, 1, Reference.Create("TO-1").GetValueOrThrow(), Tarol.Options.Option.None, Tarol.Options.Option.None, [], PersonName.Create("Kim").GetValueOrThrow(),
             "kim", at, Tarol.Options.Option.None, Tarol.Options.Option.None, Tarol.Options.Option.None, Tarol.Options.Option.None, Tarol.Options.Option.None,
             1, 1, RunState.InProgress, [answer], [], [], definition.ToJson());
 

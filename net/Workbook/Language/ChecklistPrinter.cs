@@ -17,6 +17,8 @@ public static class ChecklistPrinter
         var writer = new Writer(definition);
         if (definition.Reference is { } reference)
             writer.StartReference(reference);
+        if (definition.Asset is { } asset)
+            writer.Asset(asset);
         foreach (var section in definition.Sections)
             writer.Section(section);
         if (definition.Summary is { } summary)
@@ -37,6 +39,9 @@ public static class ChecklistPrinter
             var spec = Spec(reference);
             Line(0, "Reference is " + (spec.StartsWith("text, ", StringComparison.Ordinal) ? spec[6..] : spec));
         }
+
+        public void Asset(AssetUse asset) =>
+            Line(0, $"Asset is {asset.Type}" + (asset.Show is { } show ? ", show " + string.Join(" / ", show) : ""));
 
         public void Summary(IReadOnlyList<SummaryLine> lines)
         {
@@ -147,6 +152,9 @@ public static class ChecklistPrinter
                     if (item.Label.Contains(':', StringComparison.Ordinal) || item.Optional || item.Key != ChecklistParser.KeyOf(item.Label))
                         parts.Add("check");
                     break;
+                case ItemKind.Damages:
+                    parts.Add("damages");
+                    break;
                 case ItemKind.YesNo:
                     parts.Add("yes / no");
                     break;
@@ -197,6 +205,8 @@ public static class ChecklistPrinter
             if (item.SameAs is { } same)
                 parts.Add("same as " + (definition.Find(same) is { } target
                     && definition.AllItems().Count(i => i.Label.Equals(target.Label, StringComparison.OrdinalIgnoreCase)) == 1 ? target.Label : same));
+            if (item.Updates is { } field)
+                parts.Add("updates " + field);
             if (item.AcrossRuns)
                 parts.Add("unique across runs");
             else if (item.Unique)

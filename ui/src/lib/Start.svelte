@@ -2,13 +2,17 @@
   @component
   The worker's start page on a phone: the checklists they have started and not completed, then the published checklists
   to choose from (found by title or customer), and those with a version in test, for a test run (W-45). Choosing one asks for the delivery's reference and the worker's name (this
-  phone remembers the name) and starts it.
+  phone remembers the name) and starts it. A checklist about an asset (`Asset is Trailer`, W-50) also asks which one.
 -->
 <script lang="ts">
     import { Button, getMessages, ScanInput, Spinner, TextField } from '@clorat/tarol-design';
-    import { action, list, query } from '@clorat/tarol-svelte';
+    import { action, all, list, query } from '@clorat/tarol-svelte';
     import {
         requests,
+        type AssetId,
+        type AssetsRow,
+        type AssetTypeId,
+        type AssetTypesRow,
         type ChecklistDetails,
         type ChecklistId,
         type ChecklistsRow,
@@ -34,7 +38,7 @@
     let chosen = $state<ChecklistsRow | null>(null);
     // whether what is started tries out the version in test
     let testing = $state(false);
-    const starting = $derived(testing ? startTest : start);
+    const startOnAsset = action(requests.startRunOnAsset);
     let reference = $state('');
     let performedBy = $state(readName());
     let wrong = $state<string | null>(null);
@@ -43,11 +47,33 @@
     const details = query<ChecklistDetails>(() =>
         chosen ? requests.checklistDetails({ checklist: chosen.id as ChecklistId }) : null,
     );
-    const wanted = $derived.by(() => {
-        const source = testing ? details.value?.candidateDefinition : details.value?.definition;
-        const reference = source ? parseDefinition(source).reference : undefined;
-        return reference ? withValues(reference, named) : undefined;
+    const definition = $derived.by(() => {
+        // the answer may still be the checklist's chosen before
+        if (!chosen || details.value?.id !== chosen.id) return undefined;
+        const source = testing ? details.value.candidateDefinition : details.value.definition;
+        return source ? parseDefinition(source) : undefined;
     });
+    const wanted = $derived(definition?.reference ? withValues(definition.reference, named) : undefined);
+
+    // the asset it is about: every one of the type that is in use, as a scanned number must be found
+    const use = $derived(definition?.asset);
+    const starting = $derived(use ? startOnAsset : testing ? startTest : start);
+    const types = list<AssetTypesRow>(() => (use ? requests.assetTypes({ limit: 200 }) : null));
+    const assetType = $derived.by(() => {
+        const same = types.items.filter((x) => x.name.toLowerCase() === use?.type.toLowerCase());
+        return same.find((x) => x.state === 'Active') ?? same[0];
+    });
+    const assets = all<AssetsRow>(() =>
+        assetType ? requests.assets({ type: assetType.id, state: 'InUse', limit: 200 }) : null,
+    );
+    const mostOffered = 6;
+    let assetNumber = $state('');
+    const typed = $derived(assetNumber.trim().toLowerCase());
+    const asset = $derived(assets.items.find((a) => a.number.toLowerCase() === typed));
+    const offeredAssets = $derived(assets.items.filter((a) => a.number.toLowerCase().includes(typed)));
+    const openOnAsset = list<RunsRow>(() =>
+        asset ? requests.runs({ asset: asset.id, state: 'InProgress', limit: 1 }) : null,
+    );
     const rules = $derived(wanted ? textRules(wanted) : []);
     // the reference as it is sent: in capitals when the checklist says so
     const sent = $derived(wanted?.capitals ? reference.trim().toUpperCase() : reference.trim());
@@ -77,15 +103,17 @@
         chosen = row;
         testing = test;
         reference = '';
+        assetNumber = '';
         wrong = null;
         start.reset();
         startTest.reset();
+        startOnAsset.reset();
         scrollTo({ top: 0 });
     }
 
     async function go(event: SubmitEvent): Promise<void> {
         event.preventDefault();
-        if (!chosen) return;
+        if (!chosen || !definition) return;
         wrong = null;
         if (wanted && !fits(wanted, sent)) {
             const found = problems(wanted, sent);
@@ -96,11 +124,16 @@
                   : t('run.invalidText', { rules: rules.join(', ') });
             return;
         }
-        const result = await starting.run({
-            checklist: chosen.id as ChecklistId,
-            reference: sent,
-            performedBy: performedBy.trim(),
-        });
+        const input = { checklist: chosen.id as ChecklistId, reference: sent, performedBy: performedBy.trim() };
+        let result;
+        if (!use) result = await (testing ? startTest : start).run(input);
+        else if (asset)
+            result = await startOnAsset.run({
+                ...input,
+                asset: asset.id as AssetId,
+                assetType: asset.type as AssetTypeId,
+                test: testing,
+            });
         if (result?.ok) {
             try {
                 localStorage.setItem(nameKey, performedBy.trim());
@@ -136,6 +169,50 @@
                 autocomplete="off"
                 onscan={(code) => (reference = code.trim())}
             />
+            {#if use}
+                {#if types.ready && !assetType}
+                    <p class="error" role="alert">{t('start.assetNoType', { type: use.type })}</p>
+                {:else}
+                    <ScanInput
+                        id="start-asset"
+                        label={t('start.asset', { type: use.type })}
+                        hint={asset ? undefined : t('start.assetHint')}
+                        error={assets.ready && typed && offeredAssets.length === 0
+                            ? t('start.assetNone', { type: use.type })
+                            : undefined}
+                        bind:value={assetNumber}
+                        required
+                        autocomplete="off"
+                        onscan={(code) => (assetNumber = code.trim())}
+                    />
+                    {#if assets.violation}
+                        <p class="error" role="alert">
+                            {t(assets.violation.kind === 'error' ? assets.violation.code : 'Unexpected')}
+                        </p>
+                    {:else if assetType && !assets.ready}
+                        <p><Spinner /> {t('app.loading')}</p>
+                    {/if}
+                    {#if asset}
+                        {@const other = openOnAsset.items[0]}
+                        {#if other}
+                            <p class="warning" role="status">
+                                {t('start.assetOpen', { title: other.title, who: other.performedBy })}
+                            </p>
+                        {/if}
+                    {:else if offeredAssets.length > 0}
+                        <div class="offered" role="group" aria-label={use.type}>
+                            {#each offeredAssets.slice(0, mostOffered) as a (a.id)}
+                                <Button variant="secondary" onclick={() => (assetNumber = a.number)}>{a.number}</Button>
+                            {/each}
+                        </div>
+                        {#if offeredAssets.length > mostOffered}
+                            <p class="meta">
+                                {t('start.assetMore', { count: offeredAssets.length - mostOffered })}
+                            </p>
+                        {/if}
+                    {/if}
+                {/if}
+            {/if}
             <TextField
                 label={t('start.performedBy')}
                 hint={person ? t('start.performedBySignedIn') : t('start.performedByHint')}
@@ -151,7 +228,11 @@
                 </p>
             {/if}
             <div class="buttons">
-                <Button type="submit" loading={starting.pending} disabled={!reference.trim() || !performedBy.trim()}>
+                <Button
+                    type="submit"
+                    loading={starting.pending}
+                    disabled={!definition || !reference.trim() || !performedBy.trim() || (use && !asset)}
+                >
                     {t(testing ? 'start.goTest' : 'start.go')}
                 </Button>
                 <Button variant="ghost" onclick={() => (chosen = null)}>{t('start.cancel')}</Button>
@@ -167,7 +248,7 @@
                         <a class="card row" href={`#/runs/${run.id}/fill`}>
                             <span class="title">
                                 {#if run.test}<span class="test">{t('run.test')}</span>{/if}
-                                {run.reference} · {run.title}
+                                {run.reference}{run.assetNumber ? ` · ${run.assetNumber}` : ''} · {run.title}
                             </span>
                             <span class="meta">
                                 {run.performedBy} · {t('start.answered', { count: run.answerCount })}
@@ -311,6 +392,17 @@
     .buttons {
         display: flex;
         gap: 0.5rem;
+    }
+    .offered {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .warning {
+        margin: 0;
+        padding: 0.5rem 0.75rem;
+        border-radius: 6px;
+        background: var(--wb-warning-tint);
     }
     .error {
         color: var(--t-color-danger);

@@ -1,5 +1,5 @@
 import { normalizeDate, readCode, type ReadError, type Split } from './codes';
-import type { Measure } from './api';
+import type { FieldKind, FieldValue, Measure } from './api';
 // A published checklist as the runner reads it (the run's `definition`, JSON the server's parser wrote) and what answers
 // mean for it: the same rules as the server's ChecklistAnswers (net/Workbook/Language), so the phone shows what the server
 // will decide. The server decides: it refuses an answer that doesn't fit and a run that isn't complete.
@@ -16,7 +16,9 @@ export type ItemKind =
     | 'OneOf'
     | 'ManyOf'
     | 'Group'
-    | 'Repeat';
+    | 'Repeat'
+    /** The asset's damages (W-52); a run has the questions in its place (DamageQuestions). */
+    | 'Damages';
 
 /**
  * When an item shows: the answer it looks at (its parent's, or `of`'s) is one of `values`, in the range, or a deviation;
@@ -72,6 +74,10 @@ export interface Item {
     acrossRuns?: boolean;
     /** The value list the answers come from (`from Carriers`), or are expected to (W-27); a run has its values copied in. */
     list?: ValueList;
+    /** The field of the asset its answer updates when the checklist is completed (`updates Mileage`, W-51). */
+    updates?: string;
+    /** In a run: the known damage it asks about, with its photos (RunPhoto). */
+    damage?: { number: number; photos: string[] };
 }
 
 /** A text's format: masks (`like "AA-9999"`) or a pattern, whole and case ignored. */
@@ -96,6 +102,57 @@ export interface Definition {
     reference?: Item;
     /** What the report calculates at its top (`Summary:`, W-44); the server calculates it (the operation SummarizeRun). */
     summary?: SummaryLine[];
+    /** The asset it is about (`Asset is Trailer`, W-50). */
+    asset?: AssetUse;
+}
+
+/** That a checklist is about an asset: its type's name, the fields it names (none: all that are filled in), and in a run what
+ *  was known when it started (AssetUse). */
+export interface AssetUse {
+    type: string;
+    show?: string[];
+    known?: KnownValue[];
+    /** In a run: the fields its answers update when it is completed (W-51). */
+    updates?: FieldUpdate[];
+}
+
+/** An answer that updates a field of the asset: the question's key, and the field as it was when the run started. */
+export interface FieldUpdate {
+    item: string;
+    field: string;
+    label: string;
+    kind: FieldKind;
+    unit?: string;
+}
+
+/** What a completed checklist changed on the asset (AssetUse.Changed). */
+export function changedOn(asset: AssetUse, values: readonly FieldValue[]): KnownValue[] {
+    return values.flatMap((v): KnownValue[] => {
+        const update = asset.updates?.find((u) => u.field === v.field);
+        const content = v.text ?? v.number ?? v.date ?? (v.flag === null ? null : v.flag ? 'yes' : 'no');
+        if (!update || content === null) return [];
+        const known = { label: update.label, kind: update.kind, value: String(content) };
+        return [update.unit === undefined ? known : { ...known, unit: update.unit }];
+    });
+}
+
+/** One thing known about the asset at the start; without a value it was not filled in. */
+export interface KnownValue {
+    label: string;
+    kind: FieldKind;
+    value?: string;
+    unit?: string;
+}
+
+/** A known value as the PDF writes it too (KnownValue.Shown): `120,500 km`, `Yes`, `not filled in`. */
+export function knownText(known: KnownValue, words: { yes: string; no: string; empty: string }): string {
+    if (known.value === undefined) return words.empty;
+    if (known.kind === 'YesNo') return known.value === 'yes' ? words.yes : words.no;
+    if (known.kind !== 'WholeNumber' && known.kind !== 'DecimalNumber') return known.value;
+    // grouped as text: a number would lose digits
+    const [whole = '', decimals] = known.value.split('.');
+    const number = whole.replace(/\B(?=(\d{3})+$)/g, ',') + (decimals ? `.${decimals}` : '');
+    return known.unit ? `${number} ${known.unit}` : number;
 }
 
 /** A line of the summary: `Total weight: sum of Weight`; `of` and `to` are keys. */
@@ -181,7 +238,9 @@ export function allItems(definition: Definition): Item[] {
 
 /** Whether a worker answers it: every kind but a group (a repeat answers with its number of rows). */
 export function answered(item: Item): boolean {
-    return item.kind !== 'Group' && (item.kind !== 'Repeat' || item.repeat?.source === 'Rows');
+    return (
+        item.kind !== 'Group' && item.kind !== 'Damages' && (item.kind !== 'Repeat' || item.repeat?.source === 'Rows')
+    );
 }
 
 /** The most instances a repeat has: a larger count or more rows ask no more. */
@@ -398,6 +457,7 @@ export function fits(item: Item, value: string): boolean {
             return rows !== null && rows <= BigInt(maxInstances);
         }
         case 'Group':
+        case 'Damages':
         case 'Photo':
             return false;
         case 'Text':
