@@ -158,6 +158,46 @@
         }
       ]
     },
+    "Workbook/asset.damages_noted": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "damages",
+          "type": "List<Damage>",
+          "pii": false
+        },
+        {
+          "name": "notes",
+          "type": "List<DamageNote>",
+          "pii": false
+        },
+        {
+          "name": "reason",
+          "type": "Reason?",
+          "pii": false
+        },
+        {
+          "name": "at",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User",
+          "pii": false
+        },
+        {
+          "name": "run",
+          "type": "Run?",
+          "pii": false
+        },
+        {
+          "name": "reference",
+          "type": "Reference?",
+          "pii": false
+        }
+      ]
+    },
     "Workbook/asset.filled": {
       "version": 2,
       "fields": [
@@ -626,6 +666,41 @@
         }
       ]
     },
+    "Workbook/run.damages_reported": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "asset",
+          "type": "Asset",
+          "pii": false
+        },
+        {
+          "name": "run",
+          "type": "Run",
+          "pii": false
+        },
+        {
+          "name": "reference",
+          "type": "Reference",
+          "pii": false
+        },
+        {
+          "name": "found",
+          "type": "List<DamageFound>",
+          "pii": false
+        },
+        {
+          "name": "at",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User",
+          "pii": false
+        }
+      ]
+    },
     "Workbook/run.photo_forgotten": {
       "version": 2,
       "fields": [
@@ -912,7 +987,7 @@
   },
   "lists": {
     "Workbook/Assets": {
-      "version": 1,
+      "version": 2,
       "columns": [
         {
           "name": "number",
@@ -929,6 +1004,18 @@
           "type": "List<FieldValue>",
           "pii": false,
           "column": "json"
+        },
+        {
+          "name": "damages",
+          "type": "List<Damage>",
+          "pii": false,
+          "column": "json"
+        },
+        {
+          "name": "openDamages",
+          "type": "Int",
+          "pii": false,
+          "derived": "count(damages, d => not d.repaired)"
         },
         {
           "name": "state",

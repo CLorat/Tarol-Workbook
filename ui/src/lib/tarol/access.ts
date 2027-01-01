@@ -7,6 +7,9 @@ export const access = {
   addAssetField: {
     admin: "always"
   },
+  addDamage: {
+    admin: "always"
+  },
   addPhoto: {
     worker: "always"
   },
@@ -55,6 +58,9 @@ export const access = {
   copyChecklist: {
     admin: "always"
   },
+  correctDamage: {
+    admin: "always"
+  },
   createChecklist: {
     admin: "always"
   },
@@ -99,6 +105,12 @@ export const access = {
     admin: "always"
   },
   renameChecklist: {
+    admin: "always"
+  },
+  reopenDamage: {
+    admin: "always"
+  },
+  repairDamage: {
     admin: "always"
   },
   restoreAssetField: {

@@ -185,6 +185,8 @@ public sealed class AssetTests
             ("/api/assets", new JsonObject { ["type"] = type, ["number"] = "KS-TR 102" }),
             ($"/api/assets/{asset}/save-asset-values", Save(type, null, Value("status", text: "free"))),
             ($"/api/assets/{asset}/retire-asset", []),
+            ($"/api/assets/{asset}/add-damage", new JsonObject { ["what"] = "Scratch" }),
+            ($"/api/assets/{asset}/repair-damage", new JsonObject { ["damage"] = 1, ["reason"] = null }),
         })
         {
             using var response = await worker.Post(path, body, TestContext.Current.CancellationToken);

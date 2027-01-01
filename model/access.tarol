@@ -7,7 +7,7 @@ role Admin claim "admin" en "Admin" {
   can execute PreviewChecklist, DescribeChecklistLanguage, DraftChecklist, PrintRun, SummarizeRun
   // the check assets: their types with the fields, and what is known about each (W-49)
   can execute DefineAssetType, RenameAssetType, AddAssetField, ChangeAssetField, RetireAssetField, RestoreAssetField, RetireAssetType, ReactivateAssetType
-  can execute AddAsset, ChangeAssetNumber, SaveAssetValues, RetireAsset, ReactivateAsset
+  can execute AddAsset, AddDamage, CorrectDamage, RepairDamage, ReopenDamage, ChangeAssetNumber, SaveAssetValues, RetireAsset, ReactivateAsset
   can read Checklist, Run, RunPhoto, ValueLists, TestPolicy, AssetType, Asset
 }
 

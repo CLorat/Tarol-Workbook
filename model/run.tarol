@@ -83,6 +83,10 @@ aggregate Run {
   event AssetUpdated en "Asset updated" {
     asset: Asset  run: Run  reference: Reference  assetValues: List<FieldValue>  at: DateTime  by: User
   }
+  /// A completed checklist says what it found out about the asset's damages (`damages`, W-52). Never of a test run.
+  event DamagesReported en "Damages reported" {
+    asset: Asset  run: Run  reference: Reference  found: List<DamageFound>  at: DateTime  by: User
+  }
   event Cancelled version 2 en "Cancelled" {
     cancelReason: Reason?  cancelledBy: User?  cancelledAt: DateTime?
     add trail { action <- TrailAction.Cancelled  at <- event.cancelledAt  by <- event.cancelledBy  reason <- event.cancelReason }
@@ -200,7 +204,7 @@ command StartRunOnAsset creates Run {
   reads ValueLists
   let base = if input.test then Checklist.candidateDefinition else Checklist.definition
   let withValues = withLists(base, ValueLists.source)
-  let withAsset = withAsset(withValues, AssetType.fields, Asset.values)
+  let withAsset = withAsset(withValues, AssetType.fields, Asset.values, Asset.damages)
   guard isPublished: input.test or Checklist.state == Published raises ChecklistNotPublished
   guard inTest: not input.test or Checklist.inTest raises NoVersionInTest
   guard asked: asksForAsset(base) raises NoAssetAsked
@@ -256,10 +260,14 @@ command CompleteRun on Run {
   label en "Complete"
   transitions InProgress -> Completed
   let found = foundOut(definition, answers)
+  let damages = damagesFound(definition, answers, photos)
   guard complete: isComplete(definition, answers, photos, startedAt) raises Incomplete
   emits Completed { completedAt <- now  completedBy <- currentUser }
   emits AssetUpdated when not test and asset != null and count(found) > 0 {
     asset <- asset  run <- id  reference <- reference  assetValues <- found  at <- now  by <- currentUser
+  }
+  emits DamagesReported when not test and asset != null and count(damages) > 0 {
+    asset <- asset  run <- id  reference <- reference  found <- damages  at <- now  by <- currentUser
   }
   emits TestCompleted when test {
     checklist <- checklist  run <- id  version <- checklistVersion  reference <- reference  performedBy <- performedBy
@@ -290,8 +298,10 @@ rule updatesFit(definition: Text, fields: List<AssetField>) -> Bool implemented 
 /// What the answers say about the asset: the value of each field the checklist updates, without the questions that don't show or
 /// have no answer.
 rule foundOut(definition: Text, answers: List<Answer>) -> List<FieldValue> implemented in code
+/// What the answers say about the asset's damages: new ones, and known ones that got worse or are repaired.
+rule damagesFound(definition: Text, answers: List<Answer>, photos: List<PhotoOf>) -> List<DamageFound> implemented in code
 /// The definition with what is known about the asset copied in, as the run keeps it.
-rule withAsset(definition: Text, fields: List<AssetField>, values: List<FieldValue>) -> Text implemented in code
+rule withAsset(definition: Text, fields: List<AssetField>, values: List<FieldValue>, damages: List<Damage>) -> Text implemented in code
 /// Whether every value list the checklist names exists (ValueListsText).
 rule listsKnown(definition: Text, lists: ValueListsSource) -> Bool implemented in code
 /// The definition with the values of the lists it names copied in, as the run keeps it (ValueListsText).

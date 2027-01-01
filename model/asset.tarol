@@ -173,7 +173,7 @@ record FieldValue {
 }
 
 /// What an entry of an asset's history records.
-enum AssetAction: Added en "Added", NumberChanged en "Number changed", Filled en "Filled in", Retired en "Retired", Reactivated en "Used again"
+enum AssetAction: Added en "Added", NumberChanged en "Number changed", Filled en "Filled in", Retired en "Retired", Reactivated en "Used again", DamageFound en "Damage", DamageWorse en "Damage got worse", DamageRepaired en "Damage repaired", DamageReopened en "Damage is back", DamageCorrected en "Damage corrected"
 
 /// One step in an asset's history.
 record AssetChange {
@@ -192,13 +192,43 @@ record AssetChange {
   /// The completed checklist it comes from, and its reference (W-51).
   run: Run?
   reference: Reference?
+  /// The damage it is about; its description is the text.
+  damage: Int?
 }
+
+value DamageText: Text (length 1..2000) en "Where and what"
+
+/// A damage of an asset (W-52): it stays, with its number, also when it is repaired.
+record Damage {
+  number: Int
+  what: Text
+  since: DateTime
+  /// The checklist that found it, none when an admin noted it.
+  run: Run?
+  reference: Reference?
+  photos: List<RunPhoto>
+  repaired: Bool
+}
+
+/// What a completed checklist says about a damage.
+enum DamageFinding: New, Worse, Repaired
+
+/// One finding: a new damage with its description and photos, or a known one that got worse (and how) or is repaired.
+record DamageFound { finding: DamageFinding  damage: Int?  what: Text?  photos: List<RunPhoto> }
+
+/// What a change did to a damage, for the history.
+record DamageNote { action: AssetAction  damage: Int  what: Text }
+
+/// The damages as a change leaves them, and what it did.
+record DamagesRead { damages: List<Damage>  notes: List<DamageNote> }
 
 /// One thing the warehouse checks again and again, such as a trailer, with what is known about it now and how it came to that.
 aggregate Asset {
   type: AssetType en "Type"
   number: AssetNumber
   values: List<FieldValue> en "Values"
+  damages: List<Damage> en "Damages"
+  derived openDamages: Int = count(damages, d => not d.repaired)
   history: List<AssetChange> en "History"
   states en "Status" InUse initial en "In use", Retired en "No longer used"
   frozen in Retired raises AssetRetired
@@ -222,6 +252,14 @@ aggregate Asset {
     }
     upcast from 1 { run <- null  reference <- null }
   }
+  /// The damages as they are after it, and what it did to each, one history entry per damage (W-52).
+  event DamagesNoted en "Damages noted" {
+    damages: List<Damage>  notes: List<DamageNote>  reason: Reason?  at: DateTime  by: User  run: Run?  reference: Reference?
+    add history for each n in event.notes {
+      action <- n.action  at <- event.at  by <- event.by  text <- n.what  damage <- n.damage  reason <- event.reason  run <- event.run
+      reference <- event.reference
+    }
+  }
   event Retired en "Retired" {
     at: DateTime  by: User
     add history { action <- AssetAction.Retired  at <- event.at  by <- event.by }
@@ -244,6 +282,7 @@ aggregate Asset {
   error NotWhole invalid en "A whole number, without decimals."
   error TooManyDigits invalid en "A number has at most 15 digits."
   error OutOfLimits invalid en "The number is outside the limits."
+  error NoSuchDamage notFound en "The asset has no such damage."
   error NotAChoice invalid en "This isn't one of the choices."
 }
 
@@ -317,6 +356,66 @@ command TakeOverAnswers on Asset internal unfreezes {
   emits Filled { values <- after.values  changed <- after.changed  at <- input.at  by <- input.by  run <- input.run  reference <- input.reference }
 }
 
+/// What a completed checklist found, laid over the damages that are known (AssetDamages).
+rule damagesAfter(damages: List<Damage>, found: List<DamageFound>, at: DateTime, run: Run, reference: Reference) -> DamagesRead implemented in code
+
+/// A completed checklist notes new damages and what became of known ones, right away as it updates fields; an admin corrects it.
+command TakeOverDamages on Asset internal unfreezes {
+  run: Run
+  reference: Reference
+  found: List<DamageFound>
+  at: DateTime
+  by: User
+  reactsTo Run.DamagesReported {
+    asset <- event.asset  run <- event.run  reference <- event.reference  found <- event.found  at <- event.at  by <- event.by
+  }
+  let after = damagesAfter(damages, input.found, input.at, input.run, input.reference)
+  emits DamagesNoted { damages <- after.damages  notes <- after.notes  at <- input.at  by <- input.by  run <- input.run  reference <- input.reference }
+}
+
+/// The damages with one more, which an admin noted.
+rule withDamage(damages: List<Damage>, what: DamageText, at: DateTime) -> DamagesRead implemented in code
+/// The damages with one described anew.
+rule describedDamage(damages: List<Damage>, number: Int, what: DamageText) -> DamagesRead implemented in code
+/// The damages with one repaired, or back again.
+rule turnedDamage(damages: List<Damage>, number: Int, repaired: Bool) -> DamagesRead implemented in code
+
+command AddDamage on Asset {
+  what: DamageText
+  label en "Add a damage"
+  let after = withDamage(damages, input.what, now)
+  emits DamagesNoted { damages <- after.damages  notes <- after.notes  at <- now  by <- currentUser }
+}
+
+command CorrectDamage on Asset {
+  damage: Int
+  what: DamageText
+  label en "Correct"
+  let after = describedDamage(damages, input.damage, input.what)
+  guard known: any(damages, d => d.number == input.damage) raises NoSuchDamage
+  emits DamagesNoted { damages <- after.damages  notes <- after.notes  at <- now  by <- currentUser }
+}
+
+command RepairDamage on Asset {
+  damage: Int
+  reason: Reason?
+  label en "Repaired"
+  skip when any(damages, d => d.number == input.damage and d.repaired)
+  let after = turnedDamage(damages, input.damage, true)
+  guard known: any(damages, d => d.number == input.damage) raises NoSuchDamage
+  emits DamagesNoted { damages <- after.damages  notes <- after.notes  reason <- input.reason  at <- now  by <- currentUser }
+}
+
+command ReopenDamage on Asset {
+  damage: Int
+  reason: Reason?
+  label en "Not repaired"
+  skip when any(damages, d => d.number == input.damage and not d.repaired)
+  let after = turnedDamage(damages, input.damage, false)
+  guard known: any(damages, d => d.number == input.damage) raises NoSuchDamage
+  emits DamagesNoted { damages <- after.damages  notes <- after.notes  reason <- input.reason  at <- now  by <- currentUser }
+}
+
 command RetireAsset on Asset {
   label en "Retire"
   transitions InUse -> Retired
@@ -330,11 +429,11 @@ command ReactivateAsset on Asset unfreezes {
 }
 
 view AssetDetails of Asset {
-  shows number, type, state, values, history
+  shows number, type, state, values, damages, openDamages, history
   title number
 }
 
-list Assets of Asset {
-  columns number sort default, type, type.name, values, state
+list Assets of Asset version 2 {
+  columns number sort default, type, type.name, values, damages, openDamages, state
   filter type, state
 }

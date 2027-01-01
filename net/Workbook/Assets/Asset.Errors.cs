@@ -37,6 +37,9 @@ public static class AssetErrors
     /// <summary>The number is outside the limits.</summary>
     public const string OutOfLimits = "Asset.OutOfLimits";
 
+    /// <summary>The asset has no such damage.</summary>
+    public const string NoSuchDamage = "Asset.NoSuchDamage";
+
     /// <summary>This isn't one of the choices.</summary>
     public const string NotAChoice = "Asset.NotAChoice";
 }

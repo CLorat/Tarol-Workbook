@@ -654,6 +654,263 @@
             "additionalProperties": false
           },
           {
+            "description": "A completed checklist notes new damages and what became of known ones, right away as it updates fields; an admin corrects it.",
+            "type": "object",
+            "properties": {
+              "TakeOverDamages": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "run": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a Run an earlier step created."
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "found": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "finding": {
+                          "enum": [
+                            "New",
+                            "Worse",
+                            "Repaired"
+                          ]
+                        },
+                        "damage": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "what": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "photos": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The name of a RunPhoto an earlier step created."
+                          }
+                        }
+                      },
+                      "additionalProperties": false,
+                      "required": [
+                        "finding",
+                        "photos"
+                      ]
+                    }
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "by": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "run",
+                  "reference",
+                  "at",
+                  "by"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "TakeOverDamages"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "AddDamage": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "what": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "what"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "AddDamage"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "CorrectDamage": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "damage": {
+                    "type": "integer"
+                  },
+                  "what": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "damage",
+                  "what"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "CorrectDamage"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "RepairDamage": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "damage": {
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "damage"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "RepairDamage"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ReopenDamage": {
+                "type": "object",
+                "properties": {
+                  "asset": {
+                    "description": "The name of a Asset an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "damage": {
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "asset",
+                  "damage"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Asset, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ReopenDamage"
+            ],
+            "additionalProperties": false
+          },
+          {
             "type": "object",
             "properties": {
               "RetireAsset": {

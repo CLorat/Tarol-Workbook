@@ -8,7 +8,7 @@ public partial class Asset
     {
         Type = e.Type;
         Number = e.Number;
-        History = [.. History, new AssetChange(AssetAction.Added, e.At, e.By, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None)];
+        History = [.. History, new AssetChange(AssetAction.Added, e.At, e.By, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None)];
         State = AssetState.InUse;
     }
 
@@ -16,7 +16,7 @@ public partial class Asset
     private void On(NumberChanged e)
     {
         Number = e.Number;
-        History = [.. History, new AssetChange(AssetAction.NumberChanged, e.At, e.By, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, e.Number, Option.None, Option.None)];
+        History = [.. History, new AssetChange(AssetAction.NumberChanged, e.At, e.By, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, e.Number, Option.None, Option.None, Option.None)];
     }
 
     /// <summary>One save: the values as they are after it, and what it changed, one history entry each. One without content was emptied.</summary>
@@ -25,20 +25,28 @@ public partial class Asset
     private void On(Filled e)
     {
         Values = e.Values;
-        History = [.. History, .. e.Changed.Select(c => new AssetChange(AssetAction.Filled, e.At, e.By, c.Field, c.Text, c.Number, c.Date, c.Flag, e.Reason, Option.None, e.Run, e.Reference))];
+        History = [.. History, .. e.Changed.Select(c => new AssetChange(AssetAction.Filled, e.At, e.By, c.Field, c.Text, c.Number, c.Date, c.Flag, e.Reason, Option.None, e.Run, e.Reference, Option.None))];
+    }
+
+    /// <summary>The damages as they are after it, and what it did to each, one history entry per damage (W-52).</summary>
+    public sealed record DamagesNoted(IReadOnlyList<Damage> Damages, IReadOnlyList<DamageNote> Notes, Option<Reason> Reason, DateTimeOffset At, string By, Option<Id<Run>> Run, Option<Reference> Reference) : Event;
+    private void On(DamagesNoted e)
+    {
+        Damages = e.Damages;
+        History = [.. History, .. e.Notes.Select(n => new AssetChange(n.Action, e.At, e.By, Option.None, n.What, Option.None, Option.None, Option.None, e.Reason, Option.None, e.Run, e.Reference, n.Damage))];
     }
 
     public sealed record Retired(DateTimeOffset At, string By) : Event;
     private void On(Retired e)
     {
-        History = [.. History, new AssetChange(AssetAction.Retired, e.At, e.By, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None)];
+        History = [.. History, new AssetChange(AssetAction.Retired, e.At, e.By, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None)];
         State = AssetState.Retired;
     }
 
     public sealed record Reactivated(DateTimeOffset At, string By) : Event;
     private void On(Reactivated e)
     {
-        History = [.. History, new AssetChange(AssetAction.Reactivated, e.At, e.By, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None)];
+        History = [.. History, new AssetChange(AssetAction.Reactivated, e.At, e.By, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None)];
         State = AssetState.InUse;
     }
 }

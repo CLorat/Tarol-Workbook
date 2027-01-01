@@ -200,6 +200,8 @@
         "type",
         "typeName",
         "values",
+        "damages",
+        "openDamages",
         "state"
       ],
       "references": {
@@ -357,6 +359,9 @@
     }
   },
   "hints": {
+    "addDamage": {
+      "what": "multiline"
+    },
     "answerItem": {
       "value": "multiline",
       "note": "multiline",
@@ -368,6 +373,9 @@
     "clearAnswer": {
       "reason": "multiline"
     },
+    "correctDamage": {
+      "what": "multiline"
+    },
     "createChecklist": {
       "description": "multiline"
     },
@@ -375,6 +383,12 @@
       "description": "multiline"
     },
     "removePhoto": {
+      "reason": "multiline"
+    },
+    "reopenDamage": {
+      "reason": "multiline"
+    },
+    "repairDamage": {
       "reason": "multiline"
     },
     "saveAssetValues": {
@@ -409,6 +423,9 @@
       "admin": "always"
     },
     "addAssetField": {
+      "admin": "always"
+    },
+    "addDamage": {
       "admin": "always"
     },
     "addPhoto": {
@@ -459,6 +476,9 @@
     "copyChecklist": {
       "admin": "always"
     },
+    "correctDamage": {
+      "admin": "always"
+    },
     "createChecklist": {
       "admin": "always"
     },
@@ -503,6 +523,12 @@
       "admin": "always"
     },
     "renameChecklist": {
+      "admin": "always"
+    },
+    "reopenDamage": {
+      "admin": "always"
+    },
+    "repairDamage": {
       "admin": "always"
     },
     "restoreAssetField": {

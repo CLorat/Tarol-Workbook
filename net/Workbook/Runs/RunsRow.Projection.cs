@@ -11,6 +11,7 @@ public sealed partial record RunsRow(Guid Id, [Sort] string Title, bool Test, st
     public RunsRow When(Run.Completed e) => this with { CompletedAt = e.CompletedAt.ToNullable(), State = RunState.Completed };
     public RunsRow When(Run.TestCompleted e) => this with { Checklist = e.Checklist.Value, Reference = e.Reference.Value, PerformedBy = e.PerformedBy.Value, CompletedAt = e.CompletedAt };
     public RunsRow When(Run.AssetUpdated e) => this with { Reference = e.Reference.Value, Asset = e.Asset.Value };
+    public RunsRow When(Run.DamagesReported e) => this with { Reference = e.Reference.Value, Asset = e.Asset.Value };
     public RunsRow When(Run.Cancelled e) => this with { State = RunState.Cancelled };
 
     public int AnswerCount => Answers.Count;

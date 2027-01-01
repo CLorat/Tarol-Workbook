@@ -8,6 +8,7 @@ public partial class Asset : AggregateRoot<Asset>
     public Id<AssetType> Type { get; private set; }
     public AssetNumber Number { get; private set; }
     public IReadOnlyList<FieldValue> Values { get; private set; } = [];
+    public IReadOnlyList<Damage> Damages { get; private set; } = [];
     public IReadOnlyList<AssetChange> History { get; private set; } = [];
     public AssetState State { get; private set; }
 
@@ -59,6 +60,46 @@ public partial class Asset : AggregateRoot<Asset>
         return Raise(new Filled(after.Values, after.Changed, Option.None, at, by, run, reference));
     }
 
+    /// <summary>A completed checklist notes new damages and what became of known ones, right away as it updates fields; an admin corrects it.</summary>
+    public Result TakeOverDamages(Id<Run> run, Reference reference, IReadOnlyList<DamageFound> found, DateTimeOffset at, string by)
+    {
+        var after = WorkbookRules.DamagesAfter(Damages, found, at, run, reference);
+        return Raise(new DamagesNoted(after.Damages, after.Notes, Option.None, at, by, run, reference));
+    }
+
+    public Result AddDamage(DamageText what, string actor, DateTimeOffset now)
+    {
+        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
+        var after = WorkbookRules.WithDamage(Damages, what, now);
+        return Raise(new DamagesNoted(after.Damages, after.Notes, Option.None, now, actor, Option.None, Option.None));
+    }
+
+    public Result CorrectDamage(int damage, DamageText what, string actor, DateTimeOffset now)
+    {
+        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
+        var after = WorkbookRules.DescribedDamage(Damages, damage, what);
+        if (!Damages.Any(d => d.Number == damage)) return Error.NotFound(AssetErrors.NoSuchDamage);
+        return Raise(new DamagesNoted(after.Damages, after.Notes, Option.None, now, actor, Option.None, Option.None));
+    }
+
+    public Result RepairDamage(int damage, Option<Reason> reason, string actor, DateTimeOffset now)
+    {
+        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
+        if (Damages.Any(d => d.Number == damage && d.Repaired)) return Result.Success();
+        var after = WorkbookRules.TurnedDamage(Damages, damage, true);
+        if (!Damages.Any(d => d.Number == damage)) return Error.NotFound(AssetErrors.NoSuchDamage);
+        return Raise(new DamagesNoted(after.Damages, after.Notes, reason, now, actor, Option.None, Option.None));
+    }
+
+    public Result ReopenDamage(int damage, Option<Reason> reason, string actor, DateTimeOffset now)
+    {
+        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
+        if (Damages.Any(d => d.Number == damage && !d.Repaired)) return Result.Success();
+        var after = WorkbookRules.TurnedDamage(Damages, damage, false);
+        if (!Damages.Any(d => d.Number == damage)) return Error.NotFound(AssetErrors.NoSuchDamage);
+        return Raise(new DamagesNoted(after.Damages, after.Notes, reason, now, actor, Option.None, Option.None));
+    }
+
     public Result RetireAsset(string actor, DateTimeOffset now)
     {
         if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
@@ -71,4 +112,6 @@ public partial class Asset : AggregateRoot<Asset>
         if (State.RequireTransitionTo(AssetState.InUse).TryGetValue(out Violation? notAllowed)) return notAllowed;
         return Raise(new Reactivated(now, actor));
     }
+
+    public int OpenDamages => Damages.Count(d => !d.Repaired);
 }

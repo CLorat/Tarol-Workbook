@@ -161,6 +161,9 @@ public enum ItemKind
     /// worker adds, its own answer is the number of rows.
     /// </summary>
     Repeat,
+
+    /// <summary>The asset's damages (<c>Damage: damages</c>, W-52): in a run, the questions of <see cref="DamageQuestions"/> stand in its place.</summary>
+    Damages,
 }
 
 /// <summary>What a repeat's instances follow.</summary>
@@ -294,6 +297,7 @@ public sealed record ValueList(
 /// server finds such runs (W-26), the phone warns and asks for a note, the PDF names the run.</param>
 /// <param name="List">For a text or a scan: the value list its answers come from, or are expected to (W-27).</param>
 /// <param name="Updates">The field of the asset its answer updates when the checklist is completed (<c>updates Mileage</c>, W-51).</param>
+/// <param name="Damage">In a run: the known damage it asks about (W-52).</param>
 /// <param name="Unique">
 /// Whether its answer differs in every instance of its repeats (<c>SSCC: text, unique</c>): an answer an earlier instance gave
 /// already is a deviation, which needs a note.
@@ -324,12 +328,18 @@ public sealed record Item(
     string? SameAs = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcrossRuns = false,
     ValueList? List = null,
-    string? Updates = null)
+    string? Updates = null,
+    KnownDamage? Damage = null)
 {
     /// <summary>Whether a worker answers it: every kind but a group (a repeat answers with its number of rows).</summary>
     [JsonIgnore]
-    public bool Answered => Kind != ItemKind.Group && (Kind != ItemKind.Repeat || Repeat?.Source == RepeatSource.Rows);
+    public bool Answered => Kind is not (ItemKind.Group or ItemKind.Damages) && (Kind != ItemKind.Repeat || Repeat?.Source == RepeatSource.Rows);
 }
+
+/// <summary>A damage that was known when the run started.</summary>
+/// <param name="Number">Its number on the asset.</param>
+/// <param name="Photos">Its photos (RunPhoto), which the worker sees with the question.</param>
+public sealed record KnownDamage(int Number, IReadOnlyList<Guid> Photos);
 
 /// <summary>
 /// When an item shows: the answer it looks at (its parent's, or <paramref name="Of"/>'s) is one of <paramref name="Values"/>,

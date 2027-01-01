@@ -7,7 +7,11 @@ public enum FieldKind { FreeText, WholeNumber, DecimalNumber, CalendarDate, YesN
 
 /// <summary>What an entry of an asset's history records.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<AssetAction>))]
-public enum AssetAction { Added, NumberChanged, Filled, Retired, Reactivated }
+public enum AssetAction { Added, NumberChanged, Filled, Retired, Reactivated, DamageFound, DamageWorse, DamageRepaired, DamageReopened, DamageCorrected }
+
+/// <summary>What a completed checklist says about a damage.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<DamageFinding>))]
+public enum DamageFinding { New, Worse, Repaired }
 
 /// <summary>What the first value that can't be saved has wrong; Fits when all can.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ValueProblem>))]
@@ -24,7 +28,19 @@ public sealed partial record AssetField(FieldKey Key, FieldLabel Label, FieldKin
 public sealed partial record FieldValue(FieldKey Field, [Length(1, 2000)] Option<string> Text, Option<decimal> Number, Option<DateOnly> Date, Option<bool> Flag) : IValidatable;
 
 /// <summary>One step in an asset's history.</summary>
-public sealed partial record AssetChange(AssetAction Action, DateTimeOffset At, string By, Option<FieldKey> Field, Option<string> Text, Option<decimal> Number, Option<DateOnly> Date, Option<bool> Flag, Option<Reason> Reason, Option<AssetNumber> Renumbered, Option<Id<Run>> Run, Option<Reference> Reference) : IValidatable;
+public sealed partial record AssetChange(AssetAction Action, DateTimeOffset At, string By, Option<FieldKey> Field, Option<string> Text, Option<decimal> Number, Option<DateOnly> Date, Option<bool> Flag, Option<Reason> Reason, Option<AssetNumber> Renumbered, Option<Id<Run>> Run, Option<Reference> Reference, Option<int> Damage) : IValidatable;
+
+/// <summary>A damage of an asset (W-52): it stays, with its number, also when it is repaired.</summary>
+public sealed partial record Damage(int Number, string What, DateTimeOffset Since, Option<Id<Run>> Run, Option<Reference> Reference, IReadOnlyList<Id<RunPhoto>> Photos, bool Repaired) : IValidatable;
+
+/// <summary>One finding: a new damage with its description and photos, or a known one that got worse (and how) or is repaired.</summary>
+public sealed partial record DamageFound(DamageFinding Finding, Option<int> Damage, Option<string> What, IReadOnlyList<Id<RunPhoto>> Photos) : IValidatable;
+
+/// <summary>What a change did to a damage, for the history.</summary>
+public sealed partial record DamageNote(AssetAction Action, int Damage, string What) : IValidatable;
+
+/// <summary>The damages as a change leaves them, and what it did.</summary>
+public sealed partial record DamagesRead(IReadOnlyList<Damage> Damages, IReadOnlyList<DamageNote> Notes) : IValidatable;
 
 /// <summary>The values as a save leaves them, those it changes (one without content is emptied), and what is wrong with what was sent.</summary>
 public sealed partial record ValuesRead(ValueProblem Problem, IReadOnlyList<FieldValue> Values, IReadOnlyList<FieldValue> Changed) : IValidatable;

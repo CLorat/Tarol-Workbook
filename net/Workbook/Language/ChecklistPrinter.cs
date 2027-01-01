@@ -152,6 +152,9 @@ public static class ChecklistPrinter
                     if (item.Label.Contains(':', StringComparison.Ordinal) || item.Optional || item.Key != ChecklistParser.KeyOf(item.Label))
                         parts.Add("check");
                     break;
+                case ItemKind.Damages:
+                    parts.Add("damages");
+                    break;
                 case ItemKind.YesNo:
                     parts.Add("yes / no");
                     break;

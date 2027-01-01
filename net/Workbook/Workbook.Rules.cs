@@ -13,6 +13,18 @@ public static partial class WorkbookRules
     /// <summary>What is stored with what a completed checklist found out laid over it (AssetFields).</summary>
     public static partial ValuesRead LaidOver(IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> found);
 
+    /// <summary>What a completed checklist found, laid over the damages that are known (AssetDamages).</summary>
+    public static partial DamagesRead DamagesAfter(IReadOnlyList<Damage> damages, IReadOnlyList<DamageFound> found, DateTimeOffset at, Id<Run> run, Reference reference);
+
+    /// <summary>The damages with one more, which an admin noted.</summary>
+    public static partial DamagesRead WithDamage(IReadOnlyList<Damage> damages, DamageText what, DateTimeOffset at);
+
+    /// <summary>The damages with one described anew.</summary>
+    public static partial DamagesRead DescribedDamage(IReadOnlyList<Damage> damages, int number, DamageText what);
+
+    /// <summary>The damages with one repaired, or back again.</summary>
+    public static partial DamagesRead TurnedDamage(IReadOnlyList<Damage> damages, int number, bool repaired);
+
     /// <summary>Reads a draft with the checklist language's parser (ChecklistParser).</summary>
     public static partial ParsedDraft ParseDraft(ChecklistSource draft);
 
@@ -58,8 +70,11 @@ public static partial class WorkbookRules
     /// </summary>
     public static partial IReadOnlyList<FieldValue> FoundOut(string definition, IReadOnlyList<Answer> answers);
 
+    /// <summary>What the answers say about the asset's damages: new ones, and known ones that got worse or are repaired.</summary>
+    public static partial IReadOnlyList<DamageFound> DamagesFound(string definition, IReadOnlyList<Answer> answers, IReadOnlyList<PhotoOf> photos);
+
     /// <summary>The definition with what is known about the asset copied in, as the run keeps it.</summary>
-    public static partial string WithAsset(string definition, IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values);
+    public static partial string WithAsset(string definition, IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values, IReadOnlyList<Damage> damages);
 
     /// <summary>Whether every value list the checklist names exists (ValueListsText).</summary>
     public static partial bool ListsKnown(string definition, ValueListsSource lists);

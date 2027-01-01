@@ -221,6 +221,8 @@ export const reads = {
       "type",
       "typeName",
       "values",
+      "damages",
+      "openDamages",
       "state"
     ],
     references: {
@@ -382,6 +384,9 @@ export const pickers = {
 
 /** Widget hints per command input that the OpenAPI document can't say (`multiline`: a long text; `scan`: typed or scanned). */
 export const hints = {
+  addDamage: {
+    what: "multiline"
+  },
   answerItem: {
     value: "multiline",
     note: "multiline",
@@ -393,6 +398,9 @@ export const hints = {
   clearAnswer: {
     reason: "multiline"
   },
+  correctDamage: {
+    what: "multiline"
+  },
   createChecklist: {
     description: "multiline"
   },
@@ -400,6 +408,12 @@ export const hints = {
     description: "multiline"
   },
   removePhoto: {
+    reason: "multiline"
+  },
+  reopenDamage: {
+    reason: "multiline"
+  },
+  repairDamage: {
     reason: "multiline"
   },
   saveAssetValues: {

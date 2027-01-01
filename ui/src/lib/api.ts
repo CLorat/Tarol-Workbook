@@ -44,6 +44,10 @@ export interface AddAssetField {
   choices: ChoiceText[];
 }
 
+export interface AddDamage {
+  what: DamageText;
+}
+
 export interface AddPhoto {
   run: IdOfRun;
   item: ItemKey;
@@ -69,7 +73,7 @@ export interface AnswerItem {
 
 export type AnswerValue = string;
 
-export type AssetAction = "Added" | "NumberChanged" | "Filled" | "Retired" | "Reactivated";
+export type AssetAction = "Added" | "NumberChanged" | "Filled" | "Retired" | "Reactivated" | "DamageFound" | "DamageWorse" | "DamageRepaired" | "DamageReopened" | "DamageCorrected";
 
 export interface AssetChange {
   action: AssetAction;
@@ -84,6 +88,7 @@ export interface AssetChange {
   renumbered: AssetNumber | null;
   run: IdOfRun | null;
   reference: Reference | null;
+  damage: number | null;
 }
 
 export interface AssetDetails {
@@ -92,6 +97,8 @@ export interface AssetDetails {
   type: IdOfAssetType;
   state: AssetState;
   values: FieldValue[];
+  damages: Damage[];
+  openDamages: number;
   history: AssetChange[];
 }
 
@@ -141,7 +148,9 @@ export interface AssetsRow {
   number: string;
   type: string;
   values: FieldValue[];
+  damages: Damage[];
   state: AssetState;
+  openDamages: number;
   typeName?: string;
 }
 
@@ -261,6 +270,11 @@ export interface CopyChecklist {
   customer: CustomerName | null;
 }
 
+export interface CorrectDamage {
+  damage: number;
+  what: DamageText;
+}
+
 export interface CreateChecklist {
   title: ChecklistTitle;
   customer: CustomerName | null;
@@ -268,6 +282,18 @@ export interface CreateChecklist {
 }
 
 export type CustomerName = string;
+
+export interface Damage {
+  number: number;
+  what: string;
+  since: string;
+  run: IdOfRun | null;
+  reference: Reference | null;
+  photos: IdOfRunPhoto[];
+  repaired: boolean;
+}
+
+export type DamageText = string;
 
 export interface DefineAssetType {
   name: AssetTypeName;
@@ -368,14 +394,20 @@ export interface Item {
   acrossRuns?: boolean;
   list?: ValueList | null;
   updates?: string | null;
+  damage?: KnownDamage | null;
 }
 
 export type ItemKey = string;
 
-export type ItemKind = "Check" | "YesNo" | "Number" | "Count" | "Text" | "Scan" | "Date" | "Photo" | "OneOf" | "ManyOf" | "Group" | "Repeat";
+export type ItemKind = "Check" | "YesNo" | "Number" | "Count" | "Text" | "Scan" | "Date" | "Photo" | "OneOf" | "ManyOf" | "Group" | "Repeat" | "Damages";
 
 /** Any JSON value */
 export type JsonNode = string | number | boolean | object | JsonNode[];
+
+export interface KnownDamage {
+  number: number;
+  photos: string[];
+}
 
 export interface KnownValue {
   label: string;
@@ -439,6 +471,16 @@ export interface RenameAssetType {
 
 export interface RenameChecklist {
   title: ChecklistTitle;
+}
+
+export interface ReopenDamage {
+  damage: number;
+  reason: Reason | null;
+}
+
+export interface RepairDamage {
+  damage: number;
+  reason: Reason | null;
 }
 
 export interface Repeat {
@@ -683,6 +725,12 @@ export type AddAssetFieldCode = "AssetType.AssetTypeNameTaken" | "AssetType.Asse
 /** The input of AddAssetField. */
 export type AddAssetFieldInput = { readonly assetType: AssetTypeId } & AddAssetField;
 
+/** The codes AddDamage answers with, as the backend declares them (x-tarol-errors). */
+export type AddDamageCode = "Asset.AssetNumberTaken" | "Asset.AssetRetired" | "Asset.NotFound" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+
+/** The input of AddDamage. */
+export type AddDamageInput = { readonly asset: AssetId } & AddDamage;
+
 /** The codes AddPhoto answers with, as the backend declares them (x-tarol-errors). */
 export type AddPhotoCode = "Auth.Forbidden" | "File.Empty" | "File.TenantErased" | "File.TooLarge" | "File.TypeMismatch" | "File.TypeNotAllowed" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.NotFound" | "Run.RunClosed" | "RunPhoto.NotAPhotoQuestion" | "Stream.VersionConflict";
 
@@ -850,6 +898,12 @@ export type CopyChecklistCode = "Auth.Forbidden" | "Checklist.AlreadyExists" | "
 /** The input of CopyChecklist. */
 export type CopyChecklistInput = CopyChecklist;
 
+/** The codes CorrectDamage answers with, as the backend declares them (x-tarol-errors). */
+export type CorrectDamageCode = "Asset.AssetNumberTaken" | "Asset.AssetRetired" | "Asset.NoSuchDamage" | "Asset.NotFound" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+
+/** The input of CorrectDamage. */
+export type CorrectDamageInput = { readonly asset: AssetId } & CorrectDamage;
+
 /** The codes CreateChecklist answers with, as the backend declares them (x-tarol-errors). */
 export type CreateChecklistCode = "Auth.Forbidden" | "Checklist.TitleTaken" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
 
@@ -936,6 +990,18 @@ export type RenameChecklistCode = "Auth.Forbidden" | "Checklist.ChecklistRetired
 
 /** The input of RenameChecklist. */
 export type RenameChecklistInput = { readonly checklist: ChecklistId } & RenameChecklist;
+
+/** The codes ReopenDamage answers with, as the backend declares them (x-tarol-errors). */
+export type ReopenDamageCode = "Asset.AssetNumberTaken" | "Asset.AssetRetired" | "Asset.NoSuchDamage" | "Asset.NotFound" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+
+/** The input of ReopenDamage. */
+export type ReopenDamageInput = { readonly asset: AssetId } & ReopenDamage;
+
+/** The codes RepairDamage answers with, as the backend declares them (x-tarol-errors). */
+export type RepairDamageCode = "Asset.AssetNumberTaken" | "Asset.AssetRetired" | "Asset.NoSuchDamage" | "Asset.NotFound" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+
+/** The input of RepairDamage. */
+export type RepairDamageInput = { readonly asset: AssetId } & RepairDamage;
 
 /** The codes RestoreAssetField answers with, as the backend declares them (x-tarol-errors). */
 export type RestoreAssetFieldCode = "AssetType.AssetTypeNameTaken" | "AssetType.AssetTypeRetired" | "AssetType.FieldUnknown" | "AssetType.NotFound" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
@@ -1178,7 +1244,7 @@ export type ValueListsViewCode = "Auth.Forbidden" | "Tenant.Required" | "ValueLi
  */
 export const shapes = {
   enums: {
-    AssetAction: ["Added", "NumberChanged", "Filled", "Retired", "Reactivated"],
+    AssetAction: ["Added", "NumberChanged", "Filled", "Retired", "Reactivated", "DamageFound", "DamageWorse", "DamageRepaired", "DamageReopened", "DamageCorrected"],
     AssetState: ["InUse", "Retired"],
     AssetTypeState: ["Active", "Retired"],
     AuditKind: ["Created", "Changed", "Removed", "Read", "Denied"],
@@ -1241,6 +1307,20 @@ export const shapes = {
           of: {
             type: "text",
           },
+        },
+      },
+    },
+    addDamage: {
+      kind: "change",
+      params: {
+        asset: {
+          type: "id",
+          id: "Asset",
+        },
+      },
+      fields: {
+        what: {
+          type: "text",
         },
       },
     },
@@ -1399,6 +1479,23 @@ export const shapes = {
         },
       },
     },
+    correctDamage: {
+      kind: "change",
+      params: {
+        asset: {
+          type: "id",
+          id: "Asset",
+        },
+      },
+      fields: {
+        damage: {
+          type: "integer",
+        },
+        what: {
+          type: "text",
+        },
+      },
+    },
     createChecklist: {
       kind: "creation",
       params: {},
@@ -1548,6 +1645,42 @@ export const shapes = {
       fields: {
         title: {
           type: "text",
+        },
+      },
+    },
+    reopenDamage: {
+      kind: "change",
+      params: {
+        asset: {
+          type: "id",
+          id: "Asset",
+        },
+      },
+      fields: {
+        damage: {
+          type: "integer",
+        },
+        reason: {
+          type: "text",
+          nullable: true,
+        },
+      },
+    },
+    repairDamage: {
+      kind: "change",
+      params: {
+        asset: {
+          type: "id",
+          id: "Asset",
+        },
+      },
+      fields: {
+        damage: {
+          type: "integer",
+        },
+        reason: {
+          type: "text",
+          nullable: true,
         },
       },
     },
@@ -1809,6 +1942,46 @@ export const shapes = {
             },
           },
         },
+        damages: {
+          type: "list",
+          of: {
+            type: "record",
+            record: "Damage",
+            fields: {
+              number: {
+                type: "integer",
+              },
+              what: {
+                type: "text",
+              },
+              since: {
+                type: "datetime",
+              },
+              run: {
+                type: "id",
+                id: "Run",
+                nullable: true,
+              },
+              reference: {
+                type: "text",
+                nullable: true,
+              },
+              photos: {
+                type: "list",
+                of: {
+                  type: "id",
+                  id: "RunPhoto",
+                },
+              },
+              repaired: {
+                type: "boolean",
+              },
+            },
+          },
+        },
+        openDamages: {
+          type: "integer",
+        },
         history: {
           type: "list",
           of: {
@@ -1860,6 +2033,10 @@ export const shapes = {
               },
               reference: {
                 type: "text",
+                nullable: true,
+              },
+              damage: {
+                type: "integer",
                 nullable: true,
               },
             },
@@ -2040,9 +2217,49 @@ export const shapes = {
             },
           },
         },
+        damages: {
+          type: "list",
+          of: {
+            type: "record",
+            record: "Damage",
+            fields: {
+              number: {
+                type: "integer",
+              },
+              what: {
+                type: "text",
+              },
+              since: {
+                type: "datetime",
+              },
+              run: {
+                type: "id",
+                id: "Run",
+                nullable: true,
+              },
+              reference: {
+                type: "text",
+                nullable: true,
+              },
+              photos: {
+                type: "list",
+                of: {
+                  type: "id",
+                  id: "RunPhoto",
+                },
+              },
+              repaired: {
+                type: "boolean",
+              },
+            },
+          },
+        },
         state: {
           type: "enum",
           enum: "AssetState",
+        },
+        openDamages: {
+          type: "integer",
         },
         typeName: {
           type: "text",
@@ -2792,6 +3009,8 @@ export const requests = {
   addAsset: (body: AddAssetInput): ChangeRequest<Created<AssetId>> => ({ method: 'POST', path: `/api/assets`, body }),
   /** POST /api/asset-types/{assetType}/add-asset-field */
   addAssetField: ({ assetType, ...body }: AddAssetFieldInput): ChangeRequest => ({ method: 'POST', path: `/api/asset-types/${enc(assetType)}/add-asset-field`, body }),
+  /** POST /api/assets/{asset}/add-damage */
+  addDamage: ({ asset, ...body }: AddDamageInput): ChangeRequest => ({ method: 'POST', path: `/api/assets/${enc(asset)}/add-damage`, body }),
   /** POST /api/run-photos */
   addPhoto: ({ photo, ...body }: AddPhotoInput): ChangeRequest<Created<RunPhotoId>> => ({ method: 'POST', path: `/api/run-photos`, body, files: { photo } }),
   /** POST /api/runs/{run}/answer-item */
@@ -2820,6 +3039,8 @@ export const requests = {
   completeRun: ({ run, ...body }: CompleteRunInput): ChangeRequest => ({ method: 'POST', path: `/api/runs/${enc(run)}/complete-run`, body }),
   /** POST /api/checklists/copy */
   copyChecklist: (body: CopyChecklistInput): ChangeRequest<Created<ChecklistId>> => ({ method: 'POST', path: `/api/checklists/copy`, body }),
+  /** POST /api/assets/{asset}/correct-damage */
+  correctDamage: ({ asset, ...body }: CorrectDamageInput): ChangeRequest => ({ method: 'POST', path: `/api/assets/${enc(asset)}/correct-damage`, body }),
   /** POST /api/checklists */
   createChecklist: (body: CreateChecklistInput): ChangeRequest<Created<ChecklistId>> => ({ method: 'POST', path: `/api/checklists`, body }),
   /** POST /api/asset-types */
@@ -2850,6 +3071,10 @@ export const requests = {
   renameAssetType: ({ assetType, ...body }: RenameAssetTypeInput): ChangeRequest => ({ method: 'POST', path: `/api/asset-types/${enc(assetType)}/rename-asset-type`, body }),
   /** POST /api/checklists/{checklist}/rename-checklist */
   renameChecklist: ({ checklist, ...body }: RenameChecklistInput): ChangeRequest => ({ method: 'POST', path: `/api/checklists/${enc(checklist)}/rename-checklist`, body }),
+  /** POST /api/assets/{asset}/reopen-damage */
+  reopenDamage: ({ asset, ...body }: ReopenDamageInput): ChangeRequest => ({ method: 'POST', path: `/api/assets/${enc(asset)}/reopen-damage`, body }),
+  /** POST /api/assets/{asset}/repair-damage */
+  repairDamage: ({ asset, ...body }: RepairDamageInput): ChangeRequest => ({ method: 'POST', path: `/api/assets/${enc(asset)}/repair-damage`, body }),
   /** POST /api/asset-types/{assetType}/restore-asset-field */
   restoreAssetField: ({ assetType, ...body }: RestoreAssetFieldInput): ChangeRequest => ({ method: 'POST', path: `/api/asset-types/${enc(assetType)}/restore-asset-field`, body }),
   /** POST /api/assets/{asset}/retire-asset */
@@ -2914,6 +3139,9 @@ export const rules = {
     "required": [{"rule":"Required","code":"Required"}],
     "choices": [{"rule":"Required","code":"Required"}, {"rule":"Count","code":"Count","min":0,"max":100}],
   },
+  addDamage: {
+    "what": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":2000}],
+  },
   addPhoto: {
     "run": [{"rule":"Required","code":"Required"}],
     "item": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":500}],
@@ -2947,6 +3175,10 @@ export const rules = {
     "title": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":200}],
     "customer": [{"rule":"Length","code":"Length","min":1,"max":200}],
   },
+  correctDamage: {
+    "damage": [{"rule":"Required","code":"Required"}],
+    "what": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":2000}],
+  },
   createChecklist: {
     "title": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":200}],
     "customer": [{"rule":"Length","code":"Length","min":1,"max":200}],
@@ -2979,6 +3211,14 @@ export const rules = {
   },
   renameChecklist: {
     "title": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":200}],
+  },
+  reopenDamage: {
+    "damage": [{"rule":"Required","code":"Required"}],
+    "reason": [{"rule":"Length","code":"Length","min":1,"max":1000}],
+  },
+  repairDamage: {
+    "damage": [{"rule":"Required","code":"Required"}],
+    "reason": [{"rule":"Length","code":"Length","min":1,"max":1000}],
   },
   restoreAssetField: {
     "key": [{"rule":"Required","code":"Required"}, {"rule":"Pattern","code":"Pattern","pattern":"^[a-z][a-z0-9-]{0,59}$"}],
@@ -3040,6 +3280,7 @@ export const limits = {
 export const errors = {
   addAsset: ["Asset.AssetNumberTaken", "Asset.TypeNotInUse", "AssetType.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   addAssetField: ["AssetType.AssetTypeNameTaken", "AssetType.AssetTypeRetired", "AssetType.BoundsReversed", "AssetType.ChoicesNeeded", "AssetType.FieldKeyTaken", "AssetType.NotFound", "AssetType.OnlyForChoices", "AssetType.OnlyForNumbers", "AssetType.TooManyFields", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  addDamage: ["Asset.AssetNumberTaken", "Asset.AssetRetired", "Asset.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   addPhoto: ["Auth.Forbidden", "File.Empty", "File.TenantErased", "File.TooLarge", "File.TypeMismatch", "File.TypeNotAllowed", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.RunClosed", "RunPhoto.NotAPhotoQuestion", "Stream.VersionConflict"],
   answerItem: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AnswerInvalid", "Run.NotFound", "Run.NoteRequired", "Run.ReasonRequired", "Run.RunClosed", "Run.UnknownItem", "Stream.VersionConflict"],
   assetDetails: ["Asset.NotFound", "Auth.Forbidden"],
@@ -3054,6 +3295,7 @@ export const errors = {
   clearAnswer: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.ReasonRequired", "Run.RunClosed", "Stream.VersionConflict"],
   completeRun: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.Incomplete", "Run.NotFound", "Run.RunClosed", "RunState.NotAllowed", "Stream.VersionConflict"],
   copyChecklist: ["Auth.Forbidden", "Checklist.AlreadyExists", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  correctDamage: ["Asset.AssetNumberTaken", "Asset.AssetRetired", "Asset.NoSuchDamage", "Asset.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   createChecklist: ["Auth.Forbidden", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   defineAssetType: ["AssetType.AssetTypeNameTaken", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   describeChecklist: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
@@ -3069,6 +3311,8 @@ export const errors = {
   removePhoto: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.NotFound", "Run.RunClosed", "RunPhoto.NotFound", "RunPhoto.OtherRun", "RunPhoto.PhotoGone", "RunPhotoState.NotAllowed", "Stream.VersionConflict"],
   renameAssetType: ["AssetType.AssetTypeNameTaken", "AssetType.AssetTypeRetired", "AssetType.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   renameChecklist: ["Auth.Forbidden", "Checklist.ChecklistRetired", "Checklist.NotFound", "Checklist.TitleTaken", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  reopenDamage: ["Asset.AssetNumberTaken", "Asset.AssetRetired", "Asset.NoSuchDamage", "Asset.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  repairDamage: ["Asset.AssetNumberTaken", "Asset.AssetRetired", "Asset.NoSuchDamage", "Asset.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   restoreAssetField: ["AssetType.AssetTypeNameTaken", "AssetType.AssetTypeRetired", "AssetType.FieldUnknown", "AssetType.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   retireAsset: ["Asset.AssetNumberTaken", "Asset.AssetRetired", "Asset.NotFound", "AssetState.NotAllowed", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   retireAssetField: ["AssetType.AssetTypeNameTaken", "AssetType.AssetTypeRetired", "AssetType.FieldUnknown", "AssetType.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
@@ -3105,6 +3349,9 @@ export function tarol(client: TarolClient) {
       /** POST /api/asset-types/{assetType}/add-asset-field */
       addAssetField: (input: AddAssetFieldInput, options?: ChangeOptions): Promise<Result<undefined, AddAssetFieldCode>> =>
         client.change(requests.addAssetField(input), options) as Promise<Result<undefined, AddAssetFieldCode>>,
+      /** POST /api/assets/{asset}/add-damage */
+      addDamage: (input: AddDamageInput, options?: ChangeOptions): Promise<Result<undefined, AddDamageCode>> =>
+        client.change(requests.addDamage(input), options) as Promise<Result<undefined, AddDamageCode>>,
       /** POST /api/run-photos */
       addPhoto: (input: AddPhotoInput, options?: ChangeOptions): Promise<Result<Created<RunPhotoId>, AddPhotoCode>> =>
         client.change<Created<RunPhotoId>>(requests.addPhoto(input), options) as Promise<Result<Created<RunPhotoId>, AddPhotoCode>>,
@@ -3129,6 +3376,9 @@ export function tarol(client: TarolClient) {
       /** POST /api/checklists/copy */
       copyChecklist: (input: CopyChecklistInput, options?: ChangeOptions): Promise<Result<Created<ChecklistId>, CopyChecklistCode>> =>
         client.change<Created<ChecklistId>>(requests.copyChecklist(input), options) as Promise<Result<Created<ChecklistId>, CopyChecklistCode>>,
+      /** POST /api/assets/{asset}/correct-damage */
+      correctDamage: (input: CorrectDamageInput, options?: ChangeOptions): Promise<Result<undefined, CorrectDamageCode>> =>
+        client.change(requests.correctDamage(input), options) as Promise<Result<undefined, CorrectDamageCode>>,
       /** POST /api/checklists */
       createChecklist: (input: CreateChecklistInput, options?: ChangeOptions): Promise<Result<Created<ChecklistId>, CreateChecklistCode>> =>
         client.change<Created<ChecklistId>>(requests.createChecklist(input), options) as Promise<Result<Created<ChecklistId>, CreateChecklistCode>>,
@@ -3162,6 +3412,12 @@ export function tarol(client: TarolClient) {
       /** POST /api/checklists/{checklist}/rename-checklist */
       renameChecklist: (input: RenameChecklistInput, options?: ChangeOptions): Promise<Result<undefined, RenameChecklistCode>> =>
         client.change(requests.renameChecklist(input), options) as Promise<Result<undefined, RenameChecklistCode>>,
+      /** POST /api/assets/{asset}/reopen-damage */
+      reopenDamage: (input: ReopenDamageInput, options?: ChangeOptions): Promise<Result<undefined, ReopenDamageCode>> =>
+        client.change(requests.reopenDamage(input), options) as Promise<Result<undefined, ReopenDamageCode>>,
+      /** POST /api/assets/{asset}/repair-damage */
+      repairDamage: (input: RepairDamageInput, options?: ChangeOptions): Promise<Result<undefined, RepairDamageCode>> =>
+        client.change(requests.repairDamage(input), options) as Promise<Result<undefined, RepairDamageCode>>,
       /** POST /api/asset-types/{assetType}/restore-asset-field */
       restoreAssetField: (input: RestoreAssetFieldInput, options?: ChangeOptions): Promise<Result<undefined, RestoreAssetFieldCode>> =>
         client.change(requests.restoreAssetField(input), options) as Promise<Result<undefined, RestoreAssetFieldCode>>,

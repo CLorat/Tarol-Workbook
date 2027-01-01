@@ -2,7 +2,7 @@
 namespace Workbook;
 
 [Endpoint("GET /api/assets/{asset}")]
-public sealed record AssetDetails(Guid Id, AssetNumber Number, Id<AssetType> Type, AssetState State, IReadOnlyList<FieldValue> Values, IReadOnlyList<AssetChange> History) : IView<Asset, AssetDetails>
+public sealed record AssetDetails(Guid Id, AssetNumber Number, Id<AssetType> Type, AssetState State, IReadOnlyList<FieldValue> Values, IReadOnlyList<Damage> Damages, int OpenDamages, IReadOnlyList<AssetChange> History) : IView<Asset, AssetDetails>
 {
-    public static AssetDetails From(Asset asset) => new(asset.Id.Value, asset.Number, asset.Type, asset.State, asset.Values, asset.History);
+    public static AssetDetails From(Asset asset) => new(asset.Id.Value, asset.Number, asset.Type, asset.State, asset.Values, asset.Damages, asset.OpenDamages, asset.History);
 }

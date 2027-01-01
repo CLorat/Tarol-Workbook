@@ -83,7 +83,7 @@ public partial class Run : AggregateRoot<Run>
     {
         var @base = test ? checklistAggregate.CandidateDefinition : checklistAggregate.Definition;
         var withValues = WorkbookRules.WithLists(@base, valueLists.Source);
-        var withAsset = WorkbookRules.WithAsset(withValues, assetTypeAggregate.Fields, assetAggregate.Values);
+        var withAsset = WorkbookRules.WithAsset(withValues, assetTypeAggregate.Fields, assetAggregate.Values, assetAggregate.Damages);
         if (!(test || checklistAggregate.State == ChecklistState.Published)) return Error.Conflict(RunErrors.ChecklistNotPublished);
         if (!(!test || checklistAggregate.InTest)) return Error.Conflict(RunErrors.NoVersionInTest);
         if (!WorkbookRules.AsksForAsset(@base)) return Error.Conflict(RunErrors.NoAssetAsked);
@@ -126,9 +126,11 @@ public partial class Run : AggregateRoot<Run>
         if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
         if (State.RequireTransitionTo(RunState.Completed).TryGetValue(out Violation? notAllowed)) return notAllowed;
         IReadOnlyList<FieldValue> found = WorkbookRules.FoundOut(Definition, Answers);
+        IReadOnlyList<DamageFound> damages = WorkbookRules.DamagesFound(Definition, Answers, Photos);
         if (!WorkbookRules.IsComplete(Definition, Answers, Photos, StartedAt)) return Error.Conflict(RunErrors.Incomplete);
         Raise(new Completed(now, actor));
         if (!Test && Asset.IsSome && found.Count > 0) Raise(new AssetUpdated(Asset.GetValueOrThrow(), Id, Reference, found, now, actor));
+        if (!Test && Asset.IsSome && damages.Count > 0) Raise(new DamagesReported(Asset.GetValueOrThrow(), Id, Reference, damages, now, actor));
         if (Test) Raise(new TestCompleted(Checklist, Id, ChecklistVersion, Reference, PerformedBy, WorkbookRules.TestersOf(Trail, actor), Deviations, now));
         return Result.Success();
     }

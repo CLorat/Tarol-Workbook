@@ -172,6 +172,7 @@ public static partial class ChecklistParser
         private SectionBuilder? section;
         private ItemBuilder? reference;
         private AssetUse? asset;
+        private readonly List<ItemBuilder> damages = [];
         private int assetLine;
         // the summary's lines as written, resolved once the whole checklist is read; the block's line and indentation while in it
         private readonly List<(string Text, int Line)> summary = [];
@@ -265,6 +266,13 @@ public static partial class ChecklistParser
                 if (item is null)
                     continue;
                 Place(parent, item);
+                if (item.Kind == ItemKind.Damages)
+                {
+                    // no answer of its own, so nothing looks at it; its note goes to the questions in its place
+                    damages.Add(item);
+                    stack.Add(new Node(indent, number) { Question = item, Scope = item.Scope });
+                    continue;
+                }
                 questions.Add(item);
                 stack.Add(new Node(indent, number) { Question = item, Scope = item.Scope });
             }
@@ -274,6 +282,7 @@ public static partial class ChecklistParser
             Splits();
             SameAs();
             Updates();
+            Damages();
             var measured = Measures();
             // unique across runs: in a For each, the pallets of the run differ too
             foreach (var across in questions.Where(q => q.AcrossRuns && q.Scope.Count > 0))
@@ -997,6 +1006,11 @@ public static partial class ChecklistParser
                 Error(line, "Only a text, a scan, a number, a count or a date is the same as another answer: SSCC on the paper: text, same as SSCC.");
                 return false;
             }
+            if (item.Kind == ItemKind.Damages && (parts.Count > 1 && parts.Any(p => !p.StartsWith('#') && !p.Equals("damages", StringComparison.OrdinalIgnoreCase))))
+            {
+                Error(line, "damages takes nothing more: Damage on the trailer: damages.");
+                return false;
+            }
             if (item.Updates is not null && item.Kind is (ItemKind.Check or ItemKind.ManyOf or ItemKind.Photo))
             {
                 Error(line, "A tick, photos and many of update no field: updates goes with yes / no, a number, a count, a text, a scan, a date or one of some choices.");
@@ -1327,6 +1341,22 @@ public static partial class ChecklistParser
             }
         }
 
+        // Damage: damages: the known ones and new ones, once in a checklist about an asset
+        private void Damages()
+        {
+            foreach (var line in damages)
+            {
+                if (asset is null)
+                    Error(line.Line, "Say whose damages, on a line of its own: Asset is Trailer.");
+                else if (line.Scope.Count > 0)
+                    Error(line.Line, "The damages are asked once, not in a For each: every known damage has its own question already.");
+                else if (!ReferenceEquals(line, damages[0]))
+                    Error(line.Line, $"The damages are asked already, on line {damages[0].Line}.");
+                else if (line.Children.Count > 0)
+                    Error(line.Children[0].Line, "Nothing depends on the damages: they have no answer of their own.");
+            }
+        }
+
         // updates Mileage: once per field and asked once, so there is one answer to take over. Whether the type has the field is known
         // when a run starts
         private void Updates()
@@ -1373,6 +1403,12 @@ public static partial class ChecklistParser
                 case "date" when words.Length == 2:
                     item.Kind = ItemKind.Date;
                     return Days(item, words[1], line);
+                case "damages" when words.Length == 1:
+                    item.Kind = ItemKind.Damages;
+                    return true;
+                case "damages":
+                    Error(line, "damages takes nothing more: Damage on the trailer: damages.");
+                    return false;
                 case "photo" or "photos":
                     item.Kind = ItemKind.Photo;
                     return UnitAndRange(item, words.Skip(1).ToList(), line);
@@ -1415,7 +1451,7 @@ public static partial class ChecklistParser
             }
             if (list is null)
             {
-                Error(line, $"\"{part}\" is no kind of answer. Use check, yes / no, number, count, text, scan, photo, date, a / b / c (one of them) or many of a / b / c.");
+                Error(line, $"\"{part}\" is no kind of answer. Use check, yes / no, number, count, text, scan, photo, date, damages, a / b / c (one of them) or many of a / b / c.");
                 return false;
             }
             var options = Slash().Split(list).Select(o => o.Trim()).Where(o => o.Length > 0).ToArray();

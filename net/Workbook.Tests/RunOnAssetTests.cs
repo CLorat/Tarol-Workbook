@@ -13,6 +13,7 @@ public sealed class RunOnAssetTests
     [InlineData("Asset is Trailer")]
     [InlineData("Asset is Trailer, show Mileage / Next inspection / km/h limit")]
     [InlineData("Reference is like \"LS-9999\"\nAsset is Rental trailer")]
+    [InlineData("Asset is Trailer, show Status\n\nDamage on the trailer: damages\n  > Walk around it once.")]
     [InlineData("Asset is Trailer, show Status\n\nMileage read: number km, updates Mileage\nState: free / rented, updates Status, optional")]
     public void TheAssetsLineIsReadAndPrintedBack(string source)
     {
@@ -63,6 +64,28 @@ public sealed class RunOnAssetTests
         var mistake = Assert.Single(ChecklistParser.Parse(source).Diagnostics);
         Assert.Equal(line, mistake.Line);
         Assert.Contains(message, mistake.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Damage: damages", 1, "Asset is Trailer")]
+    [InlineData("Asset is Trailer\nDamage: damages\nOther damage: damages", 3, "already, on line 2")]
+    [InlineData("Asset is Trailer\nDamage: damages, optional", 2, "takes nothing more")]
+    [InlineData("Asset is Trailer\nDamage: damages 1..3", 2, "takes nothing more")]
+    [InlineData("Asset is Trailer\nDamage: damages, updates Remarks", 2, "takes nothing more")]
+    [InlineData("Asset is Trailer\nWheels: count\nFor each wheel:\n  Damage: damages", 4, "not in a For each")]
+    public void AMistakeInTheDamagesLineSaysWhatToWrite(string source, int line, string message)
+    {
+        var mistake = Assert.Single(ChecklistParser.Parse(source).Diagnostics);
+        Assert.Equal(line, mistake.Line);
+        Assert.Contains(message, mistake.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NothingLooksAtTheDamagesAsTheyHaveNoAnswer()
+    {
+        Assert.NotEmpty(ChecklistParser.Parse("Asset is Trailer\nDamage: damages\n  If yes:\n    What: text").Diagnostics);
+        Assert.NotEmpty(ChecklistParser.Parse("Asset is Trailer\nDamage: damages\nIf Damage is yes:\n  What: text").Diagnostics);
+        Assert.NotEmpty(ChecklistParser.Parse("Asset is Trailer\nDamage: damages\nSummary:\n  Count: count of Damage").Diagnostics);
     }
 
     // every kind of answer, one that doesn't show, one that isn't given, and a field no longer used
@@ -310,6 +333,154 @@ public sealed class RunOnAssetTests
         Assert.Equal(88_800, (decimal?)(await AssetOf(place))["values"]!.AsArray().Single(v => (string?)v!["field"] == "mileage")!["number"]);
         // the run still says what it changed
         Assert.Equal(2, (await place.Run(run))["assetValues"]!.AsArray().Count);
+    }
+
+    private static async Task Answer(Place place, string run, string item, string value, string? note = null) =>
+        await place.Client.Change($"/api/runs/{run}/answer-item", new JsonObject { ["item"] = item, ["value"] = value, ["note"] = note, ["reason"] = null });
+
+    private static async Task Photo(Place place, string run, string item, int of)
+    {
+        using (var photo = await place.Client.PostPhoto(run, "damage.jpg", TestContext.Current.CancellationToken, item))
+            Assert.True(photo.IsSuccessStatusCode, await photo.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        // the run notes it a moment later
+        for (var i = 0; i < 100 && (await place.Run(run))["photos"]!.AsArray().Count < of; i++)
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<JsonNode> Until(Place place, Func<JsonNode, bool> there)
+    {
+        var asset = await AssetOf(place);
+        for (var i = 0; i < 100 && !there(asset); i++)
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            asset = await AssetOf(place);
+        }
+        Assert.True(there(asset), asset.ToJsonString());
+        return asset;
+    }
+
+    private static string[] Questions(JsonNode run) =>
+        [.. ChecklistDefinition.FromJson((string)run["definition"]!).AllItems().Where(i => i.Damage is not null).Select(i => i.Label)];
+
+    // the owner's example: handed over without damage, back with one, known at the next handover, worse, repaired
+    [Fact]
+    public async Task ADamageFoundOnReturnIsKnownAtTheNextHandoverUntilItIsRepaired()
+    {
+        await using var place = await Trailer();
+        var checklist = await Released(place, "Asset is Trailer\nDamage: damages\n", ("damage--new", "no"));
+        Task<string> Start() => place.Client.Change("/api/runs/on-asset", place.Start(checklist));
+        Task Complete(string run) => place.Client.Change($"/api/runs/{run}/complete-run", []);
+
+        // back with a damage: where and what, and a photo, before it can be completed
+        var back = await Start();
+        Assert.Empty(Questions(await place.Run(back)));
+        await Answer(place, back, "damage--new", "yes", "The driver hit a ramp");
+        await Answer(place, back, "damage--count", "1");
+        await Answer(place, back, "damage--each.1.damage--what", "Dent in the rear door");
+        await Refused(place, $"/api/runs/{back}/complete-run", [], "Incomplete");
+        await Photo(place, back, "damage--each.1.damage--photos", 1);
+        await Complete(back);
+        var asset = await Until(place, a => a["damages"]!.AsArray().Count == 1);
+        var damage = asset["damages"]![0]!;
+        Assert.Equal((1, "Dent in the rear door", back, false), ((int)damage["number"]!, (string)damage["what"]!, (string)damage["run"]!, (bool)damage["repaired"]!));
+        var photo = Assert.Single(damage["photos"]!.AsArray());
+
+        // the next worker sees it with its photo: as known is no deviation and changes nothing
+        var next = await Start();
+        var question = ChecklistDefinition.FromJson((string)(await place.Run(next))["definition"]!).Find("damage--1")!;
+        Assert.Equal("Known damage 1: Dent in the rear door", question.Label);
+        Assert.Equal([(string)photo!], question.Damage!.Photos.Select(p => p.ToString()));
+        await Answer(place, next, "damage--1", "as known");
+        await Answer(place, next, "damage--new", "no");
+        await Complete(next);
+        Assert.Equal(0, (int)(await place.Run(next))["deviations"]!);
+
+        // worse says how, and the description tells both
+        var worse = await Start();
+        await Refused(place, $"/api/runs/{worse}/answer-item", new JsonObject { ["item"] = "damage--1", ["value"] = "worse", ["note"] = null, ["reason"] = null }, "NoteRequired");
+        await Answer(place, worse, "damage--1", "worse", "The door\ndoesn't close");
+        await Photo(place, worse, "damage--1--photos", 1);
+        await Answer(place, worse, "damage--new", "no");
+        await Complete(worse);
+        asset = await Until(place, a => a["damages"]![0]!["photos"]!.AsArray().Count == 2);
+        Assert.Equal("Dent in the rear door; worse: The door doesn't close", (string?)asset["damages"]![0]!["what"]);
+        // as known left no trace
+        Assert.Equal(["Added", "DamageFound", "DamageWorse"], asset["history"]!.AsArray().Select(h => (string?)h!["action"]));
+
+        // repaired: kept on the asset, no longer asked
+        var repaired = await Start();
+        await Answer(place, repaired, "damage--1", "repaired");
+        await Answer(place, repaired, "damage--new", "no");
+        await Complete(repaired);
+        asset = await Until(place, a => (bool)a["damages"]![0]!["repaired"]!);
+        Assert.Equal(0, (int)asset["openDamages"]!);
+        Assert.Empty(Questions(await place.Run(await Start())));
+    }
+
+    [Fact]
+    public async Task ATestRunNotesNoDamage()
+    {
+        await using var place = await Trailer();
+        var run = await place.Client.Change("/api/runs/on-asset", place.Start(await place.InTest("Asset is Trailer\nDamage: damages\n"), test: true));
+        await Answer(place, run, "damage--new", "yes", "A try");
+        await Answer(place, run, "damage--count", "1");
+        await Answer(place, run, "damage--each.1.damage--what", "Dent");
+        await Photo(place, run, "damage--each.1.damage--photos", 1);
+        await place.Client.Change($"/api/runs/{run}/complete-run", []);
+        // what would reach the asset does so a moment later
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+
+        Assert.Empty((await AssetOf(place))["damages"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task AnOpenDamageShowsAlsoInAChecklistThatDoesntAskAboutDamages()
+    {
+        await using var place = await Trailer();
+        foreach (var what in new[] { "Scratch", "Dent" })
+            await place.Client.Change($"/api/assets/{place.Asset}/add-damage", new JsonObject { ["what"] = what });
+        await place.Client.Change($"/api/assets/{place.Asset}/repair-damage", new JsonObject { ["damage"] = 1, ["reason"] = null });
+
+        var run = await place.Run(await place.Client.Change("/api/runs/on-asset", place.Start(await place.InTest("Asset is Trailer, show Mileage\nClean: yes / no\n"), test: true)));
+
+        Assert.Equal(["Mileage: not filled in", "Damage 2: Dent"], Known(run));
+    }
+
+    // what a checklist wrote an admin corrects; the history keeps each step
+    [Fact]
+    public async Task AnAdminCorrectsDamages()
+    {
+        await using var place = await Trailer();
+        Task Change(string command, JsonObject input) => place.Client.Change($"/api/assets/{place.Asset}/{command}", input);
+        await Change("add-damage", new JsonObject { ["what"] = "Scratch on the left" });
+        await Change("correct-damage", new JsonObject { ["damage"] = 1, ["what"] = "Scratch on the right" });
+        await Change("repair-damage", new JsonObject { ["damage"] = 1, ["reason"] = null });
+        Assert.Equal(0, (int)(await AssetOf(place))["openDamages"]!);
+        await Change("reopen-damage", new JsonObject { ["damage"] = 1, ["reason"] = "Only painted over" });
+
+        var asset = await AssetOf(place);
+        Assert.Equal(1, (int)asset["openDamages"]!);
+        Assert.Equal("Scratch on the right", (string?)asset["damages"]![0]!["what"]);
+        Assert.Equal(["Added", "DamageFound", "DamageCorrected", "DamageRepaired", "DamageReopened"],
+            asset["history"]!.AsArray().Select(h => (string?)h!["action"]));
+        Assert.Equal("Only painted over", (string?)asset["history"]!.AsArray()[^1]!["reason"]);
+    }
+
+    // two checklists at once: numbers are never used twice, and what one repaired the other may still find worse
+    [Fact]
+    public void DamagesKeepTheirNumbers()
+    {
+        var run = (Tarol.StronglyTypedId.Id<Run>)Guid.NewGuid();
+        var reference = Reference.Create("R-1").GetValueOrThrow();
+        IReadOnlyList<Damage> After(IReadOnlyList<Damage> damages, DamageFinding finding, int? damage, string what) =>
+            AssetDamages.After(damages, [new DamageFound(finding, damage is { } n ? n : Tarol.Options.Option.None, what, [])], DateTimeOffset.UnixEpoch, run, reference).Damages;
+
+        var damages = After(After([], DamageFinding.New, null, "a"), DamageFinding.New, null, "b");
+        damages = After(After(damages, DamageFinding.Repaired, 2, ""), DamageFinding.New, null, "c");
+        Assert.Equal([1, 2, 3], damages.Select(d => d.Number));
+        Assert.Equal([false, true, false], damages.Select(d => d.Repaired));
+        Assert.False(After(damages, DamageFinding.Worse, 2, "open again")[1].Repaired);
+        Assert.Empty(AssetDamages.After(damages, [new DamageFound(DamageFinding.Repaired, 2, Tarol.Options.Option.None, [])], DateTimeOffset.UnixEpoch, run, reference).Notes);
     }
 
     [Fact]

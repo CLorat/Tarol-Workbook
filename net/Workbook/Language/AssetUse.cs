@@ -81,23 +81,29 @@ public sealed record AssetUse(string Type, IReadOnlyList<string>? Show = null, I
     /// <param name="fields">The type's fields.</param>
     /// <param name="values">What is filled in.</param>
     /// <param name="questions">The checklist's questions.</param>
+    /// <param name="damages">The asset's damages: the open ones show here when the checklist doesn't ask about them (W-52), whatever it
+    /// names after <c>show</c>, as nobody should hand over a trailer without knowing.</param>
     /// <returns>The same, with <see cref="Known"/> and <see cref="Updates"/>.</returns>
-    public AssetUse With(IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values, IEnumerable<Item>? questions = null)
+    public AssetUse With(IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values, IEnumerable<Item>? questions = null,
+        IReadOnlyList<Damage>? damages = null)
     {
         ArgumentNullException.ThrowIfNull(values);
         var shown = Show is { } names
             ? names.Select(n => Find(fields, n)).OfType<AssetField>()
             : fields.Where(f => !f.Retired && values.Any(v => v.Field == f.Key));
+        IReadOnlyList<Item> asked = [.. questions ?? []];
         // a field no longer used is updated by nothing, and stops no checklist that still names it
-        IReadOnlyList<FieldUpdate> updates = [.. (questions ?? []).Where(q => q.Updates is not null)
+        IReadOnlyList<FieldUpdate> updates = [.. asked.Where(q => q.Updates is not null)
                 .Select(q => (q.Key, Field: Find(fields, q.Updates!))).Where(u => u.Field is { Retired: false })
                 .Select(u => new FieldUpdate(u.Key, u.Field!.Key.Value, u.Field.Label.Value, u.Field.Kind,
                     u.Field.Unit.TryGetValue(out FieldUnit unit) ? unit.Value : null, u.Field.Choices.Count > 0 ? [.. u.Field.Choices.Select(c => c.Value)] : null))];
+        var open = asked.Any(q => q.Kind == ItemKind.Damages) ? [] : (damages ?? []).Where(d => !d.Repaired);
         return this with
         {
             Updates = updates.Count > 0 ? updates : null,
             Known = [.. shown.Select(f => new KnownValue(f.Label.Value, f.Kind, values.FirstOrDefault(v => v.Field == f.Key) is { } value ? Content(value) : null,
-                f.Unit.TryGetValue(out FieldUnit unit) ? unit.Value : null))],
+                f.Unit.TryGetValue(out FieldUnit unit) ? unit.Value : null)),
+                .. open.Select(d => new KnownValue($"Damage {d.Number.ToString(CultureInfo.InvariantCulture)}", FieldKind.FreeText, d.What))],
         };
     }
 

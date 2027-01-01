@@ -48,12 +48,28 @@ public static partial class WorkbookRules
     public static partial IReadOnlyList<FieldValue> FoundOut(string definition, IReadOnlyList<Answer> answers) =>
         AssetUse.FoundOut(ChecklistDefinition.FromJson(definition), answers.ToDictionary(a => a.Item.Value, a => a.Value.Value, StringComparer.Ordinal));
 
+    // the asset's damages (W-52)
+    public static partial IReadOnlyList<DamageFound> DamagesFound(string definition, IReadOnlyList<Answer> answers, IReadOnlyList<PhotoOf> photos) =>
+        DamageQuestions.Found(ChecklistDefinition.FromJson(definition), answers.ToDictionary(a => a.Item.Value, StringComparer.Ordinal), photos);
+
+    public static partial DamagesRead DamagesAfter(IReadOnlyList<Damage> damages, IReadOnlyList<DamageFound> found, DateTimeOffset at, Id<Run> run, Reference reference) =>
+        AssetDamages.After(damages, found, at, run, reference);
+
+    public static partial DamagesRead WithDamage(IReadOnlyList<Damage> damages, DamageText what, DateTimeOffset at) => AssetDamages.With(damages, what.Value, at);
+
+    public static partial DamagesRead DescribedDamage(IReadOnlyList<Damage> damages, int number, DamageText what) =>
+        AssetDamages.Changed(damages, number, AssetAction.DamageCorrected, d => d with { What = what.Value });
+
+    public static partial DamagesRead TurnedDamage(IReadOnlyList<Damage> damages, int number, bool repaired) =>
+        AssetDamages.Changed(damages, number, repaired ? AssetAction.DamageRepaired : AssetAction.DamageReopened, d => d with { Repaired = repaired });
+
     public static partial ValuesRead LaidOver(IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> found) => AssetFields.LaidOver(stored, found);
 
-    public static partial string WithAsset(string definition, IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values)
+    public static partial string WithAsset(string definition, IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values, IReadOnlyList<Damage> damages)
     {
         var read = ChecklistDefinition.FromJson(definition);
-        return read.Asset is { } asset ? (read with { Asset = asset.With(fields, values, read.AllItems()) }).ToJson() : definition;
+        return read.Asset is { } asset
+            ? (DamageQuestions.Write(read, damages) with { Asset = asset.With(fields, values, read.AllItems(), damages) }).ToJson() : definition;
     }
 
     public static partial bool HasItem(string definition, ItemKey item) =>

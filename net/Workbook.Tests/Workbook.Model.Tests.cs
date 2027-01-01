@@ -1170,6 +1170,62 @@ public sealed class WorkbookModelTests
     }
 
     [Fact]
+    public async Task ADamageIsRepairedAndBack()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAsset(trailer, new AssetNumber("HH-TR 101")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAsset: {outcome2.Result}");
+        var one = (Id<Asset>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new AddDamage(one, new DamageText("Scratch on the left")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddDamage: {outcome3.Result}");
+        var outcome4 = await test.When(new RepairDamage(one, 1, Option.None), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given RepairDamage: {outcome4.Result}");
+        var outcome5 = await test.When(new ReopenDamage(one, 1, new Reason("Only painted over")), Actor.User("ada"));
+        var damagesNoted5 = Assert.Single(outcome5.Events.OfType<Asset.DamagesNoted>());
+    }
+
+    [Fact]
+    public async Task ARepairedDamageIsNotRepairedAgain()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAsset(trailer, new AssetNumber("HH-TR 101")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAsset: {outcome2.Result}");
+        var one = (Id<Asset>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new AddDamage(one, new DamageText("Scratch on the left")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddDamage: {outcome3.Result}");
+        var outcome4 = await test.When(new RepairDamage(one, 1, Option.None), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given RepairDamage: {outcome4.Result}");
+        var outcome5 = await test.When(new RepairDamage(one, 1, Option.None), Actor.User("ada"));
+        Assert.Empty(outcome5.Events);
+    }
+
+    [Fact]
+    public async Task OnlyADamageThatIsKnownIsCorrected()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given DefineAssetType: {outcome1.Result}");
+        var trailer = (Id<AssetType>)outcome1.Result.GetValueOrThrow().StreamId;
+        var outcome2 = await test.When(new AddAsset(trailer, new AssetNumber("HH-TR 101")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given AddAsset: {outcome2.Result}");
+        var one = (Id<Asset>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new AddDamage(one, new DamageText("Scratch on the left")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddDamage: {outcome3.Result}");
+        var outcome4 = await test.When(new CorrectDamage(one, 2, new DamageText("Dent")), Actor.User("ada"));
+        Assert.True(outcome4.Result.TryGetValue(out Violation? violation4), "expected the error NoSuchDamage");
+        Assert.Equal(AssetErrors.NoSuchDamage, Assert.IsType<Error>(violation4).Code);
+    }
+
+    [Fact]
     public void AValueFromBeforeChecklistsUpdatedAssetsNamesNone()
     {
         var codec = new EventCodec(Json);

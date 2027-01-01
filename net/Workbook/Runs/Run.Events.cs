@@ -85,6 +85,14 @@ public partial class Run
         AssetValues = e.AssetValues;
     }
 
+    /// <summary>A completed checklist says what it found out about the asset's damages (`damages`, W-52). Never of a test run.</summary>
+    public sealed record DamagesReported(Id<Asset> Asset, Id<Run> Run, Reference Reference, IReadOnlyList<DamageFound> Found, DateTimeOffset At, string By) : Event;
+    private void On(DamagesReported e)
+    {
+        Asset = e.Asset;
+        Reference = e.Reference;
+    }
+
     [EventType("run.cancelled", 2)]
     public sealed record Cancelled(Option<Reason> CancelReason, Option<string> CancelledBy, Option<DateTimeOffset> CancelledAt) : Event;
     private void On(Cancelled e)

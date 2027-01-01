@@ -427,6 +427,32 @@ test AChecklistAboutAnAssetDoesntStartWithoutIt {
   then error AssetNeeded
 }
 
+test ADamageIsRepairedAndBack {
+  given DefineAssetType { name <- "Trailer" } by ada at 2027-01-04T08:00 -> trailer
+  given AddAsset { type <- trailer  number <- "HH-TR 101" } by ada -> one
+  given AddDamage { what <- "Scratch on the left" } on one by ada
+  given RepairDamage { damage <- 1 } on one by ada
+  when ReopenDamage { damage <- 1  reason <- "Only painted over" } on one by ada
+  then emits DamagesNoted
+}
+
+test ARepairedDamageIsNotRepairedAgain {
+  given DefineAssetType { name <- "Trailer" } by ada at 2027-01-04T08:00 -> trailer
+  given AddAsset { type <- trailer  number <- "HH-TR 101" } by ada -> one
+  given AddDamage { what <- "Scratch on the left" } on one by ada
+  given RepairDamage { damage <- 1 } on one by ada
+  when RepairDamage { damage <- 1 } on one by ada
+  then emits nothing
+}
+
+test OnlyADamageThatIsKnownIsCorrected {
+  given DefineAssetType { name <- "Trailer" } by ada at 2027-01-04T08:00 -> trailer
+  given AddAsset { type <- trailer  number <- "HH-TR 101" } by ada -> one
+  given AddDamage { what <- "Scratch on the left" } on one by ada
+  when CorrectDamage { damage <- 2  what <- "Dent" } on one by ada
+  then error NoSuchDamage
+}
+
 test AValueFromBeforeChecklistsUpdatedAssetsNamesNone {
   when upcast Asset.Filled from 1 { values <- []  changed <- []  at <- "2027-01-01T10:00:00Z"  by <- "ada" }
   then reads { run <- null }
