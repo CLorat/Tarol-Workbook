@@ -545,6 +545,9 @@
     {"AddAsset": {"type": "trailer", "number": "HH-TR 102"}, "as": "trailer2"},
     {"SaveAssetValues": {"asset": "trailer2", "type": "trailer", "values": [{"field": "mileage", "number": 88210}, {"field": "next-inspection", "date": "2027-02-28"}, {"field": "tail-lift", "flag": false}, {"field": "status", "text": "rented"}, {"field": "remarks", "text": "Scratch on the left side wall, known since November"}]}},
     {"AddAsset": {"type": "trailer", "number": "HH-TR 103"}, "as": "trailer3"},
-    {"SaveAssetValues": {"asset": "trailer3", "type": "trailer", "values": [{"field": "status", "text": "in the workshop"}]}}
+    {"SaveAssetValues": {"asset": "trailer3", "type": "trailer", "values": [{"field": "status", "text": "in the workshop"}]}},
+    {"CreateChecklist": {"title": "Trailer – handover and return", "description": "Rental trailers, when they leave and when they come back: the worker sees what is known about the trailer."}, "as": "trailer-handover"},
+    {"SaveDraft": {"checklist": "trailer-handover", "draft": "Asset is Trailer\n\n# Handover\n> What was known about the trailer is above: compare it with what you see.\nKind: handover / return\nMileage read: number km\nTail lift works: yes / no, expect yes, optional\nDamage that isn't known yet: yes / no, expect no\n  If yes:\n    Where and what: text\n    Photos of the damage: photo 1..10\nDriver's name: text\n"}},
+    {"PublishChecklist": {"checklist": "trailer-handover"}}
   ]
 }

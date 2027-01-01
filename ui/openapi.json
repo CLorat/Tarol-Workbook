@@ -7886,6 +7886,15 @@
             }
           },
           {
+            "name": "asset",
+            "in": "query",
+            "description": "Equal to the row\u0027s asset; absent: any",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "description": "The order (default StartedAt); the id breaks ties",
@@ -7944,7 +7953,8 @@
                 "enum": [
                   "state",
                   "checklist",
-                  "test"
+                  "test",
+                  "asset"
                 ],
                 "type": "string"
               }
@@ -8099,6 +8109,32 @@
                             }
                           },
                           "description": "The values of test held by the rows of the filters, the most frequent first (an array column: per element)"
+                        },
+                        "asset": {
+                          "type": "array",
+                          "items": {
+                            "required": [
+                              "value",
+                              "count"
+                            ],
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": [
+                                  "null",
+                                  "string"
+                                ],
+                                "description": "A value of asset (null: the rows without one)",
+                                "format": "uuid"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "description": "The rows that hold the value",
+                                "format": "int64"
+                              }
+                            }
+                          },
+                          "description": "The values of asset held by the rows of the filters, the most frequent first (an array column: per element)"
                         }
                       },
                       "description": "With facets=\u2026: the rows of the filters (and the caller\u0027s scope) per value of each asked facet; not limited by the page"
@@ -8109,7 +8145,8 @@
                         "enum": [
                           "state",
                           "checklist",
-                          "test"
+                          "test",
+                          "asset"
                         ],
                         "type": "string"
                       },
@@ -8456,8 +8493,248 @@
           "Checklist.NotFound",
           "Idempotency.DuplicateKey",
           "Idempotency.KeyReused",
+          "Run.AssetNeeded",
           "Run.ChecklistNotPublished",
           "Run.ListMissing",
+          "Run.ReferenceInvalid",
+          "Stream.VersionConflict",
+          "ValueLists.NotFound"
+        ]
+      }
+    },
+    "/api/runs/on-asset": {
+      "post": {
+        "tags": [
+          "GeneratedEndpoints"
+        ],
+        "operationId": "StartRunOnAsset",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version the change expects (409 when stale)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes a retry return the first outcome",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunOnAsset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created (200 for a replayed Idempotency-Key); Location is the new aggregate",
+            "headers": {
+              "ETag": {
+                "description": "The aggregate\u0027s version, for If-Match / If-None-Match",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Tarol-Position": {
+                "description": "The commit\u0027s position, for Tarol-Read-After on a list or search",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "true when the answer is the first outcome of a repeated Idempotency-Key",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The new aggregate",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Tarol-Request-Id": {
+                "description": "The request\u0027s id (the problem\u0027s traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "id",
+                    "version"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "x-tarol-id": "Run"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: problem details with errors keyed by JSON paths",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request\u0027s id (the problem\u0027s traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The scheme\u0027s challenge",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Tarol-Request-Id": {
+                "description": "The request\u0027s id (the problem\u0027s traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused by the endpoint policy or the change\u0027s authorization (problem details with code)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request\u0027s id (the problem\u0027s traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also another tenant\u0027s)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request\u0027s id (the problem\u0027s traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A guard, a lifecycle step or a stale If-Match (Stream.VersionConflict)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request\u0027s id (the problem\u0027s traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not application/json",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request\u0027s id (the problem\u0027s traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A read aggregate is missing, or the Idempotency-Key was used for another request",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request\u0027s id (the problem\u0027s traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          }
+        },
+        "x-tarol-kind": "creation",
+        "x-tarol-errors": [
+          "Asset.NotFound",
+          "AssetType.NotFound",
+          "Auth.Forbidden",
+          "Checklist.NotFound",
+          "Idempotency.DuplicateKey",
+          "Idempotency.KeyReused",
+          "Run.AssetFieldMissing",
+          "Run.AssetNotInUse",
+          "Run.AssetOfOtherType",
+          "Run.ChecklistNotPublished",
+          "Run.ListMissing",
+          "Run.NoAssetAsked",
+          "Run.NoVersionInTest",
           "Run.ReferenceInvalid",
           "Stream.VersionConflict",
           "ValueLists.NotFound"
@@ -8688,6 +8965,7 @@
           "Checklist.NotFound",
           "Idempotency.DuplicateKey",
           "Idempotency.KeyReused",
+          "Run.AssetNeeded",
           "Run.ListMissing",
           "Run.NoVersionInTest",
           "Run.ReferenceInvalid",
@@ -12068,6 +12346,35 @@
           }
         }
       },
+      "AssetUse": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "show": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "known": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/KnownValue"
+            }
+          }
+        }
+      },
       "AssetsRow": {
         "required": [
           "id",
@@ -12352,6 +12659,16 @@
             "items": {
               "$ref": "#/components/schemas/SummaryLine"
             }
+          },
+          "asset": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssetUse"
+              }
+            ]
           }
         }
       },
@@ -12990,6 +13307,11 @@
         ],
         "type": "string"
       },
+      "IdOfAsset": {
+        "type": "string",
+        "format": "uuid",
+        "x-tarol-id": "Asset"
+      },
       "IdOfAssetType": {
         "type": "string",
         "format": "uuid",
@@ -13232,6 +13554,34 @@
           }
         ],
         "description": "Any JSON value"
+      },
+      "KnownValue": {
+        "required": [
+          "label",
+          "kind",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FieldKind"
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "LanguageInfo": {
         "required": [
@@ -13514,6 +13864,8 @@
           "checklist",
           "checklistVersion",
           "reference",
+          "asset",
+          "assetNumber",
           "performedBy",
           "startedBy",
           "startedAt",
@@ -13561,6 +13913,26 @@
           },
           "reference": {
             "$ref": "#/components/schemas/Reference"
+          },
+          "asset": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IdOfAsset"
+              }
+            ]
+          },
+          "assetNumber": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssetNumber"
+              }
+            ]
           },
           "performedBy": {
             "$ref": "#/components/schemas/PersonName"
@@ -13747,6 +14119,8 @@
           "checklist",
           "checklistVersion",
           "reference",
+          "asset",
+          "assetNumber",
           "performedBy",
           "startedAt",
           "completedAt",
@@ -13783,6 +14157,19 @@
           },
           "reference": {
             "type": "string"
+          },
+          "asset": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "assetNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "performedBy": {
             "type": "string"
@@ -14018,6 +14405,37 @@
           },
           "performedBy": {
             "$ref": "#/components/schemas/PersonName"
+          }
+        }
+      },
+      "StartRunOnAsset": {
+        "required": [
+          "checklist",
+          "asset",
+          "assetType",
+          "reference",
+          "performedBy",
+          "test"
+        ],
+        "type": "object",
+        "properties": {
+          "checklist": {
+            "$ref": "#/components/schemas/IdOfChecklist"
+          },
+          "asset": {
+            "$ref": "#/components/schemas/IdOfAsset"
+          },
+          "assetType": {
+            "$ref": "#/components/schemas/IdOfAssetType"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/Reference"
+          },
+          "performedBy": {
+            "$ref": "#/components/schemas/PersonName"
+          },
+          "test": {
+            "type": "boolean"
           }
         }
       },

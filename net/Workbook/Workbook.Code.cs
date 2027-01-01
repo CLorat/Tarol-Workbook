@@ -32,6 +32,21 @@ public static partial class WorkbookRules
     public static partial string WithLists(string definition, ValueListsSource lists) =>
         definition.Length == 0 ? definition : ValueListsText.WithValues(ChecklistDefinition.FromJson(definition), lists.Value).ToJson();
 
+    // the asset a checklist is about (W-50): chosen at the start, with what is known about it copied in
+    public static partial bool AsksForAsset(string definition) => ChecklistDefinition.FromJson(definition).Asset is not null;
+
+    public static partial bool IsAbout(string definition, AssetTypeName type) =>
+        ChecklistDefinition.FromJson(definition).Asset is { } asset && asset.Type.Equals(type.Value, StringComparison.OrdinalIgnoreCase);
+
+    public static partial bool ShowsFieldsOf(string definition, IReadOnlyList<AssetField> fields) =>
+        ChecklistDefinition.FromJson(definition).Asset?.Show is not { } show || show.All(s => AssetUse.Find(fields, s) is not null);
+
+    public static partial string WithAsset(string definition, IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values)
+    {
+        var read = ChecklistDefinition.FromJson(definition);
+        return read.Asset is { } asset ? (read with { Asset = asset.With(fields, values) }).ToJson() : definition;
+    }
+
     public static partial bool HasItem(string definition, ItemKey item) =>
         ChecklistAnswers.Resolve(ChecklistDefinition.FromJson(definition), item.Value) is not null;
 

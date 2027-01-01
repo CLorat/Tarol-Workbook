@@ -39,7 +39,7 @@ public sealed class RunReportTests
             """).Definition!.ToJson();
         var at = new DateTimeOffset(2026, 3, 2, 9, 30, 0, TimeSpan.Zero);
         return new RunDetails(Guid.Empty, ChecklistTitle.Create("Inbound – Müller GmbH").GetValueOrThrow(), false,
-            CustomerName.Create("Müller GmbH").GetValueOrThrow(), (Tarol.StronglyTypedId.Id<Checklist>)Guid.Empty, 3, Reference.Create("MÜ-88213").GetValueOrThrow(),
+            CustomerName.Create("Müller GmbH").GetValueOrThrow(), (Tarol.StronglyTypedId.Id<Checklist>)Guid.Empty, 3, Reference.Create("MÜ-88213").GetValueOrThrow(), Option.None, Option.None,
             PersonName.Create("Deniz Aydin").GetValueOrThrow(), "dev", at, at.AddMinutes(20), "dev", Option.None, Option.None, Option.None,
             answers.Length, answers.Count(a => a.Deviation), RunState.Completed,
             answers.Select(a => new Answer(ItemKey.Create(a.Item).GetValueOrThrow(), AnswerValue.Create(a.Value).GetValueOrThrow(),

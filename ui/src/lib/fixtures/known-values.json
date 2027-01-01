@@ -1,0 +1,12 @@
+[
+    { "known": { "label": "Mileage", "kind": "WholeNumber", "value": "120500", "unit": "km" }, "shown": "120,500 km" },
+    { "known": { "label": "Mileage", "kind": "WholeNumber", "value": "-1234567", "unit": "km" }, "shown": "-1,234,567 km" },
+    { "known": { "label": "Seats", "kind": "WholeNumber", "value": "500" }, "shown": "500" },
+    { "known": { "label": "Tread", "kind": "DecimalNumber", "value": "7.5", "unit": "mm" }, "shown": "7.5 mm" },
+    { "known": { "label": "Weight", "kind": "DecimalNumber", "value": "1000.12345", "unit": "kg" }, "shown": "1,000.12345 kg" },
+    { "known": { "label": "Tail lift", "kind": "YesNo", "value": "no" }, "shown": "No" },
+    { "known": { "label": "Inspection", "kind": "CalendarDate", "value": "2027-05-31" }, "shown": "2027-05-31" },
+    { "known": { "label": "Status", "kind": "Choice", "value": "yes" }, "shown": "yes" },
+    { "known": { "label": "Plate", "kind": "FreeText", "value": "4711000" }, "shown": "4711000" },
+    { "known": { "label": "Remarks", "kind": "FreeText" }, "shown": "not filled in" }
+]

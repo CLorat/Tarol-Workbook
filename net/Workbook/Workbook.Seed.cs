@@ -73,6 +73,8 @@ public static class WorkbookSeed
             { Members = ["checklist", "reference", "performedBy"], Required = ["checklist", "reference", "performedBy"], References = [new("checklist", "Checklist")], Title = "reference" },
         new SeedCommand<StartTestRun>("StartTestRun", "Run", Json.GetTypeInfo<StartTestRun>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["checklist", "reference", "performedBy"], Required = ["checklist", "reference", "performedBy"], References = [new("checklist", "Checklist")], Title = "reference" },
+        new SeedCommand<StartRunOnAsset>("StartRunOnAsset", "Run", Json.GetTypeInfo<StartRunOnAsset>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["checklist", "asset", "assetType", "reference", "performedBy", "test"], Required = ["checklist", "asset", "assetType", "reference", "performedBy", "test"], References = [new("checklist", "Checklist"), new("asset", "Asset"), new("assetType", "AssetType")], Title = "reference" },
         new SeedCommand<AnswerItem>("AnswerItem", "Run", Json.GetTypeInfo<AnswerItem>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["run", "item", "value", "note", "reason"], Required = ["run", "item", "value"], References = [new("run", "Run")] },
         new SeedCommand<ClearAnswer>("ClearAnswer", "Run", Json.GetTypeInfo<ClearAnswer>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))

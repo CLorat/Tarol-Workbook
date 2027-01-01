@@ -22,6 +22,21 @@ public static class RunErrors
     /// <summary>The checklist takes answers from a value list that doesn't exist; an admin adds it under Value lists.</summary>
     public const string ListMissing = "Run.ListMissing";
 
+    /// <summary>The checklist is about an asset: choose it.</summary>
+    public const string AssetNeeded = "Run.AssetNeeded";
+
+    /// <summary>The checklist isn't about an asset.</summary>
+    public const string NoAssetAsked = "Run.NoAssetAsked";
+
+    /// <summary>The checklist is about assets of another type.</summary>
+    public const string AssetOfOtherType = "Run.AssetOfOtherType";
+
+    /// <summary>The asset is no longer used.</summary>
+    public const string AssetNotInUse = "Run.AssetNotInUse";
+
+    /// <summary>The checklist shows a field the asset type doesn't have; an admin corrects it in the checklist's text.</summary>
+    public const string AssetFieldMissing = "Run.AssetFieldMissing";
+
     /// <summary>This reference doesn't look as the checklist says.</summary>
     public const string ReferenceInvalid = "Run.ReferenceInvalid";
 

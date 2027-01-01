@@ -197,6 +197,25 @@ rule and refuses another reference, and so does the server; nothing is only expe
 start. Once per checklist; without the line any reference goes. A question called Reference (`Reference: text`) stays a
 question.
 
+## The asset it is about
+
+A checklist for something the warehouse checks again and again, a trailer or a forklift, says which type of asset it is about, on
+a line of its own, not indented, once:
+
+```
+Asset is Trailer, show Mileage / Next inspection / Remarks
+```
+
+* The types and their fields are defined in the app, under Assets. Case is ignored.
+* The start form asks which trailer: the worker types or scans its number, or taps it. Only one that is in use can be chosen.
+* The run shows what is known about it above the questions, and the PDF prints it. The run copies the values when it starts, so
+  it reads the same however the trailer changes later.
+* After `show` come the fields by their labels, with a space on both sides of each `/`; they show in that order, and one that is
+  empty says so. Without `show` (`Asset is Trailer`), everything that is filled in shows.
+* A checklist that names a type or a field there isn't can't be started; the worker reads why. The editor doesn't check these
+  names, since an admin changes them on their own.
+* A question that starts the same takes its colon: `Asset is clean: yes / no`.
+
 ## Deviations
 
 A deviation is an answer outside the range, the expected answers, the expected days or the expected format, a unique

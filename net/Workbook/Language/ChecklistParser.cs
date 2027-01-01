@@ -117,6 +117,16 @@ public static partial class ChecklistParser
     [GeneratedRegex(@"^reference\s+is\s+(?<spec>.+)$", RegexOptions.IgnoreCase)]
     private static partial Regex ReferenceLine();
 
+    // without a colon: "Asset is clean: yes / no" stays a question
+    [GeneratedRegex(@"^asset\s+is\s+(?<spec>[^:]+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex AssetLine();
+
+    [GeneratedRegex(@"^(?<type>[^,]+?)\s*(?:,\s*show\s+(?<show>.+))?$", RegexOptions.IgnoreCase)]
+    private static partial Regex AssetText();
+
+    [GeneratedRegex(@"\s+/\s+")]
+    private static partial Regex SpacedSlash();
+
     [GeneratedRegex(@"^(?<label>.+?)\s*:\s*(?<measure>(?:count|sum|average|lowest|min|highest|max|total|shortest|longest|time)\s.+)$", RegexOptions.IgnoreCase)]
     private static partial Regex SummaryText();
 
@@ -161,6 +171,8 @@ public static partial class ChecklistParser
         private readonly List<Node> blocks = [];
         private SectionBuilder? section;
         private ItemBuilder? reference;
+        private AssetUse? asset;
+        private int assetLine;
         // the summary's lines as written, resolved once the whole checklist is read; the block's line and indentation while in it
         private readonly List<(string Text, int Line)> summary = [];
         private int? summaryLine;
@@ -238,6 +250,12 @@ public static partial class ChecklistParser
                     continue;
                 }
 
+                if (AssetLine().Match(line) is { Success: true } assetText)
+                {
+                    StartAsset(assetText.Groups["spec"].Value.Trim(), indent, parent, number);
+                    continue;
+                }
+
                 if (parent is { Question: not null })
                 {
                     Error(number, "A line indented below a question starts with If …: (questions for some answers) or > (a note).");
@@ -271,7 +289,7 @@ public static partial class ChecklistParser
             var ordered = diagnostics.OrderBy(d => d.Line).ToList();
             var definition = ordered.Count == 0
                 ? new ChecklistDefinition(sections.Select(s => new Section(s.Title, s.Text, s.Items.Select(b => b.Build()).ToList(), s.When)).ToList(),
-                    reference?.Build(), measured.Count > 0 ? measured : null)
+                    reference?.Build(), measured.Count > 0 ? measured : null, asset)
                 : null;
             return new ParseResult(definition, ordered, count);
         }
@@ -431,6 +449,36 @@ public static partial class ChecklistParser
                 return;
             }
             reference = builder;
+        }
+
+        // Asset is Trailer, show Mileage / Remarks: what the checklist is about, once, not indented. Whether there is such a type
+        // with these fields is known when a run starts: an admin changes them in the app
+        private void StartAsset(string spec, int indent, Node? parent, int line)
+        {
+            if (indent > 0 || parent is not null)
+            {
+                Error(line, "Asset is …: stands on its own line, not indented: Asset is Trailer.");
+                return;
+            }
+            if (asset is not null)
+            {
+                Error(line, $"The asset is named once already, on line {assetLine}: a checklist is about one.");
+                return;
+            }
+            var match = AssetText().Match(spec);
+            var show = match.Groups["show"] is { Success: true } named ? SpacedSlash().Split(named.Value.Trim()) : null;
+            if (!match.Success || show?.Any(s => s.Length == 0 || s.Contains(',', StringComparison.Ordinal)) == true)
+            {
+                Error(line, "Say the asset's type, and after show the fields the worker sees: Asset is Trailer, or Asset is Trailer, show Mileage / Remarks. (A question about it takes a colon: Asset is clean: yes / no.)");
+                return;
+            }
+            if (show is not null && show.GroupBy(s => s, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            {
+                Error(line, $"The field {twice.Key} is there twice.");
+                return;
+            }
+            asset = new AssetUse(match.Groups["type"].Value.Trim(), show);
+            assetLine = line;
         }
 
         // > a note: below a heading the section's text, indented below a question its hint

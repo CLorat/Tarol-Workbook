@@ -11,7 +11,8 @@ namespace Workbook.Language;
 /// <param name="Reference">What the delivery's reference on the start form looks like (<c>Reference is like "LS-99999"</c>):
 /// a text or a scan with its checks; <see langword="null"/>: any reference.</param>
 /// <param name="Summary">What the report calculates at its top (<c>Summary:</c>, W-44); <see langword="null"/>: nothing.</param>
-public sealed record ChecklistDefinition(IReadOnlyList<Section> Sections, Item? Reference = null, IReadOnlyList<SummaryLine>? Summary = null)
+/// <param name="Asset">The asset it is about (<c>Asset is Trailer</c>, W-50); <see langword="null"/>: none.</param>
+public sealed record ChecklistDefinition(IReadOnlyList<Section> Sections, Item? Reference = null, IReadOnlyList<SummaryLine>? Summary = null, AssetUse? Asset = null)
 {
     /// <summary>The definition as JSON (camelCase), as a run stores it.</summary>
     /// <returns>The JSON.</returns>

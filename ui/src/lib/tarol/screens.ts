@@ -273,6 +273,7 @@ export const reads = {
     aggregate: "Run",
     title: "reference",
     references: {
+      asset: "Asset",
       checklist: "Checklist"
     },
     users: [
@@ -324,6 +325,8 @@ export const reads = {
       "checklist",
       "checklistVersion",
       "reference",
+      "asset",
+      "assetNumber",
       "performedBy",
       "startedAt",
       "completedAt",
@@ -333,6 +336,7 @@ export const reads = {
       "state"
     ],
     references: {
+      asset: "Asset",
       checklist: "Checklist"
     }
   },

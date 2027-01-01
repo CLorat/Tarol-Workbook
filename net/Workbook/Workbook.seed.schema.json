@@ -1345,6 +1345,66 @@
             "additionalProperties": false
           },
           {
+            "description": "Starts a checklist that is about an asset (`Asset is Trailer`), for one of them: a real run, or a test run of the version in test. The run keeps what is known about the asset now, so the worker sees it and the report says the same later.",
+            "type": "object",
+            "properties": {
+              "StartRunOnAsset": {
+                "type": "object",
+                "properties": {
+                  "checklist": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a Checklist an earlier step created."
+                  },
+                  "asset": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a Asset an earlier step created."
+                  },
+                  "assetType": {
+                    "description": "The name of a AssetType an earlier step created.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "performedBy": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "test": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "checklist",
+                  "asset",
+                  "assetType",
+                  "reference",
+                  "performedBy",
+                  "test"
+                ]
+              },
+              "as": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A name for the Run, for later steps to refer to it by."
+              },
+              "$comment": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "StartRunOnAsset"
+            ],
+            "additionalProperties": false
+          },
+          {
             "type": "object",
             "properties": {
               "AnswerItem": {

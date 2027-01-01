@@ -17,6 +17,8 @@ public static class ChecklistPrinter
         var writer = new Writer(definition);
         if (definition.Reference is { } reference)
             writer.StartReference(reference);
+        if (definition.Asset is { } asset)
+            writer.Asset(asset);
         foreach (var section in definition.Sections)
             writer.Section(section);
         if (definition.Summary is { } summary)
@@ -37,6 +39,9 @@ public static class ChecklistPrinter
             var spec = Spec(reference);
             Line(0, "Reference is " + (spec.StartsWith("text, ", StringComparison.Ordinal) ? spec[6..] : spec));
         }
+
+        public void Asset(AssetUse asset) =>
+            Line(0, $"Asset is {asset.Type}" + (asset.Show is { } show ? ", show " + string.Join(" / ", show) : ""));
 
         public void Summary(IReadOnlyList<SummaryLine> lines)
         {

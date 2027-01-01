@@ -37,7 +37,7 @@ public sealed class RunsElsewhereTests
     }
 
     private static RunsRow Row(Guid id, Guid checklist, string reference, RunState state, params (string Item, string Value)[] answers) =>
-        new(id, "Outbound", false, null, checklist, 1, reference, "Kim", At.AddDays(reference.Length), null,
+        new(id, "Outbound", false, null, checklist, 1, reference, null, null, "Kim", At.AddDays(reference.Length), null,
             answers.Select(a => new Answer(ItemKey.Create(a.Item).GetValueOrThrow(), AnswerValue.Create(a.Value).GetValueOrThrow(), Option.None, false, At, "kim")).ToList(),
             state);
 

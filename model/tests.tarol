@@ -400,6 +400,44 @@ test AVersionPublishedBeforeTestRunsHasNoReleaser {
   then reads { publishedBy <- null }
 }
 
+test ARunFromBeforeAssetsIsAboutNone {
+  when upcast Run.Started from 2 { checklist <- "0193f3c2-5a00-7000-8000-000000000002"  title <- "Inbound"  checklistVersion <- 1  definition <- "{}"  reference <- "LS-1"  performedBy <- "Kim"  startedBy <- "kim"  startedAt <- "2026-12-19T10:00:00Z"  test <- false }
+  then reads { asset <- null }
+}
+
+// A checklist about an asset (W-50). What its run keeps is tested in RunOnAssetTests.cs.
+
+test AChecklistAboutAnAssetStartsWithIt {
+  given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2027-01-04T08:00
+  given DefineAssetType { name <- "Trailer" } by ada -> trailer
+  given AddAsset { type <- trailer  number <- "HH-TR 101" } by ada -> one
+  given CreateChecklist { title <- "Handover" } by ada -> handover
+  given SaveDraft { draft <- "Asset is Trailer\nClean: yes / no\n" } on handover by ada
+  given ReleaseForTesting on handover by ada
+  when StartRunOnAsset { checklist <- handover  asset <- one  assetType <- trailer  reference <- "R-1"  performedBy <- "Kim"  test <- true } by kim
+  then state InProgress
+}
+
+test AChecklistAboutAnAssetDoesntStartWithoutIt {
+  given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2027-01-04T08:00
+  given CreateChecklist { title <- "Handover" } by ada -> handover
+  given SaveDraft { draft <- "Asset is Trailer\nClean: yes / no\n" } on handover by ada
+  given ReleaseForTesting on handover by ada
+  when StartTestRun { checklist <- handover  reference <- "R-1"  performedBy <- "Kim" } by kim
+  then error AssetNeeded
+}
+
+test AnAssetOfAnotherTypeIsRefused {
+  given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2027-01-04T08:00
+  given DefineAssetType { name <- "Forklift" } by ada -> forklift
+  given AddAsset { type <- forklift  number <- "FL 7" } by ada -> seven
+  given CreateChecklist { title <- "Handover" } by ada -> handover
+  given SaveDraft { draft <- "Asset is Trailer\nClean: yes / no\n" } on handover by ada
+  given ReleaseForTesting on handover by ada
+  when StartRunOnAsset { checklist <- handover  asset <- seven  assetType <- forklift  reference <- "R-1"  performedBy <- "Kim"  test <- true } by kim
+  then error AssetOfOtherType
+}
+
 // Check assets (W-49): a trailer's fields are defined in the app. What is filled in is
 // tested in AssetTests.cs: a test here can't write a list of records.
 

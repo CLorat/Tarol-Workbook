@@ -17,6 +17,12 @@ public partial class Run : AggregateRoot<Run>
     public PersonName PerformedBy { get; private set; }
     public string StartedBy { get; private set; } = "";
     public DateTimeOffset StartedAt { get; private set; }
+    /// <summary>
+    /// The asset the checklist is about, when it says so (`Asset is Trailer`), and the number it had at the start. What was known
+    /// about it then is copied into the definition, as a value list's values are (W-50).
+    /// </summary>
+    public Option<Id<Asset>> Asset { get; private set; }
+    public Option<AssetNumber> AssetNumber { get; private set; }
     /// <summary>A test run tries out a version in test: it is no record of a delivery and is marked as a test everywhere (W-45).</summary>
     public bool Test { get; private set; } = false;
     public IReadOnlyList<Answer> Answers { get; private set; } = [];
@@ -46,10 +52,11 @@ public partial class Run : AggregateRoot<Run>
     {
         var withValues = WorkbookRules.WithLists(checklistAggregate.Definition, valueLists.Source);
         if (checklistAggregate.State != ChecklistState.Published) return Error.Conflict(RunErrors.ChecklistNotPublished);
+        if (WorkbookRules.AsksForAsset(checklistAggregate.Definition)) return Error.Conflict(RunErrors.AssetNeeded);
         if (!WorkbookRules.ListsKnown(checklistAggregate.Definition, valueLists.Source)) return Error.Conflict(RunErrors.ListMissing);
         if (!WorkbookRules.ReferenceFits(withValues, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
         var run = new Run(Id<Run>.New(now));
-        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.CurrentVersion, withValues, reference, performedBy, actor, now, false));
+        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.CurrentVersion, withValues, reference, performedBy, actor, now, false, Option.None, Option.None));
         return run;
     }
 
@@ -58,10 +65,34 @@ public partial class Run : AggregateRoot<Run>
     {
         var withValues = WorkbookRules.WithLists(checklistAggregate.CandidateDefinition, valueLists.Source);
         if (!checklistAggregate.InTest) return Error.Conflict(RunErrors.NoVersionInTest);
+        if (WorkbookRules.AsksForAsset(checklistAggregate.CandidateDefinition)) return Error.Conflict(RunErrors.AssetNeeded);
         if (!WorkbookRules.ListsKnown(checklistAggregate.CandidateDefinition, valueLists.Source)) return Error.Conflict(RunErrors.ListMissing);
         if (!WorkbookRules.ReferenceFits(withValues, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
         var run = new Run(Id<Run>.New(now));
-        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.LastVersion, withValues, reference, performedBy, actor, now, true));
+        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.LastVersion, withValues, reference, performedBy, actor, now, true, Option.None, Option.None));
+        return run;
+    }
+
+    /// <summary>
+    /// Starts a checklist that is about an asset (`Asset is Trailer`), for one of them: a real run, or a test run of the version in
+    /// test. The run keeps what is known about the asset now, so the worker sees it and the report says the same later.
+    /// </summary>
+    public static Result<Run> StartRunOnAsset(Id<Checklist> checklist, Id<Asset> asset, Id<AssetType> assetType, Reference reference, PersonName performedBy, bool test, Checklist checklistAggregate, Asset assetAggregate, AssetType assetTypeAggregate, ValueLists valueLists, string actor, DateTimeOffset now)
+    {
+        var @base = test ? checklistAggregate.CandidateDefinition : checklistAggregate.Definition;
+        var withValues = WorkbookRules.WithLists(@base, valueLists.Source);
+        var withAsset = WorkbookRules.WithAsset(withValues, assetTypeAggregate.Fields, assetAggregate.Values);
+        if (!(test || checklistAggregate.State == ChecklistState.Published)) return Error.Conflict(RunErrors.ChecklistNotPublished);
+        if (!(!test || checklistAggregate.InTest)) return Error.Conflict(RunErrors.NoVersionInTest);
+        if (!WorkbookRules.AsksForAsset(@base)) return Error.Conflict(RunErrors.NoAssetAsked);
+        if (assetAggregate.Type != assetType) return Invalid.Field("asset", RunErrors.AssetOfOtherType);
+        if (!WorkbookRules.IsAbout(@base, assetTypeAggregate.Name)) return Invalid.Field("asset", RunErrors.AssetOfOtherType);
+        if (assetAggregate.State != AssetState.InUse) return Error.Conflict(RunErrors.AssetNotInUse);
+        if (!WorkbookRules.ShowsFieldsOf(@base, assetTypeAggregate.Fields)) return Error.Conflict(RunErrors.AssetFieldMissing);
+        if (!WorkbookRules.ListsKnown(@base, valueLists.Source)) return Error.Conflict(RunErrors.ListMissing);
+        if (!WorkbookRules.ReferenceFits(withValues, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
+        var run = new Run(Id<Run>.New(now));
+        run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, test ? checklistAggregate.LastVersion : checklistAggregate.CurrentVersion, withAsset, reference, performedBy, actor, now, test, asset, assetAggregate.Number));
         return run;
     }
 

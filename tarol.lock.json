@@ -637,7 +637,7 @@
       ]
     },
     "Workbook/run.started": {
-      "version": 2,
+      "version": 3,
       "fields": [
         {
           "name": "checklist",
@@ -687,6 +687,16 @@
         {
           "name": "test",
           "type": "Bool",
+          "pii": false
+        },
+        {
+          "name": "asset",
+          "type": "Asset?",
+          "pii": false
+        },
+        {
+          "name": "assetNumber",
+          "type": "AssetNumber?",
           "pii": false
         }
       ]
@@ -990,7 +1000,7 @@
       ]
     },
     "Workbook/Runs": {
-      "version": 2,
+      "version": 3,
       "columns": [
         {
           "name": "title",
@@ -1020,6 +1030,16 @@
         {
           "name": "reference",
           "type": "Reference",
+          "pii": false
+        },
+        {
+          "name": "asset",
+          "type": "Asset?",
+          "pii": false
+        },
+        {
+          "name": "assetNumber",
+          "type": "AssetNumber?",
           "pii": false
         },
         {

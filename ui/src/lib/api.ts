@@ -127,6 +127,12 @@ export interface AssetTypesRow {
   state: AssetTypeState;
 }
 
+export interface AssetUse {
+  type: string;
+  show?: string[] | null;
+  known?: KnownValue[] | null;
+}
+
 export interface AssetsRow {
   id: string;
   number: string;
@@ -185,6 +191,7 @@ export interface ChecklistDefinition {
   sections: Section[];
   reference?: Item | null;
   summary?: SummaryLine[] | null;
+  asset?: AssetUse | null;
 }
 
 export interface ChecklistDetails {
@@ -312,6 +319,8 @@ export interface Format {
 
 export type FormatKind = "Like" | "Pattern";
 
+export type IdOfAsset = AssetId;
+
 export type IdOfAssetType = AssetTypeId;
 
 export type IdOfChecklist = ChecklistId;
@@ -354,6 +363,13 @@ export type ItemKind = "Check" | "YesNo" | "Number" | "Count" | "Text" | "Scan" 
 
 /** Any JSON value */
 export type JsonNode = string | number | boolean | object | JsonNode[];
+
+export interface KnownValue {
+  label: string;
+  kind: FieldKind;
+  value: string | null;
+  unit?: string | null;
+}
 
 export interface LanguageInfo {
   description: string;
@@ -442,6 +458,8 @@ export interface RunDetails {
   checklist: IdOfChecklist;
   checklistVersion: number;
   reference: Reference;
+  asset: IdOfAsset | null;
+  assetNumber: AssetNumber | null;
   performedBy: PersonName;
   startedBy: string;
   startedAt: string;
@@ -493,6 +511,8 @@ export interface RunsRow {
   checklist: string;
   checklistVersion: number;
   reference: string;
+  asset: string | null;
+  assetNumber: string | null;
   performedBy: string;
   startedAt: string;
   completedAt: string | null;
@@ -550,6 +570,15 @@ export interface StartRun {
   checklist: IdOfChecklist;
   reference: Reference;
   performedBy: PersonName;
+}
+
+export interface StartRunOnAsset {
+  checklist: IdOfChecklist;
+  asset: IdOfAsset;
+  assetType: IdOfAssetType;
+  reference: Reference;
+  performedBy: PersonName;
+  test: boolean;
 }
 
 export interface StartTestRun {
@@ -985,6 +1014,8 @@ export type RunsQuery = {
   readonly checklist?: string | undefined;
   /** Equal to the row's test; absent: any */
   readonly test?: boolean | undefined;
+  /** Equal to the row's asset; absent: any */
+  readonly asset?: string | undefined;
   /** The order (default StartedAt); the id breaks ties */
   readonly sort?: "Title" | "Reference" | "PerformedBy" | "StartedAt" | undefined;
   /** The cursor of the previous page (its next) */
@@ -994,7 +1025,7 @@ export type RunsQuery = {
   /** Also count every row of the filters (total) */
   readonly count?: boolean | undefined;
   /** Also count the rows of the filters per value of these filters (facets); repeat the key or separate by commas */
-  readonly facets?: readonly ("state" | "checklist" | "test")[] | undefined;
+  readonly facets?: readonly ("state" | "checklist" | "test" | "asset")[] | undefined;
 };
 
 /** The facet counts of Runs (`facets: [...]`): per facet the values held, the most frequent first. */
@@ -1017,6 +1048,13 @@ export type RunsFacets = {
   test?: ({
   /** A value of test (null: the rows without one) */
   value: boolean | null;
+  /** The rows that hold the value */
+  count: number;
+})[];
+  /** The values of asset held by the rows of the filters, the most frequent first (an array column: per element) */
+  asset?: ({
+  /** A value of asset (null: the rows without one) */
+  value: string | null;
   /** The rows that hold the value */
   count: number;
 })[];
@@ -1053,13 +1091,19 @@ export type SetTesterMayReleaseCode = "Auth.Forbidden" | "Idempotency.DuplicateK
 export type SetTesterMayReleaseInput = SetTesterMayRelease;
 
 /** The codes StartRun answers with, as the backend declares them (x-tarol-errors). */
-export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.ChecklistNotPublished" | "Run.ListMissing" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
+export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.AssetNeeded" | "Run.ChecklistNotPublished" | "Run.ListMissing" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
 
 /** The input of StartRun. */
 export type StartRunInput = StartRun;
 
+/** The codes StartRunOnAsset answers with, as the backend declares them (x-tarol-errors). */
+export type StartRunOnAssetCode = "Asset.NotFound" | "AssetType.NotFound" | "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.AssetFieldMissing" | "Run.AssetNotInUse" | "Run.AssetOfOtherType" | "Run.ChecklistNotPublished" | "Run.ListMissing" | "Run.NoAssetAsked" | "Run.NoVersionInTest" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
+
+/** The input of StartRunOnAsset. */
+export type StartRunOnAssetInput = StartRunOnAsset;
+
 /** The codes StartTestRun answers with, as the backend declares them (x-tarol-errors). */
-export type StartTestRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.ListMissing" | "Run.NoVersionInTest" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
+export type StartTestRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.AssetNeeded" | "Run.ListMissing" | "Run.NoVersionInTest" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
 
 /** The input of StartTestRun. */
 export type StartTestRunInput = StartTestRun;
@@ -1655,6 +1699,33 @@ export const shapes = {
         },
       },
     },
+    startRunOnAsset: {
+      kind: "creation",
+      params: {},
+      fields: {
+        checklist: {
+          type: "id",
+          id: "Checklist",
+        },
+        asset: {
+          type: "id",
+          id: "Asset",
+        },
+        assetType: {
+          type: "id",
+          id: "AssetType",
+        },
+        reference: {
+          type: "text",
+        },
+        performedBy: {
+          type: "text",
+        },
+        test: {
+          type: "boolean",
+        },
+      },
+    },
     startTestRun: {
       kind: "creation",
       params: {},
@@ -2162,6 +2233,15 @@ export const shapes = {
         reference: {
           type: "text",
         },
+        asset: {
+          type: "id",
+          id: "Asset",
+          nullable: true,
+        },
+        assetNumber: {
+          type: "text",
+          nullable: true,
+        },
         performedBy: {
           type: "text",
         },
@@ -2397,6 +2477,14 @@ export const shapes = {
         reference: {
           type: "text",
         },
+        asset: {
+          type: "uuid",
+          nullable: true,
+        },
+        assetNumber: {
+          type: "text",
+          nullable: true,
+        },
         performedBy: {
           type: "text",
         },
@@ -2464,9 +2552,13 @@ export const shapes = {
           type: "boolean",
           optional: true,
         },
+        asset: {
+          type: "uuid",
+          optional: true,
+        },
       },
       sort: ["Title", "Reference", "PerformedBy", "StartedAt"],
-      facets: ["state", "checklist", "test"],
+      facets: ["state", "checklist", "test", "asset"],
     },
     tarolAudit: {
       kind: "list",
@@ -2739,6 +2831,8 @@ export const requests = {
   setTesterMayRelease: (body: SetTesterMayReleaseInput): ChangeRequest<Created<TestPolicyId> | undefined> => ({ method: 'POST', path: `/api/test-policies/set-tester-may-release`, body }),
   /** POST /api/runs */
   startRun: (body: StartRunInput): ChangeRequest<Created<RunId>> => ({ method: 'POST', path: `/api/runs`, body }),
+  /** POST /api/runs/on-asset */
+  startRunOnAsset: (body: StartRunOnAssetInput): ChangeRequest<Created<RunId>> => ({ method: 'POST', path: `/api/runs/on-asset`, body }),
   /** POST /api/runs/test */
   startTestRun: (body: StartTestRunInput): ChangeRequest<Created<RunId>> => ({ method: 'POST', path: `/api/runs/test`, body }),
   /** GET /api/runs/{run}/summary */
@@ -2865,6 +2959,14 @@ export const rules = {
     "reference": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
     "performedBy": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
   },
+  startRunOnAsset: {
+    "checklist": [{"rule":"Required","code":"Required"}],
+    "asset": [{"rule":"Required","code":"Required"}],
+    "assetType": [{"rule":"Required","code":"Required"}],
+    "reference": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
+    "performedBy": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
+    "test": [{"rule":"Required","code":"Required"}],
+  },
   startTestRun: {
     "checklist": [{"rule":"Required","code":"Required"}],
     "reference": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":100}],
@@ -2931,8 +3033,9 @@ export const errors = {
   saveValueLists: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "ValueLists.ListsInvalid"],
   setRequiredTestRuns: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "TestPolicy.TestRunsOutOfRange"],
   setTesterMayRelease: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required"],
-  startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
-  startTestRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.ListMissing", "Run.NoVersionInTest", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
+  startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AssetNeeded", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
+  startRunOnAsset: ["Asset.NotFound", "AssetType.NotFound", "Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AssetFieldMissing", "Run.AssetNotInUse", "Run.AssetOfOtherType", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.NoAssetAsked", "Run.NoVersionInTest", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
+  startTestRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AssetNeeded", "Run.ListMissing", "Run.NoVersionInTest", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   summarizeRun: ["Auth.Forbidden", "Run.NotFound"],
   tarolAudit: ["Auth.Forbidden", "Auth.Tenant"],
   tarolMe: ["Auth.Tenant", "Auth.Subject", "Auth.Required"],
@@ -3041,6 +3144,9 @@ export function tarol(client: TarolClient) {
       /** POST /api/runs */
       startRun: (input: StartRunInput, options?: ChangeOptions): Promise<Result<Created<RunId>, StartRunCode>> =>
         client.change<Created<RunId>>(requests.startRun(input), options) as Promise<Result<Created<RunId>, StartRunCode>>,
+      /** POST /api/runs/on-asset */
+      startRunOnAsset: (input: StartRunOnAssetInput, options?: ChangeOptions): Promise<Result<Created<RunId>, StartRunOnAssetCode>> =>
+        client.change<Created<RunId>>(requests.startRunOnAsset(input), options) as Promise<Result<Created<RunId>, StartRunOnAssetCode>>,
       /** POST /api/runs/test */
       startTestRun: (input: StartTestRunInput, options?: ChangeOptions): Promise<Result<Created<RunId>, StartTestRunCode>> =>
         client.change<Created<RunId>>(requests.startTestRun(input), options) as Promise<Result<Created<RunId>, StartTestRunCode>>,

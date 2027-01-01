@@ -154,6 +154,9 @@ export const access = {
   startRun: {
     worker: "always"
   },
+  startRunOnAsset: {
+    worker: "always"
+  },
   startTestRun: {
     worker: "always"
   },

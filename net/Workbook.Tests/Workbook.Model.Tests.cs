@@ -1117,6 +1117,84 @@ public sealed class WorkbookModelTests
     }
 
     [Fact]
+    public void ARunFromBeforeAssetsIsAboutNone()
+    {
+        var codec = new EventCodec(Json);
+        global::Workbook.GeneratedModule.Module.Aggregates!(codec);
+        var started1 = Assert.IsType<Run.Started>(codec.Decode(Run.StreamType, new EventType("run.started", 2), """{"checklist":"0193f3c2-5a00-7000-8000-000000000002","title":"Inbound","checklistVersion":1,"definition":"{}","reference":"LS-1","performedBy":"Kim","startedBy":"kim","startedAt":"2026-12-19T10:00:00Z","test":false}"""u8));
+        Assert.True(started1.Asset.IsNone);
+    }
+
+    [Fact]
+    public async Task AChecklistAboutAnAssetStartsWithIt()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new SaveValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given SaveValueLists: {outcome1.Result}");
+        var outcome2 = await test.When(new DefineAssetType(new AssetTypeName("Trailer")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given DefineAssetType: {outcome2.Result}");
+        var trailer = (Id<AssetType>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new AddAsset(trailer, new AssetNumber("HH-TR 101")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddAsset: {outcome3.Result}");
+        var one = (Id<Asset>)outcome3.Result.GetValueOrThrow().StreamId;
+        var outcome4 = await test.When(new CreateChecklist(new ChecklistTitle("Handover"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given CreateChecklist: {outcome4.Result}");
+        var handover = (Id<Checklist>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new SaveDraft(handover, new ChecklistSource("Asset is Trailer\nClean: yes / no\n")), Actor.User("ada"));
+        Assert.True(outcome5.Result.IsSuccess, $"given SaveDraft: {outcome5.Result}");
+        var outcome6 = await test.When(new ReleaseForTesting(handover), Actor.User("ada"));
+        Assert.True(outcome6.Result.IsSuccess, $"given ReleaseForTesting: {outcome6.Result}");
+        var outcome7 = await test.When(new StartRunOnAsset(handover, one, trailer, new Reference("R-1"), new PersonName("Kim"), true), Actor.User("kim"));
+        var run = (Id<Run>)outcome7.Result.GetValueOrThrow().StreamId;
+        Assert.Equal(RunState.InProgress, test.Load(run).State);
+    }
+
+    [Fact]
+    public async Task AChecklistAboutAnAssetDoesntStartWithoutIt()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new SaveValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given SaveValueLists: {outcome1.Result}");
+        var outcome2 = await test.When(new CreateChecklist(new ChecklistTitle("Handover"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given CreateChecklist: {outcome2.Result}");
+        var handover = (Id<Checklist>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new SaveDraft(handover, new ChecklistSource("Asset is Trailer\nClean: yes / no\n")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given SaveDraft: {outcome3.Result}");
+        var outcome4 = await test.When(new ReleaseForTesting(handover), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given ReleaseForTesting: {outcome4.Result}");
+        var outcome5 = await test.When(new StartTestRun(handover, new Reference("R-1"), new PersonName("Kim")), Actor.User("kim"));
+        Assert.True(outcome5.Result.TryGetValue(out Violation? violation5), "expected the error AssetNeeded");
+        Assert.Equal(RunErrors.AssetNeeded, Assert.IsType<Error>(violation5).Code);
+    }
+
+    [Fact]
+    public async Task AnAssetOfAnotherTypeIsRefused()
+    {
+        var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());
+        test.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
+        var outcome1 = await test.When(new SaveValueLists(new ValueListsSource("# Carriers\nDHL\nDB Schenker\n")), Actor.User("ada"));
+        Assert.True(outcome1.Result.IsSuccess, $"given SaveValueLists: {outcome1.Result}");
+        var outcome2 = await test.When(new DefineAssetType(new AssetTypeName("Forklift")), Actor.User("ada"));
+        Assert.True(outcome2.Result.IsSuccess, $"given DefineAssetType: {outcome2.Result}");
+        var forklift = (Id<AssetType>)outcome2.Result.GetValueOrThrow().StreamId;
+        var outcome3 = await test.When(new AddAsset(forklift, new AssetNumber("FL 7")), Actor.User("ada"));
+        Assert.True(outcome3.Result.IsSuccess, $"given AddAsset: {outcome3.Result}");
+        var seven = (Id<Asset>)outcome3.Result.GetValueOrThrow().StreamId;
+        var outcome4 = await test.When(new CreateChecklist(new ChecklistTitle("Handover"), Option.None, Option.None), Actor.User("ada"));
+        Assert.True(outcome4.Result.IsSuccess, $"given CreateChecklist: {outcome4.Result}");
+        var handover = (Id<Checklist>)outcome4.Result.GetValueOrThrow().StreamId;
+        var outcome5 = await test.When(new SaveDraft(handover, new ChecklistSource("Asset is Trailer\nClean: yes / no\n")), Actor.User("ada"));
+        Assert.True(outcome5.Result.IsSuccess, $"given SaveDraft: {outcome5.Result}");
+        var outcome6 = await test.When(new ReleaseForTesting(handover), Actor.User("ada"));
+        Assert.True(outcome6.Result.IsSuccess, $"given ReleaseForTesting: {outcome6.Result}");
+        var outcome7 = await test.When(new StartRunOnAsset(handover, seven, forklift, new Reference("R-1"), new PersonName("Kim"), true), Actor.User("kim"));
+        Assert.True(outcome7.Result.TryGetValue(out Violation? violation7), "expected the error AssetOfOtherType");
+        Assert.Contains(Assert.IsType<Invalid>(violation7).Errors, error => error.Code == RunErrors.AssetOfOtherType);
+    }
+
+    [Fact]
     public async Task ATrailerTypeWithFields()
     {
         var tenant = Id<ITenant>.New();

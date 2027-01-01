@@ -37,6 +37,18 @@ public static partial class WorkbookRules
     /// </summary>
     public static partial bool ReferenceFits(string definition, Reference reference);
 
+    /// <summary>Whether the checklist is about an asset (`Asset is Trailer`, AssetUse).</summary>
+    public static partial bool AsksForAsset(string definition);
+
+    /// <summary>Whether it is about assets of the type with this name; case is ignored.</summary>
+    public static partial bool IsAbout(string definition, AssetTypeName type);
+
+    /// <summary>Whether the type has every field the checklist shows.</summary>
+    public static partial bool ShowsFieldsOf(string definition, IReadOnlyList<AssetField> fields);
+
+    /// <summary>The definition with what is known about the asset copied in, as the run keeps it.</summary>
+    public static partial string WithAsset(string definition, IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values);
+
     /// <summary>Whether every value list the checklist names exists (ValueListsText).</summary>
     public static partial bool ListsKnown(string definition, ValueListsSource lists);
 

@@ -14,6 +14,20 @@ public sealed class RunStartedV1ToV2 : IEventUpcaster
     }
 }
 
+/// <summary>Started as version 2 stored it, read as version 3.</summary>
+[Upcasts<Run>]
+public sealed class RunStartedV2ToV3 : IEventUpcaster
+{
+    public EventType From => new("run.started", 2);
+    public EventType Into => new("run.started", 3);
+
+    public void Upcast(System.Text.Json.Nodes.JsonObject payload)
+    {
+        payload["asset"] = null;
+        payload["assetNumber"] = null;
+    }
+}
+
 /// <summary>PhotoNoted as version 1 stored it, read as version 2.</summary>
 [Upcasts<Run>]
 public sealed class RunPhotoNotedV1ToV2 : IEventUpcaster

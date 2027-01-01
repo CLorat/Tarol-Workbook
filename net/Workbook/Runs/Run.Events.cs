@@ -3,8 +3,8 @@ namespace Workbook;
 
 public partial class Run
 {
-    [EventType("run.started", 2)]
-    public sealed record Started(Id<Checklist> Checklist, ChecklistTitle Title, Option<CustomerName> Customer, int ChecklistVersion, string Definition, Reference Reference, PersonName PerformedBy, string StartedBy, DateTimeOffset StartedAt, bool Test) : Event;
+    [EventType("run.started", 3)]
+    public sealed record Started(Id<Checklist> Checklist, ChecklistTitle Title, Option<CustomerName> Customer, int ChecklistVersion, string Definition, Reference Reference, PersonName PerformedBy, string StartedBy, DateTimeOffset StartedAt, bool Test, Option<Id<Asset>> Asset, Option<AssetNumber> AssetNumber) : Event;
     private void On(Started e)
     {
         Checklist = e.Checklist;
@@ -17,6 +17,8 @@ public partial class Run
         StartedBy = e.StartedBy;
         StartedAt = e.StartedAt;
         Test = e.Test;
+        Asset = e.Asset;
+        AssetNumber = e.AssetNumber;
         Trail = [.. Trail, new TrailEntry(TrailAction.Started, e.StartedAt, e.StartedBy, Option.None, Option.None, Option.None, Option.None, Option.None)];
         State = RunState.InProgress;
     }

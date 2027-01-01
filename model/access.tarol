@@ -13,7 +13,7 @@ role Admin claim "admin" en "Admin" {
 
 /// Fills in checklists.
 role Worker claim "worker" en "Worker" {
-  can execute StartRun, StartTestRun, AnswerItem, ClearAnswer, AddPhoto, RemovePhoto, CompleteRun, CancelRun, PrintRun, SummarizeRun
+  can execute StartRun, StartTestRun, StartRunOnAsset, AnswerItem, ClearAnswer, AddPhoto, RemovePhoto, CompleteRun, CancelRun, PrintRun, SummarizeRun
   can read Checklist, Run, RunPhoto, ValueLists, AssetType, Asset
 }
 
