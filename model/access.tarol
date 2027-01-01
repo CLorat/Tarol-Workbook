@@ -5,13 +5,16 @@ role Admin claim "admin" en "Admin" {
   can execute CreateChecklist, CopyChecklist, RenameChecklist, DescribeChecklist, SaveDraft, ReleaseForTesting, ReleaseVersion, RetireChecklist, ReactivateChecklist, SaveValueLists
   // the editor's preview, the language, the AI; a run's PDF (as the hand-written endpoints granted them: W-30)
   can execute PreviewChecklist, DescribeChecklistLanguage, DraftChecklist, PrintRun, SummarizeRun
-  can read Checklist, Run, RunPhoto, ValueLists, TestPolicy
+  // the check assets: their types with the fields, and what is known about each (W-49)
+  can execute DefineAssetType, RenameAssetType, AddAssetField, ChangeAssetField, RetireAssetField, RestoreAssetField, RetireAssetType, ReactivateAssetType
+  can execute AddAsset, ChangeAssetNumber, SaveAssetValues, RetireAsset, ReactivateAsset
+  can read Checklist, Run, RunPhoto, ValueLists, TestPolicy, AssetType, Asset
 }
 
 /// Fills in checklists.
 role Worker claim "worker" en "Worker" {
   can execute StartRun, StartTestRun, AnswerItem, ClearAnswer, AddPhoto, RemovePhoto, CompleteRun, CancelRun, PrintRun, SummarizeRun
-  can read Checklist, Run, RunPhoto, ValueLists
+  can read Checklist, Run, RunPhoto, ValueLists, AssetType, Asset
 }
 
 /// IT: decides for the whole warehouse how many test runs a version needs and whether a tester may release it. It writes no checklists and fills none in; somebody who

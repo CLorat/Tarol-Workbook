@@ -47,6 +47,8 @@ builder.Services.AddChecklistAi(builder.Configuration);
 // the operations' PDF: QuestPDF stays in the host (W-30)
 builder.Services.AddSingleton<IRunReport, RunPdf>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Add(ChecklistJson.Default));
+// the OpenAPI document asks for the type inside Option<DateOnly> (FieldValue.Date, W-49), which the model's own JSON context leaves out (WS-43)
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Add(AssetJson.Default));
 builder.Services.AddOpenApi(o => tarol.Modules.ConfigureOpenApi(o));
 
 var app = builder.Build();

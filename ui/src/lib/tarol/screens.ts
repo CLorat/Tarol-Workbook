@@ -69,6 +69,24 @@ export const screens = [
     icon: "run"
   },
   {
+    name: "AssetsScreen",
+    context: "Workbook",
+    route: "/assets",
+    title: "screen.AssetsScreen",
+    reads: [],
+    actions: [],
+    roles: [
+      "admin",
+      "worker"
+    ],
+    navigation: {
+      hidden: false,
+      group: "Work"
+    },
+    code: true,
+    icon: "asset"
+  },
+  {
     name: "ChecklistsScreen",
     context: "Workbook",
     route: "/checklists",
@@ -187,6 +205,45 @@ export function actions(screen: Screen, roles: readonly string[]): Screen['actio
 
 /** Per read (keys as tarol-codegen's `requests`): its aggregate, a list's visible columns, and the columns that refer to another aggregate. */
 export const reads = {
+  assetDetails: {
+    kind: "view",
+    aggregate: "Asset",
+    title: "number",
+    references: {
+      type: "AssetType"
+    }
+  },
+  assets: {
+    kind: "list",
+    aggregate: "Asset",
+    columns: [
+      "number",
+      "type",
+      "typeName",
+      "values",
+      "state"
+    ],
+    references: {
+      type: "AssetType"
+    },
+    copies: {
+      typeName: "type"
+    }
+  },
+  assetTypeDetails: {
+    kind: "view",
+    aggregate: "AssetType",
+    title: "name"
+  },
+  assetTypes: {
+    kind: "list",
+    aggregate: "AssetType",
+    columns: [
+      "name",
+      "fields",
+      "state"
+    ]
+  },
   checklistDetails: {
     kind: "view",
     aggregate: "Checklist",
@@ -297,6 +354,14 @@ export const reads = {
 
 /** Per aggregate: the list a form's reference picker searches, the column that names its rows, and (`labelRef`) the aggregate that column refers to. */
 export const pickers = {
+  Asset: {
+    list: "assets",
+    label: "number"
+  },
+  AssetType: {
+    list: "assetTypes",
+    label: "name"
+  },
   Checklist: {
     list: "checklists",
     label: "title"
@@ -333,6 +398,9 @@ export const hints = {
   removePhoto: {
     reason: "multiline"
   },
+  saveAssetValues: {
+    reason: "multiline"
+  },
   saveDraft: {
     draft: "multiline"
   },
@@ -348,6 +416,12 @@ export const errorFields = {
   },
   createChecklist: {
     "Checklist.TitleTaken": "title"
+  },
+  defineAssetType: {
+    "AssetType.AssetTypeNameTaken": "name"
+  },
+  renameAssetType: {
+    "AssetType.AssetTypeNameTaken": "name"
   },
   renameChecklist: {
     "Checklist.TitleTaken": "title"

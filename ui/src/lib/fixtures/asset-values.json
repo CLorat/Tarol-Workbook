@@ -1,0 +1,31 @@
+{
+  "fields": [
+    { "key": "mileage", "label": "Mileage", "kind": "WholeNumber", "unit": "km", "required": true, "min": 0, "max": 2000000, "choices": [], "retired": false },
+    { "key": "tread", "label": "Tyre tread", "kind": "DecimalNumber", "unit": "mm", "required": false, "min": null, "max": null, "choices": [], "retired": false },
+    { "key": "next-inspection", "label": "Next inspection", "kind": "CalendarDate", "unit": null, "required": false, "min": null, "max": null, "choices": [], "retired": false },
+    { "key": "tail-lift", "label": "Tail lift", "kind": "YesNo", "unit": null, "required": true, "min": null, "max": null, "choices": [], "retired": false },
+    { "key": "status", "label": "Status", "kind": "Choice", "unit": null, "required": true, "min": null, "max": null, "choices": ["free", "rented"], "retired": false },
+    { "key": "remarks", "label": "Remarks", "kind": "FreeText", "unit": null, "required": false, "min": null, "max": null, "choices": [], "retired": false },
+    { "key": "colour", "label": "Colour", "kind": "FreeText", "unit": null, "required": true, "min": null, "max": null, "choices": [], "retired": true }
+  ],
+  "cases": [
+    { "value": { "field": "mileage", "text": null, "number": 0, "date": null, "flag": null }, "problem": "Fits" },
+    { "value": { "field": "mileage", "text": null, "number": 2000000, "date": null, "flag": null }, "problem": "Fits" },
+    { "value": { "field": "mileage", "text": null, "number": 2000001, "date": null, "flag": null }, "problem": "Limits" },
+    { "value": { "field": "mileage", "text": null, "number": -1, "date": null, "flag": null }, "problem": "Limits" },
+    { "value": { "field": "mileage", "text": null, "number": 1.5, "date": null, "flag": null }, "problem": "Decimals" },
+    { "value": { "field": "mileage", "text": "12", "number": null, "date": null, "flag": null }, "problem": "Kind" },
+    { "value": { "field": "tread", "text": null, "number": 1.5, "date": null, "flag": null }, "problem": "Fits" },
+    { "value": { "field": "tread", "text": null, "number": 0.0000001, "date": null, "flag": null }, "problem": "Fits" },
+    { "value": { "field": "tread", "text": null, "number": 123456789012345, "date": null, "flag": null }, "problem": "Fits" },
+    { "value": { "field": "tread", "text": null, "number": 1234567890123456, "date": null, "flag": null }, "problem": "Digits" },
+    { "value": { "field": "next-inspection", "text": null, "number": null, "date": "2027-05-31", "flag": null }, "problem": "Fits" },
+    { "value": { "field": "tail-lift", "text": null, "number": null, "date": null, "flag": false }, "problem": "Fits" },
+    { "value": { "field": "tail-lift", "text": "no", "number": null, "date": null, "flag": null }, "problem": "Kind" },
+    { "value": { "field": "status", "text": "rented", "number": null, "date": null, "flag": null }, "problem": "Fits" },
+    { "value": { "field": "status", "text": "Rented", "number": null, "date": null, "flag": null }, "problem": "Entry" },
+    { "value": { "field": "remarks", "text": "new floor", "number": null, "date": null, "flag": null }, "problem": "Fits" },
+    { "value": { "field": "remarks", "text": "new floor", "number": 1, "date": null, "flag": null }, "problem": "Kind" },
+    { "value": { "field": "colour", "text": "red", "number": null, "date": null, "flag": null }, "problem": "Unused" }
+  ]
+}

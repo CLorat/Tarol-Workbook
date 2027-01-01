@@ -189,7 +189,9 @@ internal static class WorkbookHost
         return await client.PostAsync("/api/run-photos", form, cancellationToken);
     }
 
-    private static string Root()
+    /// <summary>The repository's folder.</summary>
+    /// <returns>Its path.</returns>
+    public static string Root()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "tarol.json")))

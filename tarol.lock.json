@@ -1,5 +1,243 @@
 {
   "events": {
+    "Workbook/asset_type.defined": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "name",
+          "type": "AssetTypeName",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/asset_type.field_added": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "key",
+          "type": "FieldKey",
+          "pii": false
+        },
+        {
+          "name": "label",
+          "type": "FieldLabel",
+          "pii": false
+        },
+        {
+          "name": "kind",
+          "type": "FieldKind",
+          "pii": false
+        },
+        {
+          "name": "unit",
+          "type": "FieldUnit?",
+          "pii": false
+        },
+        {
+          "name": "required",
+          "type": "Bool",
+          "pii": false
+        },
+        {
+          "name": "min",
+          "type": "Decimal?",
+          "pii": false
+        },
+        {
+          "name": "max",
+          "type": "Decimal?",
+          "pii": false
+        },
+        {
+          "name": "choices",
+          "type": "List<ChoiceText>",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/asset_type.field_changed": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "key",
+          "type": "FieldKey",
+          "pii": false
+        },
+        {
+          "name": "label",
+          "type": "FieldLabel",
+          "pii": false
+        },
+        {
+          "name": "unit",
+          "type": "FieldUnit?",
+          "pii": false
+        },
+        {
+          "name": "required",
+          "type": "Bool",
+          "pii": false
+        },
+        {
+          "name": "min",
+          "type": "Decimal?",
+          "pii": false
+        },
+        {
+          "name": "max",
+          "type": "Decimal?",
+          "pii": false
+        },
+        {
+          "name": "choices",
+          "type": "List<ChoiceText>",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/asset_type.field_restored": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "key",
+          "type": "FieldKey",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/asset_type.field_retired": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "key",
+          "type": "FieldKey",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/asset_type.reactivated": {
+      "version": 1,
+      "fields": []
+    },
+    "Workbook/asset_type.renamed": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "name",
+          "type": "AssetTypeName",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/asset_type.retired": {
+      "version": 1,
+      "fields": []
+    },
+    "Workbook/asset.added": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "type",
+          "type": "AssetType",
+          "pii": false
+        },
+        {
+          "name": "number",
+          "type": "AssetNumber",
+          "pii": false
+        },
+        {
+          "name": "at",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/asset.filled": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "values",
+          "type": "List<FieldValue>",
+          "pii": false
+        },
+        {
+          "name": "changed",
+          "type": "List<FieldValue>",
+          "pii": false
+        },
+        {
+          "name": "reason",
+          "type": "Reason?",
+          "pii": false
+        },
+        {
+          "name": "at",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/asset.number_changed": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "number",
+          "type": "AssetNumber",
+          "pii": false
+        },
+        {
+          "name": "at",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/asset.reactivated": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "at",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/asset.retired": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "at",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User",
+          "pii": false
+        }
+      ]
+    },
     "Workbook/checklist.created": {
       "version": 1,
       "fields": [
@@ -618,6 +856,59 @@
     }
   },
   "lists": {
+    "Workbook/Assets": {
+      "version": 1,
+      "columns": [
+        {
+          "name": "number",
+          "type": "AssetNumber",
+          "pii": false
+        },
+        {
+          "name": "type",
+          "type": "AssetType",
+          "pii": false
+        },
+        {
+          "name": "values",
+          "type": "List<FieldValue>",
+          "pii": false,
+          "column": "json"
+        },
+        {
+          "name": "state",
+          "type": "AssetState",
+          "pii": false
+        },
+        {
+          "name": "typeName",
+          "type": "AssetTypeName",
+          "pii": false,
+          "copied": "type.name from AssetTypes"
+        }
+      ]
+    },
+    "Workbook/AssetTypes": {
+      "version": 1,
+      "columns": [
+        {
+          "name": "name",
+          "type": "AssetTypeName",
+          "pii": false
+        },
+        {
+          "name": "fields",
+          "type": "List<AssetField>",
+          "pii": false,
+          "column": "json"
+        },
+        {
+          "name": "state",
+          "type": "AssetTypeState",
+          "pii": false
+        }
+      ]
+    },
     "Workbook/Checklists": {
       "version": 2,
       "columns": [

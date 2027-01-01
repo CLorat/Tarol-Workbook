@@ -15,6 +15,15 @@ screen RunsScreen {
   actions CancelRun
 }
 
+// written by the app: the table has a column for each field an admin defined, which no build knows, and an admin reaches the asset types from it (W-49)
+screen AssetsScreen implemented in code {
+  route "/assets"
+  title en "Assets"
+  navigation group "Work" en "Work"
+  icon "asset"
+  shows Assets, AssetTypes
+}
+
 screen ChecklistsScreen {
   route "/checklists"
   title en "Checklists"

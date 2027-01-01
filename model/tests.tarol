@@ -399,3 +399,66 @@ test AVersionPublishedBeforeTestRunsHasNoReleaser {
   when upcast Checklist.Published from 1 { currentVersion <- 1  definition <- "{}"  itemCount <- 1 }
   then reads { publishedBy <- null }
 }
+
+// Check assets (W-49): a trailer's fields are defined in the app. What is filled in is
+// tested in AssetTests.cs: a test here can't write a list of records.
+
+test ATrailerTypeWithFields {
+  given DefineAssetType { name <- "Trailer" } by ada at 2027-01-01T08:00 -> trailer
+  given AddAssetField { key <- "mileage"  label <- "Mileage"  kind <- WholeNumber  unit <- "km"  required <- true  min <- 0  choices <- [] } on trailer by ada
+  given AddAssetField { key <- "next-inspection"  label <- "Next inspection"  kind <- CalendarDate  required <- false  choices <- [] } on trailer by ada
+  given AddAssetField { key <- "status"  label <- "Status"  kind <- Choice  required <- false  choices <- ["free", "rented"] } on trailer by ada
+  given AddAsset { type <- trailer  number <- "KS-TR 101" } by ada at 2027-01-01T09:00 -> asset
+  then state InUse of asset
+  then list Assets where type == trailer count 1
+}
+
+test OneNumberPerTypeUntilTheAssetIsRetired {
+  from ATrailerTypeWithFields
+  when AddAsset { type <- trailer  number <- "ks-tr 101" } by ada
+  then error AssetNumberTaken
+  given DefineAssetType { name <- "Forklift" } by ada -> forklift
+  when AddAsset { type <- forklift  number <- "KS-TR 101" } by ada
+  then ok
+  given RetireAsset on asset by ada
+  when AddAsset { type <- trailer  number <- "KS-TR 101" } by ada
+  then ok
+  when ReactivateAsset on asset by ada
+  then error AssetNumberTaken
+}
+
+test ARetiredAssetIsNotChanged {
+  from ATrailerTypeWithFields
+  given RetireAsset on asset by ada
+  when ChangeAssetNumber { number <- "KS-TR 102" } on asset by ada
+  then error AssetRetired
+  when ReactivateAsset on asset by ada
+  then state InUse of asset
+}
+
+test ARetiredTypeGetsNoNewAssets {
+  from ATrailerTypeWithFields
+  given RetireAssetType on trailer by ada
+  when AddAsset { type <- trailer  number <- "KS-TR 102" } by ada
+  then error TypeNotInUse
+  when AddAssetField { key <- "colour"  label <- "Colour"  kind <- FreeText  required <- false  choices <- [] } on trailer by ada
+  then error AssetTypeRetired
+}
+
+test AFieldSaysOnlyWhatItsKindHas {
+  from ATrailerTypeWithFields
+  when AddAssetField { key <- "mileage"  label <- "Mileage again"  kind <- WholeNumber  required <- false  choices <- [] } on trailer by ada
+  then error FieldKeyTaken
+  when AddAssetField { key <- "tyres"  label <- "Tyres"  kind <- Choice  required <- false  choices <- [] } on trailer by ada
+  then error ChoicesNeeded
+  when AddAssetField { key <- "tyres"  label <- "Tyres"  kind <- FreeText  required <- false  choices <- ["good"] } on trailer by ada
+  then error OnlyForChoices
+  when AddAssetField { key <- "tread"  label <- "Tread"  kind <- DecimalNumber  required <- false  min <- 9  max <- 2  choices <- [] } on trailer by ada
+  then error BoundsReversed
+  when AddAssetField { key <- "colour"  label <- "Colour"  kind <- FreeText  unit <- "km"  required <- false  choices <- [] } on trailer by ada
+  then error OnlyForNumbers
+  when ChangeAssetField { key <- "status"  label <- "Status"  required <- false  choices <- [] } on trailer by ada
+  then error ChoicesNeeded
+  when RetireAssetField { key <- "colour" } on trailer by ada
+  then error FieldUnknown
+}

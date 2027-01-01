@@ -1,0 +1,317 @@
+context Workbook
+
+// Check assets (W-49): what the warehouse checks again and again, such as its trailers. An admin defines each type with its
+// fields in the app, as data; what is filled in belongs to one asset and is checked against the type's fields (AssetFields).
+
+/// What a field holds. Fixed once the field exists: the stored values depend on it.
+enum FieldKind: FreeText en "Text", WholeNumber en "Whole number", DecimalNumber en "Decimal number", CalendarDate en "Date", YesNo en "Yes or no", Choice en "Choice"
+
+value AssetTypeName: String (length 1..80, pattern "^\\S(.*\\S)?$") en "Name"
+/// Names the field for good, in the stored values and the history; its label may change.
+value FieldKey: String (pattern "^[a-z][a-z0-9-]{0,59}$") en "Key"
+value FieldLabel: String (length 1..80, pattern "^\\S(.*\\S)?$") en "Label"
+value FieldUnit: String (length 1..20, pattern "^\\S(.*\\S)?$") en "Unit"
+value ChoiceText: String (length 1..80, pattern "^\\S(.*\\S)?$") en "Choice"
+/// What is written on the asset: a licence plate, a fleet number. No spaces around it, or `KS-1` and `KS-1 ` were two trailers.
+value AssetNumber: String (length 1..60, pattern "^\\S(.*\\S)?$") en "Number"
+
+/// A field of an asset type.
+record AssetField {
+  key: FieldKey
+  label: FieldLabel
+  kind: FieldKind en "Kind"
+  unit: FieldUnit?
+  /// A required field that is empty is something to do, never a refusal: a field can be added to a type long in use.
+  required: Bool en "Required"
+  min: Decimal? en "At least"
+  max: Decimal? en "At most"
+  choices: List<ChoiceText> en "Choices"
+  /// No new value; what is stored stays readable.
+  retired: Bool en "No longer used"
+}
+
+/// A kind of asset, such as a trailer, with the fields its assets have.
+aggregate AssetType {
+  name: AssetTypeName
+  fields: List<AssetField> en "Fields"
+  states en "Status" Active initial en "In use", Retired en "No longer used"
+  frozen in Retired raises AssetTypeRetired
+  unique name ignoring case raises AssetTypeNameTaken released in Retired
+
+  event Defined en "Defined" { name: AssetTypeName  -> Active }
+  event Renamed en "Renamed" { name: AssetTypeName }
+  event FieldAdded en "Field added" {
+    key: FieldKey  label: FieldLabel  kind: FieldKind  unit: FieldUnit?  required: Bool  min: Decimal?  max: Decimal?  choices: List<ChoiceText>
+    add fields {
+      key <- event.key  label <- event.label  kind <- event.kind  unit <- event.unit  required <- event.required
+      min <- event.min  max <- event.max  choices <- event.choices  retired <- false
+    }
+  }
+  event FieldChanged en "Field changed" {
+    key: FieldKey  label: FieldLabel  unit: FieldUnit?  required: Bool  min: Decimal?  max: Decimal?  choices: List<ChoiceText>
+    update fields where f => f.key == event.key {
+      label <- event.label  unit <- event.unit  required <- event.required  min <- event.min  max <- event.max  choices <- event.choices
+    }
+  }
+  event FieldRetired en "Field retired" { key: FieldKey  update fields where f => f.key == event.key { retired <- true } }
+  event FieldRestored en "Field used again" { key: FieldKey  update fields where f => f.key == event.key { retired <- false } }
+  event Retired en "Retired" { -> Retired }
+  event Reactivated en "Used again" { -> Active }
+
+  error AssetTypeRetired conflict en "The asset type is no longer used."
+  error AssetTypeNameTaken conflict en "An asset type with this name exists."
+  error FieldKeyTaken conflict en "The asset type has a field with this name."
+  error FieldUnknown unprocessable en "The asset type has no such field."
+  error TooManyFields conflict en "An asset type has at most 50 fields."
+  error BoundsReversed invalid en "The lower limit is above the upper one."
+  error OnlyForNumbers invalid en "Only a number has a unit and limits."
+  error ChoicesNeeded invalid en "A choice needs at least one entry."
+  error OnlyForChoices invalid en "Only a choice has entries."
+}
+
+command DefineAssetType creates AssetType {
+  name: AssetTypeName
+  label en "New asset type"
+  emits Defined from input
+}
+
+command RenameAssetType on AssetType {
+  name: AssetTypeName
+  label en "Rename"
+  skip when name == input.name
+  emits Renamed from input
+}
+
+command AddAssetField on AssetType {
+  key: FieldKey
+  label: FieldLabel
+  kind: FieldKind en "Kind"
+  unit: FieldUnit?
+  required: Bool en "Required"
+  min: Decimal? en "At least"
+  max: Decimal? en "At most"
+  choices: List<ChoiceText> (count 0..100) en "Choices"
+  label en "Add a field"
+  let numeric = input.kind == WholeNumber or input.kind == DecimalNumber
+  guard room: count(fields) < 50 raises TooManyFields
+  guard fresh: not any(fields, f => f.key == input.key) raises FieldKeyTaken
+  guard bounds: input.min == null or input.max == null or input.min <= input.max raises BoundsReversed at max
+  guard unitOfNumber: numeric or input.unit == null raises OnlyForNumbers at unit
+  guard limitsOfNumber: numeric or (input.min == null and input.max == null) raises OnlyForNumbers at min
+  guard choosable: input.kind != Choice or any(input.choices) raises ChoicesNeeded at choices
+  guard chosen: input.kind == Choice or not any(input.choices) raises OnlyForChoices at choices
+  emits FieldAdded from input
+}
+
+/// Everything about a field but its key and its kind. Stored values stay as they are, also when they no longer fit.
+command ChangeAssetField on AssetType {
+  key: FieldKey
+  label: FieldLabel
+  unit: FieldUnit?
+  required: Bool en "Required"
+  min: Decimal? en "At least"
+  max: Decimal? en "At most"
+  choices: List<ChoiceText> (count 0..100) en "Choices"
+  label en "Change a field"
+  let numeric = any(fields, f => f.key == input.key and (f.kind == WholeNumber or f.kind == DecimalNumber))
+  let choice = any(fields, f => f.key == input.key and f.kind == Choice)
+  guard known: any(fields, f => f.key == input.key) raises FieldUnknown
+  guard bounds: input.min == null or input.max == null or input.min <= input.max raises BoundsReversed at max
+  guard unitOfNumber: numeric or input.unit == null raises OnlyForNumbers at unit
+  guard limitsOfNumber: numeric or (input.min == null and input.max == null) raises OnlyForNumbers at min
+  guard choosable: not choice or any(input.choices) raises ChoicesNeeded at choices
+  guard chosen: choice or not any(input.choices) raises OnlyForChoices at choices
+  emits FieldChanged from input
+}
+
+/// The field takes no new value and is asked for no more; what is filled in stays. A field is never deleted.
+command RetireAssetField on AssetType {
+  key: FieldKey
+  label en "Retire the field"
+  skip when any(fields, f => f.key == input.key and f.retired)
+  guard known: any(fields, f => f.key == input.key) raises FieldUnknown
+  emits FieldRetired from input
+}
+
+command RestoreAssetField on AssetType {
+  key: FieldKey
+  label en "Use the field again"
+  skip when any(fields, f => f.key == input.key and not f.retired)
+  guard known: any(fields, f => f.key == input.key) raises FieldUnknown
+  emits FieldRestored from input
+}
+
+command RetireAssetType on AssetType {
+  label en "Retire"
+  transitions Active -> Retired
+  emits Retired
+}
+
+command ReactivateAssetType on AssetType unfreezes {
+  label en "Use again"
+  transitions Retired -> Active
+  emits Reactivated
+}
+
+view AssetTypeDetails of AssetType {
+  shows name, state, fields
+  title name
+}
+
+list AssetTypes of AssetType {
+  columns name sort default, fields, state
+  filter state
+}
+
+/// The value of one field: exactly the member of the field's kind is filled (AssetFields); none empties the field.
+record FieldValue {
+  field: FieldKey
+  text: String? (length 1..500)
+  number: Decimal?
+  date: Date?
+  flag: Bool?
+}
+
+/// What an entry of an asset's history records.
+enum AssetAction: Added en "Added", NumberChanged en "Number changed", Filled en "Filled in", Retired en "Retired", Reactivated en "Used again"
+
+/// One step in an asset's history.
+record AssetChange {
+  action: AssetAction
+  at: DateTime
+  by: User
+  field: FieldKey?
+  /// What the field was set to, nothing when it was emptied.
+  text: String?
+  number: Decimal?
+  date: Date?
+  flag: Bool?
+  reason: Reason?
+  /// The asset's new number, when that changed.
+  renumbered: AssetNumber?
+}
+
+/// One thing the warehouse checks again and again, such as a trailer, with what is known about it now and how it came to that.
+aggregate Asset {
+  type: AssetType en "Type"
+  number: AssetNumber
+  values: List<FieldValue> en "Values"
+  history: List<AssetChange> en "History"
+  states en "Status" InUse initial en "In use", Retired en "No longer used"
+  frozen in Retired raises AssetRetired
+  unique (type, number) ignoring case raises AssetNumberTaken released in Retired
+
+  event Added en "Added" {
+    type: AssetType  number: AssetNumber  at: DateTime  by: User
+    add history { action <- AssetAction.Added  at <- event.at  by <- event.by }
+    -> InUse
+  }
+  event NumberChanged en "Number changed" {
+    number: AssetNumber  at: DateTime  by: User
+    add history { action <- AssetAction.NumberChanged  at <- event.at  by <- event.by  renumbered <- event.number }
+  }
+  /// One save: the values as they are after it, and what it changed, one history entry each. One without content was emptied.
+  event Filled en "Filled in" {
+    values: List<FieldValue>  changed: List<FieldValue>  reason: Reason?  at: DateTime  by: User
+    add history for each c in event.changed {
+      action <- AssetAction.Filled  at <- event.at  by <- event.by  field <- c.field  text <- c.text  number <- c.number
+      date <- c.date  flag <- c.flag  reason <- event.reason
+    }
+  }
+  event Retired en "Retired" {
+    at: DateTime  by: User
+    add history { action <- AssetAction.Retired  at <- event.at  by <- event.by }
+    -> Retired
+  }
+  event Reactivated en "Used again" {
+    at: DateTime  by: User
+    add history { action <- AssetAction.Reactivated  at <- event.at  by <- event.by }
+    -> InUse
+  }
+
+  error AssetRetired conflict en "The asset is no longer used."
+  error AssetNumberTaken conflict en "An asset of this type with this number exists."
+  error TypeNotInUse conflict en "The asset type is no longer used."
+  error OtherType invalid en "The asset is of another type."
+  error NoSuchField invalid en "The asset type has no such field."
+  error FieldTwice invalid en "The field is there twice."
+  error FieldNotUsed invalid en "The field is no longer used; it can only be emptied."
+  error WrongKind invalid en "The value doesn't fit the field."
+  error NotWhole invalid en "A whole number, without decimals."
+  error TooManyDigits invalid en "A number has at most 15 digits."
+  error OutOfLimits invalid en "The number is outside the limits."
+  error NotAChoice invalid en "This isn't one of the choices."
+}
+
+command AddAsset creates Asset {
+  type: AssetType en "Type"
+  number: AssetNumber
+  label en "New asset"
+  reads AssetType at input.type
+  guard inUse: AssetType.state == Active raises TypeNotInUse
+  emits Added from input { at <- now  by <- currentUser }
+}
+
+command ChangeAssetNumber on Asset {
+  number: AssetNumber
+  label en "Change the number"
+  skip when number == input.number
+  emits NumberChanged from input { at <- now  by <- currentUser }
+}
+
+/// What the first value that can't be saved has wrong; Fits when all can.
+enum ValueProblem: Fits, Unknown, Twice, Unused, Kind, Decimals, Digits, Limits, Entry
+
+/// The values as a save leaves them, those it changes (one without content is emptied), and what is wrong with what was sent.
+record ValuesRead { problem: ValueProblem  values: List<FieldValue>  changed: List<FieldValue> }
+
+/// Reads what was sent against the type's fields and what is stored (AssetFields).
+rule readValues(fields: List<AssetField>, stored: List<FieldValue>, sent: List<FieldValue>) -> ValuesRead implemented in code
+
+/// Whether the asset has all of what was sent already, so a save changes nothing (AssetFields).
+rule holds(stored: List<FieldValue>, sent: List<FieldValue>) -> Bool implemented in code
+
+/// Changes the fields it names; all others keep their value, so a form older than a field empties nothing. Only what is new is
+/// checked: a stored value that a stricter definition no longer takes doesn't block the other fields.
+command SaveAssetValues on Asset {
+  type: AssetType
+  values: List<FieldValue> (count 1..50)
+  reason: Reason?
+  label en "Save"
+  reads AssetType at input.type
+  skip when holds(values, input.values)
+  let saved = readValues(AssetType.fields, values, input.values)
+  guard ofType: input.type == type raises OtherType at type
+  guard inUse: AssetType.state == Active raises TypeNotInUse
+  guard known: saved.problem != ValueProblem.Unknown raises NoSuchField at values
+  guard once: saved.problem != ValueProblem.Twice raises FieldTwice at values
+  guard used: saved.problem != ValueProblem.Unused raises FieldNotUsed at values
+  guard kind: saved.problem != ValueProblem.Kind raises WrongKind at values
+  guard whole: saved.problem != ValueProblem.Decimals raises NotWhole at values
+  guard digits: saved.problem != ValueProblem.Digits raises TooManyDigits at values
+  guard limits: saved.problem != ValueProblem.Limits raises OutOfLimits at values
+  guard choice: saved.problem != ValueProblem.Entry raises NotAChoice at values
+  emits Filled { values <- saved.values  changed <- saved.changed  reason <- input.reason  at <- now  by <- currentUser }
+}
+
+command RetireAsset on Asset {
+  label en "Retire"
+  transitions InUse -> Retired
+  emits Retired { at <- now  by <- currentUser }
+}
+
+command ReactivateAsset on Asset unfreezes {
+  label en "Use again"
+  transitions Retired -> InUse
+  emits Reactivated { at <- now  by <- currentUser }
+}
+
+view AssetDetails of Asset {
+  shows number, type, state, values, history
+  title number
+}
+
+list Assets of Asset {
+  columns number sort default, type, type.name, values, state
+  filter type, state
+}

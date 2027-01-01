@@ -532,6 +532,19 @@
       "CompleteRun": {
         "run": "run4"
       }
-    }
+    },
+    {"DefineAssetType": {"name": "Trailer"}, "as": "trailer"},
+    {"AddAssetField": {"assetType": "trailer", "key": "mileage", "label": "Mileage", "kind": "WholeNumber", "required": true, "unit": "km", "min": 0, "choices": []}},
+    {"AddAssetField": {"assetType": "trailer", "key": "next-inspection", "label": "Next inspection", "kind": "CalendarDate", "required": true, "choices": []}},
+    {"AddAssetField": {"assetType": "trailer", "key": "tyre-tread", "label": "Tyre tread", "kind": "DecimalNumber", "required": false, "unit": "mm", "min": 0, "max": 30, "choices": []}},
+    {"AddAssetField": {"assetType": "trailer", "key": "tail-lift", "label": "Tail lift", "kind": "YesNo", "required": false, "choices": []}},
+    {"AddAssetField": {"assetType": "trailer", "key": "status", "label": "Status", "kind": "Choice", "required": false, "choices": ["free", "rented", "in the workshop"]}},
+    {"AddAssetField": {"assetType": "trailer", "key": "remarks", "label": "Remarks", "kind": "FreeText", "required": false, "choices": []}},
+    {"AddAsset": {"type": "trailer", "number": "HH-TR 101"}, "as": "trailer1"},
+    {"SaveAssetValues": {"asset": "trailer1", "type": "trailer", "values": [{"field": "mileage", "number": 120500}, {"field": "next-inspection", "date": "2027-05-31"}, {"field": "tyre-tread", "number": 7.5}, {"field": "tail-lift", "flag": true}, {"field": "status", "text": "free"}]}},
+    {"AddAsset": {"type": "trailer", "number": "HH-TR 102"}, "as": "trailer2"},
+    {"SaveAssetValues": {"asset": "trailer2", "type": "trailer", "values": [{"field": "mileage", "number": 88210}, {"field": "next-inspection", "date": "2027-02-28"}, {"field": "tail-lift", "flag": false}, {"field": "status", "text": "rented"}, {"field": "remarks", "text": "Scratch on the left side wall, known since November"}]}},
+    {"AddAsset": {"type": "trailer", "number": "HH-TR 103"}, "as": "trailer3"},
+    {"SaveAssetValues": {"asset": "trailer3", "type": "trailer", "values": [{"field": "status", "text": "in the workshop"}]}}
   ]
 }

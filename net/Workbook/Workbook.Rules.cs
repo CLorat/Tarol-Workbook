@@ -4,6 +4,12 @@ namespace Workbook;
 /// <summary>The context's rules; a rule implemented in code is a partial method you write in a file of your own.</summary>
 public static partial class WorkbookRules
 {
+    /// <summary>Reads what was sent against the type's fields and what is stored (AssetFields).</summary>
+    public static partial ValuesRead ReadValues(IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> sent);
+
+    /// <summary>Whether the asset has all of what was sent already, so a save changes nothing (AssetFields).</summary>
+    public static partial bool Holds(IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> sent);
+
     /// <summary>Reads a draft with the checklist language's parser (ChecklistParser).</summary>
     public static partial ParsedDraft ParseDraft(ChecklistSource draft);
 

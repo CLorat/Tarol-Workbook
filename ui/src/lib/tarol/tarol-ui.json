@@ -67,6 +67,24 @@
       "icon": "run"
     },
     {
+      "name": "AssetsScreen",
+      "context": "Workbook",
+      "route": "/assets",
+      "title": "screen.AssetsScreen",
+      "reads": [],
+      "actions": [],
+      "roles": [
+        "admin",
+        "worker"
+      ],
+      "navigation": {
+        "hidden": false,
+        "group": "Work"
+      },
+      "code": true,
+      "icon": "asset"
+    },
+    {
       "name": "ChecklistsScreen",
       "context": "Workbook",
       "route": "/checklists",
@@ -166,6 +184,45 @@
     }
   ],
   "reads": {
+    "assetDetails": {
+      "kind": "view",
+      "aggregate": "Asset",
+      "title": "number",
+      "references": {
+        "type": "AssetType"
+      }
+    },
+    "assets": {
+      "kind": "list",
+      "aggregate": "Asset",
+      "columns": [
+        "number",
+        "type",
+        "typeName",
+        "values",
+        "state"
+      ],
+      "references": {
+        "type": "AssetType"
+      },
+      "copies": {
+        "typeName": "type"
+      }
+    },
+    "assetTypeDetails": {
+      "kind": "view",
+      "aggregate": "AssetType",
+      "title": "name"
+    },
+    "assetTypes": {
+      "kind": "list",
+      "aggregate": "AssetType",
+      "columns": [
+        "name",
+        "fields",
+        "state"
+      ]
+    },
     "checklistDetails": {
       "kind": "view",
       "aggregate": "Checklist",
@@ -274,6 +331,14 @@
     }
   },
   "pickers": {
+    "Asset": {
+      "list": "assets",
+      "label": "number"
+    },
+    "AssetType": {
+      "list": "assetTypes",
+      "label": "name"
+    },
     "Checklist": {
       "list": "checklists",
       "label": "title"
@@ -308,6 +373,9 @@
     "removePhoto": {
       "reason": "multiline"
     },
+    "saveAssetValues": {
+      "reason": "multiline"
+    },
     "saveDraft": {
       "draft": "multiline"
     },
@@ -322,19 +390,53 @@
     "createChecklist": {
       "Checklist.TitleTaken": "title"
     },
+    "defineAssetType": {
+      "AssetType.AssetTypeNameTaken": "name"
+    },
+    "renameAssetType": {
+      "AssetType.AssetTypeNameTaken": "name"
+    },
     "renameChecklist": {
       "Checklist.TitleTaken": "title"
     }
   },
   "access": {
+    "addAsset": {
+      "admin": "always"
+    },
+    "addAssetField": {
+      "admin": "always"
+    },
     "addPhoto": {
       "worker": "always"
     },
     "answerItem": {
       "worker": "always"
     },
+    "assetDetails": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "assets": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "assetTypeDetails": {
+      "admin": "always",
+      "worker": "always"
+    },
+    "assetTypes": {
+      "admin": "always",
+      "worker": "always"
+    },
     "cancelRun": {
       "worker": "always"
+    },
+    "changeAssetField": {
+      "admin": "always"
+    },
+    "changeAssetNumber": {
+      "admin": "always"
     },
     "checklistDetails": {
       "admin": "always",
@@ -356,6 +458,9 @@
     "createChecklist": {
       "admin": "always"
     },
+    "defineAssetType": {
+      "admin": "always"
+    },
     "describeChecklist": {
       "admin": "always"
     },
@@ -372,6 +477,12 @@
       "admin": "always",
       "worker": "always"
     },
+    "reactivateAsset": {
+      "admin": "always"
+    },
+    "reactivateAssetType": {
+      "admin": "always"
+    },
     "reactivateChecklist": {
       "admin": "always"
     },
@@ -384,7 +495,22 @@
     "removePhoto": {
       "worker": "always"
     },
+    "renameAssetType": {
+      "admin": "always"
+    },
     "renameChecklist": {
+      "admin": "always"
+    },
+    "restoreAssetField": {
+      "admin": "always"
+    },
+    "retireAsset": {
+      "admin": "always"
+    },
+    "retireAssetField": {
+      "admin": "always"
+    },
+    "retireAssetType": {
       "admin": "always"
     },
     "retireChecklist": {
@@ -409,6 +535,9 @@
     "runs": {
       "admin": "always",
       "worker": "always"
+    },
+    "saveAssetValues": {
+      "admin": "always"
     },
     "saveDraft": {
       "admin": "always"

@@ -64,6 +64,12 @@ public static partial class WorkbookRules
     public static partial bool TakesPhoto(string definition, ItemKey item, IReadOnlyList<PhotoOf> photos) =>
         ChecklistAnswers.TakesPhoto(ChecklistDefinition.FromJson(definition), item.Value, photos.Select(p => p.Item.Value));
 
+    // an asset's values against the fields an admin defined for its type (W-49)
+    public static partial ValuesRead ReadValues(IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> sent) =>
+        AssetFields.Read(fields, stored, sent);
+
+    public static partial bool Holds(IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> sent) => AssetFields.Holds(stored, sent);
+
     // the test runs (W-45): everybody in the run's trail tested, not only who started or completed it
     public static partial IReadOnlyList<string> TestersOf(IReadOnlyList<TrailEntry> trail, string completedBy) =>
         [.. trail.Select(t => t.By.GetValueOrDefault("")).Append(completedBy).Where(b => b.Length > 0).Distinct(StringComparer.Ordinal)];
