@@ -1170,6 +1170,15 @@ public sealed class WorkbookModelTests
     }
 
     [Fact]
+    public void AValueFromBeforeChecklistsUpdatedAssetsNamesNone()
+    {
+        var codec = new EventCodec(Json);
+        global::Workbook.GeneratedModule.Module.Aggregates!(codec);
+        var filled1 = Assert.IsType<Asset.Filled>(codec.Decode(Asset.StreamType, new EventType("asset.filled", 1), """{"values":[],"changed":[],"at":"2027-01-01T10:00:00Z","by":"ada"}"""u8));
+        Assert.True(filled1.Run.IsNone);
+    }
+
+    [Fact]
     public async Task AnAssetOfAnotherTypeIsRefused()
     {
         var test = ChangeTest.At(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero), Json).InTenant(Id<ITenant>.New());

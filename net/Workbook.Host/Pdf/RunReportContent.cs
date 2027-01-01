@@ -57,11 +57,12 @@ public sealed record ReportSection(string Title, string? Text, IReadOnlyList<Rep
 /// <param name="Footer">The line at the foot of every page.</param>
 /// <param name="Trail">The audit trail, every step in order; only in a report with the audit trail.</param>
 /// <param name="Test">Whether it is a test run: every page says so (W-45).</param>
+/// <param name="Changed">What the completed checklist changed on the asset (W-51); <see langword="null"/> or empty without.</param>
 /// <param name="Known">What was known about the asset when the run started (W-50); <see langword="null"/> or empty without.</param>
 /// <param name="Summary">What the checklist's <c>Summary:</c> calculates, above the sections; empty without one.</param>
 public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> Fields, IReadOnlyList<ReportSection> Sections, string Footer,
     IReadOnlyList<ReportTrailRow>? Trail = null, IReadOnlyList<SummaryResult>? Summary = null, bool Test = false,
-    IReadOnlyList<ReportField>? Known = null)
+    IReadOnlyList<ReportField>? Known = null, IReadOnlyList<ReportField>? Changed = null)
 {
     /// <summary>The report of a run.</summary>
     /// <param name="run">The run as its view shows it.</param>
@@ -169,7 +170,8 @@ public sealed record RunReportContent(string Title, IReadOnlyList<ReportField> F
             : null;
         return new RunReportContent(run.Title.Value, fields, sections,
             $"{run.Title.Value} · {run.Reference.Value} · times in {zone.Id}", rows, ChecklistSummary.Of(run).Lines, run.Test,
-            [.. (definition.Asset?.Known ?? []).Select(k => new ReportField(k.Label, k.Shown))]);
+            [.. (definition.Asset?.Known ?? []).Select(k => new ReportField(k.Label, k.Shown))],
+            [.. (definition.Asset?.Changed(run.AssetValues) ?? []).Select(k => new ReportField(k.Label, k.Shown))]);
     }
 
     /// <summary>What a report says where the run didn't record who or when (steps stored before they were).</summary>

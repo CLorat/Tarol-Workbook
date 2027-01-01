@@ -10,6 +10,9 @@ public static partial class WorkbookRules
     /// <summary>Whether the asset has all of what was sent already, so a save changes nothing (AssetFields).</summary>
     public static partial bool Holds(IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> sent);
 
+    /// <summary>What is stored with what a completed checklist found out laid over it (AssetFields).</summary>
+    public static partial ValuesRead LaidOver(IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> found);
+
     /// <summary>Reads a draft with the checklist language's parser (ChecklistParser).</summary>
     public static partial ParsedDraft ParseDraft(ChecklistSource draft);
 
@@ -43,8 +46,17 @@ public static partial class WorkbookRules
     /// <summary>Whether it is about assets of the type with this name; case is ignored.</summary>
     public static partial bool IsAbout(string definition, AssetTypeName type);
 
-    /// <summary>Whether the type has every field the checklist shows.</summary>
+    /// <summary>Whether the type has every field the checklist shows or updates.</summary>
     public static partial bool ShowsFieldsOf(string definition, IReadOnlyList<AssetField> fields);
+
+    /// <summary>Whether each answer that updates a field is of the field's kind: a number for a number, a choice for a choice.</summary>
+    public static partial bool UpdatesFit(string definition, IReadOnlyList<AssetField> fields);
+
+    /// <summary>
+    /// What the answers say about the asset: the value of each field the checklist updates, without the questions that don't show or
+    /// have no answer.
+    /// </summary>
+    public static partial IReadOnlyList<FieldValue> FoundOut(string definition, IReadOnlyList<Answer> answers);
 
     /// <summary>The definition with what is known about the asset copied in, as the run keeps it.</summary>
     public static partial string WithAsset(string definition, IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values);

@@ -35,6 +35,8 @@ public static class WorkbookSeed
             { Members = ["asset", "number"], Required = ["asset", "number"], References = [new("asset", "Asset")] },
         new SeedCommand<SaveAssetValues>("SaveAssetValues", "Asset", Json.GetTypeInfo<SaveAssetValues>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["asset", "type", "values", "reason"], Required = ["asset", "type"], Lists = ["values"], References = [new("asset", "Asset"), new("type", "AssetType")] },
+        new SeedCommand<TakeOverAnswers>("TakeOverAnswers", "Asset", Json.GetTypeInfo<TakeOverAnswers>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
+            { Members = ["asset", "run", "reference", "found", "at", "by"], Required = ["asset", "run", "reference", "at", "by"], Lists = ["found"], References = [new("asset", "Asset"), new("run", "Run")] },
         new SeedCommand<RetireAsset>("RetireAsset", "Asset", Json.GetTypeInfo<RetireAsset>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))
             { Members = ["asset"], Required = ["asset"], References = [new("asset", "Asset")] },
         new SeedCommand<ReactivateAsset>("ReactivateAsset", "Asset", Json.GetTypeInfo<ReactivateAsset>(), static (p, c, x, t) => p.Run(c, x, cancellationToken: t))

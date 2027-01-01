@@ -166,7 +166,7 @@ list AssetTypes of AssetType {
 /// The value of one field: exactly the member of the field's kind is filled (AssetFields); none empties the field.
 record FieldValue {
   field: FieldKey
-  text: String? (length 1..500)
+  text: String? (length 1..2000)
   number: Decimal?
   date: Date?
   flag: Bool?
@@ -189,6 +189,9 @@ record AssetChange {
   reason: Reason?
   /// The asset's new number, when that changed.
   renumbered: AssetNumber?
+  /// The completed checklist it comes from, and its reference (W-51).
+  run: Run?
+  reference: Reference?
 }
 
 /// One thing the warehouse checks again and again, such as a trailer, with what is known about it now and how it came to that.
@@ -211,12 +214,13 @@ aggregate Asset {
     add history { action <- AssetAction.NumberChanged  at <- event.at  by <- event.by  renumbered <- event.number }
   }
   /// One save: the values as they are after it, and what it changed, one history entry each. One without content was emptied.
-  event Filled en "Filled in" {
-    values: List<FieldValue>  changed: List<FieldValue>  reason: Reason?  at: DateTime  by: User
+  event Filled version 2 en "Filled in" {
+    values: List<FieldValue>  changed: List<FieldValue>  reason: Reason?  at: DateTime  by: User  run: Run?  reference: Reference?
     add history for each c in event.changed {
       action <- AssetAction.Filled  at <- event.at  by <- event.by  field <- c.field  text <- c.text  number <- c.number
-      date <- c.date  flag <- c.flag  reason <- event.reason
+      date <- c.date  flag <- c.flag  reason <- event.reason  run <- event.run  reference <- event.reference
     }
+    upcast from 1 { run <- null  reference <- null }
   }
   event Retired en "Retired" {
     at: DateTime  by: User
@@ -292,6 +296,25 @@ command SaveAssetValues on Asset {
   guard limits: saved.problem != ValueProblem.Limits raises OutOfLimits at values
   guard choice: saved.problem != ValueProblem.Entry raises NotAChoice at values
   emits Filled { values <- saved.values  changed <- saved.changed  reason <- input.reason  at <- now  by <- currentUser }
+}
+
+/// What is stored with what a completed checklist found out laid over it (AssetFields).
+rule laidOver(stored: List<FieldValue>, found: List<FieldValue>) -> ValuesRead implemented in code
+
+/// A completed checklist updates its asset right away; an admin corrects it afterwards (owner, W-51). Nothing the worker found out is
+/// lost: a value outside the field's limits is kept and shows as something to do, and an asset retired meanwhile takes it too.
+command TakeOverAnswers on Asset internal unfreezes {
+  run: Run
+  reference: Reference
+  found: List<FieldValue>
+  at: DateTime
+  by: User
+  reactsTo Run.AssetUpdated {
+    asset <- event.asset  run <- event.run  reference <- event.reference  found <- event.assetValues  at <- event.at  by <- event.by
+  }
+  skip when holds(values, input.found)
+  let after = laidOver(values, input.found)
+  emits Filled { values <- after.values  changed <- after.changed  at <- input.at  by <- input.by  run <- input.run  reference <- input.reference }
 }
 
 command RetireAsset on Asset {

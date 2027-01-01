@@ -67,7 +67,7 @@ public sealed class SummaryTests
         var parsed = ChecklistParser.Parse(source);
         Assert.Empty(parsed.Diagnostics);
         return new RunDetails(Guid.Empty, ChecklistTitle.Create("Put-away").GetValueOrThrow(), false, Option.None,
-            (Tarol.StronglyTypedId.Id<Checklist>)Guid.Empty, 1, Reference.Create("PA-1").GetValueOrThrow(), Option.None, Option.None, PersonName.Create("Kim").GetValueOrThrow(),
+            (Tarol.StronglyTypedId.Id<Checklist>)Guid.Empty, 1, Reference.Create("PA-1").GetValueOrThrow(), Option.None, Option.None, [], PersonName.Create("Kim").GetValueOrThrow(),
             "kim", Start, Option.None, Option.None, Option.None, Option.None, Option.None, answers.Count, 3, RunState.InProgress,
             [.. answers.Values], [], trail, parsed.Definition!.ToJson());
     }

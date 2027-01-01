@@ -23,6 +23,8 @@ public partial class Run : AggregateRoot<Run>
     /// </summary>
     public Option<Id<Asset>> Asset { get; private set; }
     public Option<AssetNumber> AssetNumber { get; private set; }
+    /// <summary>What the completed checklist changed on the asset (`updates Mileage`, W-51).</summary>
+    public IReadOnlyList<FieldValue> AssetValues { get; private set; } = [];
     /// <summary>A test run tries out a version in test: it is no record of a delivery and is marked as a test everywhere (W-45).</summary>
     public bool Test { get; private set; } = false;
     public IReadOnlyList<Answer> Answers { get; private set; } = [];
@@ -89,6 +91,7 @@ public partial class Run : AggregateRoot<Run>
         if (!WorkbookRules.IsAbout(@base, assetTypeAggregate.Name)) return Invalid.Field("asset", RunErrors.AssetOfOtherType);
         if (assetAggregate.State != AssetState.InUse) return Error.Conflict(RunErrors.AssetNotInUse);
         if (!WorkbookRules.ShowsFieldsOf(@base, assetTypeAggregate.Fields)) return Error.Conflict(RunErrors.AssetFieldMissing);
+        if (!WorkbookRules.UpdatesFit(@base, assetTypeAggregate.Fields)) return Error.Conflict(RunErrors.AssetFieldKind);
         if (!WorkbookRules.ListsKnown(@base, valueLists.Source)) return Error.Conflict(RunErrors.ListMissing);
         if (!WorkbookRules.ReferenceFits(withValues, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
         var run = new Run(Id<Run>.New(now));
@@ -122,8 +125,10 @@ public partial class Run : AggregateRoot<Run>
     {
         if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
         if (State.RequireTransitionTo(RunState.Completed).TryGetValue(out Violation? notAllowed)) return notAllowed;
+        IReadOnlyList<FieldValue> found = WorkbookRules.FoundOut(Definition, Answers);
         if (!WorkbookRules.IsComplete(Definition, Answers, Photos, StartedAt)) return Error.Conflict(RunErrors.Incomplete);
         Raise(new Completed(now, actor));
+        if (!Test && Asset.IsSome && found.Count > 0) Raise(new AssetUpdated(Asset.GetValueOrThrow(), Id, Reference, found, now, actor));
         if (Test) Raise(new TestCompleted(Checklist, Id, ChecklistVersion, Reference, PerformedBy, WorkbookRules.TestersOf(Trail, actor), Deviations, now));
         return Result.Success();
     }

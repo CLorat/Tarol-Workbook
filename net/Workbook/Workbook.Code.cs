@@ -39,12 +39,21 @@ public static partial class WorkbookRules
         ChecklistDefinition.FromJson(definition).Asset is { } asset && asset.Type.Equals(type.Value, StringComparison.OrdinalIgnoreCase);
 
     public static partial bool ShowsFieldsOf(string definition, IReadOnlyList<AssetField> fields) =>
-        ChecklistDefinition.FromJson(definition).Asset?.Show is not { } show || show.All(s => AssetUse.Find(fields, s) is not null);
+        ChecklistDefinition.FromJson(definition) is var read
+        && (read.Asset?.Show ?? []).Concat(read.AllItems().Select(i => i.Updates).OfType<string>()).All(s => AssetUse.Find(fields, s) is not null);
+
+    public static partial bool UpdatesFit(string definition, IReadOnlyList<AssetField> fields) =>
+        ChecklistDefinition.FromJson(definition).AllItems().All(i => i.Updates is not { } name || AssetUse.Find(fields, name) is not { } field || AssetUse.Fits(i.Kind, field.Kind));
+
+    public static partial IReadOnlyList<FieldValue> FoundOut(string definition, IReadOnlyList<Answer> answers) =>
+        AssetUse.FoundOut(ChecklistDefinition.FromJson(definition), answers.ToDictionary(a => a.Item.Value, a => a.Value.Value, StringComparer.Ordinal));
+
+    public static partial ValuesRead LaidOver(IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> found) => AssetFields.LaidOver(stored, found);
 
     public static partial string WithAsset(string definition, IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> values)
     {
         var read = ChecklistDefinition.FromJson(definition);
-        return read.Asset is { } asset ? (read with { Asset = asset.With(fields, values) }).ToJson() : definition;
+        return read.Asset is { } asset ? (read with { Asset = asset.With(fields, values, read.AllItems()) }).ToJson() : definition;
     }
 
     public static partial bool HasItem(string definition, ItemKey item) =>

@@ -427,6 +427,11 @@ test AChecklistAboutAnAssetDoesntStartWithoutIt {
   then error AssetNeeded
 }
 
+test AValueFromBeforeChecklistsUpdatedAssetsNamesNone {
+  when upcast Asset.Filled from 1 { values <- []  changed <- []  at <- "2027-01-01T10:00:00Z"  by <- "ada" }
+  then reads { run <- null }
+}
+
 test AnAssetOfAnotherTypeIsRefused {
   given SaveValueLists { source <- "# Carriers\nDHL\nDB Schenker\n" } by ada at 2027-01-04T08:00
   given DefineAssetType { name <- "Forklift" } by ada -> forklift

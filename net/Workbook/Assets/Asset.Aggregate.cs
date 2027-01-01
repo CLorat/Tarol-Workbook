@@ -45,7 +45,18 @@ public partial class Asset : AggregateRoot<Asset>
         if (saved.Problem == ValueProblem.Digits) return Invalid.Field("values", AssetErrors.TooManyDigits);
         if (saved.Problem == ValueProblem.Limits) return Invalid.Field("values", AssetErrors.OutOfLimits);
         if (saved.Problem == ValueProblem.Entry) return Invalid.Field("values", AssetErrors.NotAChoice);
-        return Raise(new Filled(saved.Values, saved.Changed, reason, now, actor));
+        return Raise(new Filled(saved.Values, saved.Changed, reason, now, actor, Option.None, Option.None));
+    }
+
+    /// <summary>
+    /// A completed checklist updates its asset right away; an admin corrects it afterwards (owner, W-51). Nothing the worker found out is
+    /// lost: a value outside the field's limits is kept and shows as something to do, and an asset retired meanwhile takes it too.
+    /// </summary>
+    public Result TakeOverAnswers(Id<Run> run, Reference reference, IReadOnlyList<FieldValue> found, DateTimeOffset at, string by)
+    {
+        if (WorkbookRules.Holds(Values, found)) return Result.Success();
+        var after = WorkbookRules.LaidOver(Values, found);
+        return Raise(new Filled(after.Values, after.Changed, Option.None, at, by, run, reference));
     }
 
     public Result RetireAsset(string actor, DateTimeOffset now)

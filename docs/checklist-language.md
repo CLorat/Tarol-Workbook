@@ -214,6 +214,15 @@ Asset is Trailer, show Mileage / Next inspection / Remarks
   empty says so. Without `show` (`Asset is Trailer`), everything that is filled in shows.
 * A checklist that names a type or a field there isn't can't be started; the worker reads why. The editor doesn't check these
   names, since an admin changes them on their own.
+* `updates` after a question's kind takes its answer over to the asset as soon as the checklist is completed:
+  `Mileage read: number km, updates Mileage`, `Trailer is now: free / rented, updates Status`. The next checklist on the trailer
+  shows the new value, the asset's history names the checklist it comes from, and an admin can correct it there.
+  * The answer replaces what was there, a text too. A question without an answer, or one that didn't show, changes nothing. A test
+    run and a cancelled checklist change nothing.
+  * The question fits the field: yes / no for yes or no, a number or a count for a number, a date for a date, one of some choices
+    for a choice or a text, a text or a scan for a text. Otherwise the checklist can't be started, and the worker reads why.
+  * A number outside the field's limits, or a choice the field doesn't have, is taken over and shows on the asset as something to do.
+  * One question updates a field, and it isn't asked in a For each. It needs the line `Asset is …`.
 * A question that starts the same takes its colon: `Asset is clean: yes / no`.
 
 ## Deviations

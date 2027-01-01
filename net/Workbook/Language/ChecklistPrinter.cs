@@ -202,6 +202,8 @@ public static class ChecklistPrinter
             if (item.SameAs is { } same)
                 parts.Add("same as " + (definition.Find(same) is { } target
                     && definition.AllItems().Count(i => i.Label.Equals(target.Label, StringComparison.OrdinalIgnoreCase)) == 1 ? target.Label : same));
+            if (item.Updates is { } field)
+                parts.Add("updates " + field);
             if (item.AcrossRuns)
                 parts.Add("unique across runs");
             else if (item.Unique)

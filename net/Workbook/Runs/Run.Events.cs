@@ -73,6 +73,18 @@ public partial class Run
         CompletedAt = e.CompletedAt;
     }
 
+    /// <summary>
+    /// A completed checklist says what it found out about its asset, and the asset takes it over (TakeOverAnswers, W-51). Never of a
+    /// test run.
+    /// </summary>
+    public sealed record AssetUpdated(Id<Asset> Asset, Id<Run> Run, Reference Reference, IReadOnlyList<FieldValue> AssetValues, DateTimeOffset At, string By) : Event;
+    private void On(AssetUpdated e)
+    {
+        Asset = e.Asset;
+        Reference = e.Reference;
+        AssetValues = e.AssetValues;
+    }
+
     [EventType("run.cancelled", 2)]
     public sealed record Cancelled(Option<Reason> CancelReason, Option<string> CancelledBy, Option<DateTimeOffset> CancelledAt) : Event;
     private void On(Cancelled e)

@@ -273,6 +273,7 @@ public static partial class ChecklistParser
                 Error(1, "A checklist needs at least one question: Delivery note number: text.");
             Splits();
             SameAs();
+            Updates();
             var measured = Measures();
             // unique across runs: in a For each, the pallets of the run differ too
             foreach (var across in questions.Where(q => q.AcrossRuns && q.Scope.Count > 0))
@@ -442,7 +443,7 @@ public static partial class ChecklistParser
             var first = spec.Split([' ', ','], 2)[0].ToLowerInvariant();
             if (!Spec(builder, first is "text" or "scan" ? spec : "text, " + spec, line))
                 return;
-            if (builder.Kind is not (ItemKind.Text or ItemKind.Scan) || builder.Optional || builder.Unique || builder.Split is not null
+            if (builder.Kind is not (ItemKind.Text or ItemKind.Scan) || builder.Optional || builder.Unique || builder.Split is not null || builder.Updates is not null
                 || builder.SameAsName is not null || builder.Key != "reference" || builder.Format is { Expected: true })
             {
                 Error(line, "The reference takes what a text takes: like, pattern, a length (text 6..12), check …, digits, capitals; it is refused otherwise, so nothing is only expected.");
@@ -887,6 +888,16 @@ public static partial class ChecklistParser
                     }
                     continue;
                 }
+                if (lower == "updates" || lower.StartsWith("updates ", StringComparison.Ordinal))
+                {
+                    if (part.Length < 9 || item.Updates is not null)
+                    {
+                        Error(line, "Say which field of the asset the answer updates, one per question: updates Mileage.");
+                        return false;
+                    }
+                    item.Updates = part[8..].Trim();
+                    continue;
+                }
                 if (lower.StartsWith("check ", StringComparison.Ordinal))
                 {
                     var name = lower[6..].Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
@@ -984,6 +995,11 @@ public static partial class ChecklistParser
             if (item.SameAsName is not null && item.Kind is not (ItemKind.Text or ItemKind.Scan or ItemKind.Number or ItemKind.Count or ItemKind.Date))
             {
                 Error(line, "Only a text, a scan, a number, a count or a date is the same as another answer: SSCC on the paper: text, same as SSCC.");
+                return false;
+            }
+            if (item.Updates is not null && item.Kind is (ItemKind.Check or ItemKind.ManyOf or ItemKind.Photo))
+            {
+                Error(line, "A tick, photos and many of update no field: updates goes with yes / no, a number, a count, a text, a scan, a date or one of some choices.");
                 return false;
             }
             if (item.List is not null && item.Kind is not (ItemKind.Text or ItemKind.Scan))
@@ -1311,6 +1327,22 @@ public static partial class ChecklistParser
             }
         }
 
+        // updates Mileage: once per field and asked once, so there is one answer to take over. Whether the type has the field is known
+        // when a run starts
+        private void Updates()
+        {
+            var fields = new Dictionary<string, ItemBuilder>(StringComparer.Ordinal);
+            foreach (var question in questions.Where(q => q.Updates is not null))
+            {
+                if (asset is null)
+                    Error(question.Line, $"Say what the checklist is about, on a line of its own, so that \"{question.Label}\" can update it: Asset is Trailer.");
+                else if (question.Scope.Count > 0)
+                    Error(question.Line, $"\"{question.Label}\" is asked once for each {question.Scope[^1].Label}, so it has no single answer to update {question.Updates} with.");
+                else if (!fields.TryAdd(KeyOf(question.Updates!), question))
+                    Error(question.Line, $"{question.Updates} is updated by \"{fields[KeyOf(question.Updates!)].Label}\" already, on line {fields[KeyOf(question.Updates!)].Line}.");
+            }
+        }
+
         // what a GS1 AI's data may answer: a date only a date (or a text), a measure a number, a count a count or a number
         private static bool Fills(Gs1Kind ai, ItemKind question) => question is ItemKind.Text or ItemKind.Scan || ai switch
         {
@@ -1599,9 +1631,10 @@ public static partial class ChecklistParser
         public string? SameAsName { get; set; }
         public string? SameAs { get; set; }
         public Split? Built { get; set; }
+        public string? Updates { get; set; }
 
         public Item Build() => new(Key!, Label, Kind, Unit, Min, Max, Options, Expect, Optional, Hint, When,
-            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs, AcrossRuns, List);
+            Children.Select(c => c.Build()).ToList(), Line, Repeat, Built, Unique, Format, Check, Digits, Capitals, From, To, SameAs, AcrossRuns, List, Updates);
     }
 }
 

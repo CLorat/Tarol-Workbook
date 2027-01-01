@@ -8728,6 +8728,7 @@
           "Checklist.NotFound",
           "Idempotency.DuplicateKey",
           "Idempotency.KeyReused",
+          "Run.AssetFieldKind",
           "Run.AssetFieldMissing",
           "Run.AssetNotInUse",
           "Run.AssetOfOtherType",
@@ -12069,7 +12070,9 @@
           "date",
           "flag",
           "reason",
-          "renumbered"
+          "renumbered",
+          "run",
+          "reference"
         ],
         "type": "object",
         "properties": {
@@ -12136,6 +12139,26 @@
               },
               {
                 "$ref": "#/components/schemas/AssetNumber"
+              }
+            ]
+          },
+          "run": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IdOfRun"
+              }
+            ]
+          },
+          "reference": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Reference"
               }
             ]
           }
@@ -12371,6 +12394,15 @@
             ],
             "items": {
               "$ref": "#/components/schemas/KnownValue"
+            }
+          },
+          "updates": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FieldUpdate"
             }
           }
         }
@@ -13218,6 +13250,44 @@
           }
         ]
       },
+      "FieldUpdate": {
+        "required": [
+          "item",
+          "field",
+          "label",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FieldKind"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "choices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "FieldValue": {
         "required": [
           "field",
@@ -13241,7 +13311,7 @@
                 "rule": "Length",
                 "code": "Length",
                 "min": 1,
-                "max": 500
+                "max": 2000
               }
             ]
           },
@@ -13498,6 +13568,12 @@
               {
                 "$ref": "#/components/schemas/ValueList"
               }
+            ]
+          },
+          "updates": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
@@ -13866,6 +13942,7 @@
           "reference",
           "asset",
           "assetNumber",
+          "assetValues",
           "performedBy",
           "startedBy",
           "startedAt",
@@ -13933,6 +14010,12 @@
                 "$ref": "#/components/schemas/AssetNumber"
               }
             ]
+          },
+          "assetValues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldValue"
+            }
           },
           "performedBy": {
             "$ref": "#/components/schemas/PersonName"

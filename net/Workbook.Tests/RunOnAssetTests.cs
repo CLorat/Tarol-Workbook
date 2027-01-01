@@ -13,12 +13,15 @@ public sealed class RunOnAssetTests
     [InlineData("Asset is Trailer")]
     [InlineData("Asset is Trailer, show Mileage / Next inspection / km/h limit")]
     [InlineData("Reference is like \"LS-9999\"\nAsset is Rental trailer")]
+    [InlineData("Asset is Trailer, show Status\n\nMileage read: number km, updates Mileage\nState: free / rented, updates Status, optional")]
     public void TheAssetsLineIsReadAndPrintedBack(string source)
     {
-        var parsed = ChecklistParser.Parse(source + "\n\nPlate: text");
+        // the first question comes after an empty line
+        source += source.Contains("\n\n", StringComparison.Ordinal) ? "\nPlate: text" : "\n\nPlate: text";
+        var parsed = ChecklistParser.Parse(source);
 
         Assert.Empty(parsed.Diagnostics);
-        Assert.Equal(source + "\n\nPlate: text\n", ChecklistPrinter.Print(parsed.Definition!));
+        Assert.Equal(source + "\n", ChecklistPrinter.Print(parsed.Definition!));
     }
 
     [Fact]
@@ -45,6 +48,62 @@ public sealed class RunOnAssetTests
         var mistake = Assert.Single(ChecklistParser.Parse(source).Diagnostics);
         Assert.Equal(line, mistake.Line);
         Assert.Contains(message, mistake.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Mileage: number, updates Mileage", 1, "Asset is Trailer")]
+    [InlineData("Asset is Trailer\nMileage: number, updates", 2, "which field")]
+    [InlineData("Asset is Trailer\nMileage: number, updates Mileage, updates Remarks", 2, "one per question")]
+    [InlineData("Asset is Trailer\nClean: check, updates Remarks", 2, "update no field")]
+    [InlineData("Asset is Trailer\nDamage: photo, updates Remarks", 2, "update no field")]
+    [InlineData("Asset is Trailer\nMileage: number, updates Mileage\nMileage again: number, updates mileage", 3, "on line 2")]
+    [InlineData("Asset is Trailer\nWheels: count\nFor each wheel:\n  Tread: number, updates Tread", 4, "once for each wheel")]
+    public void AMistakeInAnUpdateSaysWhatToWrite(string source, int line, string message)
+    {
+        var mistake = Assert.Single(ChecklistParser.Parse(source).Diagnostics);
+        Assert.Equal(line, mistake.Line);
+        Assert.Contains(message, mistake.Message, StringComparison.Ordinal);
+    }
+
+    // every kind of answer, one that doesn't show, one that isn't given, and a field no longer used
+    [Fact]
+    public void WhatTheAnswersSayAboutTheAsset()
+    {
+        static AssetField Field(string label, FieldKind kind, bool retired = false, params string[] choices) =>
+            new(FieldKey.Create(ChecklistParser.KeyOf(label)).GetValueOrThrow(), FieldLabel.Create(label).GetValueOrThrow(), kind, Tarol.Options.Option.None, false,
+                Tarol.Options.Option.None, Tarol.Options.Option.None, [.. choices.Select(c => ChoiceText.Create(c).GetValueOrThrow())], retired);
+        AssetField[] fields =
+        [
+            Field("Mileage", FieldKind.WholeNumber), Field("Tread", FieldKind.DecimalNumber), Field("Lift", FieldKind.YesNo), Field("Inspection", FieldKind.CalendarDate),
+            Field("Status", FieldKind.Choice, false, "Free", "Rented"), Field("Remarks", FieldKind.FreeText), Field("Plate", FieldKind.FreeText), Field("Old", FieldKind.FreeText, true),
+        ];
+        var definition = ChecklistParser.Parse("""
+            Asset is Trailer
+            Km: count, updates Mileage
+            Profile: number mm, updates Tread
+            Lift works: yes / no, updates Lift
+              If no:
+                Why not: text, updates Remarks
+            Next one: date, updates Inspection
+            State: free / lost, updates Status
+            Plate read: scan, updates Plate, optional
+            Old one: text, updates Old
+            """).Definition!;
+        definition = definition with { Asset = definition.Asset!.With(fields, [], definition.AllItems()) };
+        // as the run stores it
+        definition = ChecklistDefinition.FromJson(definition.ToJson());
+        Dictionary<string, string> answers = new()
+        {
+            ["km"] = "88900", ["profile"] = "7.5", ["lift-works"] = "yes", ["why-not"] = "stuck", ["next-one"] = "2027-05-31", ["state"] = "free", ["old-one"] = "x",
+        };
+
+        string[] Found() => [.. definition.Asset!.Changed(AssetUse.FoundOut(definition, answers)).Select(c => $"{c.Label}: {c.Shown}")];
+
+        // the choice as the field writes it
+        Assert.Equal(["Mileage: 88,900", "Tread: 7.5", "Lift: Yes", "Inspection: 2027-05-31", "Status: Free"], Found());
+        answers["lift-works"] = "no";
+        answers["state"] = "lost";
+        Assert.Equal(["Mileage: 88,900", "Tread: 7.5", "Lift: No", "Remarks: stuck", "Inspection: 2027-05-31", "Status: lost"], Found());
     }
 
     private sealed record Place(WebApplicationFactory<Program> Host, HttpClient Client, string Type, string Asset) : IAsyncDisposable
@@ -183,20 +242,83 @@ public sealed class RunOnAssetTests
     public async Task AReleasedChecklistStartsARealRunOnlyWithTheAsset()
     {
         await using var place = await Trailer();
-        // a test run through WorkbookHost.Release knows no asset, so this one is done by hand
-        var checklist = await place.InTest("Asset is Trailer\nClean: yes / no, optional\n");
-        await place.Client.Change("/api/test-policies/set-required-test-runs", new JsonObject { ["requiredTestRuns"] = 1 });
-        var test = await place.Client.Change("/api/runs/on-asset", place.Start(checklist, test: true));
-        await place.Client.Change($"/api/runs/{test}/complete-run", []);
-        for (var i = 0; i < 100 && (await place.Client.Checklist(checklist))["testRuns"]!.AsArray().Count == 0; i++)
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-        using (var released = await place.Client.PostAs("somebody-else", "admin", $"/api/checklists/{checklist}/release-version", new JsonObject { ["version"] = 1, ["seen"] = new JsonArray(test) }))
-            Assert.Equal(HttpStatusCode.NoContent, released.StatusCode);
+        var checklist = await Released(place, "Asset is Trailer\nClean: yes / no, optional\n");
 
         await Refused(place, "/api/runs", new JsonObject { ["checklist"] = checklist, ["reference"] = "R-1", ["performedBy"] = "Kim" }, "AssetNeeded");
         var run = await place.Run(await place.Client.Change("/api/runs/on-asset", place.Start(checklist)));
         Assert.False((bool?)run["test"]);
         Assert.Equal(1, (int?)run["checklistVersion"]);
+    }
+
+    // the released version, by the way a person goes: a test run, and somebody else releases it
+    private static async Task<string> Released(Place place, string text, params (string Item, string Value)[] answers)
+    {
+        var checklist = await place.InTest(text);
+        await place.Client.Change("/api/test-policies/set-required-test-runs", new JsonObject { ["requiredTestRuns"] = 1 });
+        var test = await Filled(place, checklist, true, answers);
+        for (var i = 0; i < 100 && (await place.Client.Checklist(checklist))["testRuns"]!.AsArray().Count == 0; i++)
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        using var released = await place.Client.PostAs("somebody-else", "admin", $"/api/checklists/{checklist}/release-version", new JsonObject { ["version"] = 1, ["seen"] = new JsonArray(test) });
+        Assert.Equal(HttpStatusCode.NoContent, released.StatusCode);
+        return checklist;
+    }
+
+    private static async Task<string> Filled(Place place, string checklist, bool test, params (string Item, string Value)[] answers)
+    {
+        var run = await place.Client.Change("/api/runs/on-asset", place.Start(checklist, test));
+        foreach (var (item, value) in answers)
+            await place.Client.Change($"/api/runs/{run}/answer-item", new JsonObject { ["item"] = item, ["value"] = value, ["note"] = null, ["reason"] = null });
+        await place.Client.Change($"/api/runs/{run}/complete-run", []);
+        return run;
+    }
+
+    private static async Task<JsonNode> AssetOf(Place place)
+    {
+        using var response = await place.Client.GetAsync($"/api/assets/{place.Asset}", TestContext.Current.CancellationToken);
+        return JsonNode.Parse(await response.EnsureSuccessStatusCode().Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+    }
+
+    [Fact]
+    public async Task ACompletedChecklistUpdatesItsAssetAndATestRunDoesNot()
+    {
+        await using var place = await Trailer();
+        await place.Known(Value("mileage", number: 88_210), Value("remarks", text: "Scratch"));
+        (string, string)[] answers = [("km", "88900"), ("lift", "no")];
+        var checklist = await Released(place, "Asset is Trailer\nKm: number km, updates Mileage\nLift: yes / no, updates Tail lift\n", answers);
+        // the test run is completed and counted, and changed nothing
+        Assert.Equal(88_210, (decimal?)(await AssetOf(place))["values"]!.AsArray().Single(v => (string?)v!["field"] == "mileage")!["number"]);
+
+        var run = await Filled(place, checklist, false, answers);
+
+        var asset = await AssetOf(place);
+        for (var i = 0; i < 100 && asset["values"]!.AsArray().Count < 3; i++)
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+            asset = await AssetOf(place);
+        }
+        var values = asset["values"]!.AsArray().ToDictionary(v => (string)v!["field"]!, v => v!);
+        Assert.Equal(88_900, (decimal?)values["mileage"]["number"]);
+        Assert.False((bool?)values["tail-lift"]["flag"]);
+        // what it doesn't name stays
+        Assert.Equal("Scratch", (string?)values["remarks"]["text"]);
+        var entry = asset["history"]!.AsArray().Last()!;
+        Assert.Equal(run, (string?)entry["run"]);
+        Assert.Equal("R-1", (string?)entry["reference"]);
+
+        // an admin corrects it
+        await place.Known(Value("mileage", number: 88_800));
+        Assert.Equal(88_800, (decimal?)(await AssetOf(place))["values"]!.AsArray().Single(v => (string?)v!["field"] == "mileage")!["number"]);
+        // the run still says what it changed
+        Assert.Equal(2, (await place.Run(run))["assetValues"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public async Task AnAnswerThatDoesntFitItsFieldIsSaidAtTheStart()
+    {
+        await using var place = await Trailer();
+
+        await Refused(place, "/api/runs/on-asset", place.Start(await place.InTest("Asset is Trailer\nKm: text, updates Mileage\n"), test: true), "AssetFieldKind");
+        await Refused(place, "/api/runs/on-asset", place.Start(await place.InTest("Asset is Trailer\nKm: number, updates Kilometres\n"), test: true), "AssetFieldMissing");
     }
 
     // the phone writes them the same (knownText in checklist.ts reads the same cases)
@@ -223,6 +345,13 @@ public sealed class RunOnAssetTests
 
         Assert.Contains(new ReportField("Asset", "HH-TR 101 (Trailer)"), content.Fields);
         Assert.Equal([new("Mileage", "120,500 km"), new("Remarks", "not filled in")], content.Known!);
+        Assert.Empty(content.Changed!);
+        var changed = RunReportContent.From(run with
+        {
+            Definition = (definition with { Asset = definition.Asset! with { Updates = [new("km", "mileage", "Mileage", FieldKind.WholeNumber, "km")] } }).ToJson(),
+            AssetValues = [new(FieldKey.Create("mileage").GetValueOrThrow(), Tarol.Options.Option.None, 121_000m, Tarol.Options.Option.None, Tarol.Options.Option.None)],
+        }, TimeZoneInfo.Utc);
+        Assert.Equal([new("Mileage", "121,000 km")], changed.Changed!);
         // a run without an asset says nothing about one
         Assert.DoesNotContain(RunReportContent.From(RunReportTests.Run(), TimeZoneInfo.Utc).Fields, f => f.Label == "Asset");
     }

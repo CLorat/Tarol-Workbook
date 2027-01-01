@@ -66,6 +66,20 @@ public static class AssetFields
         return sent.All(v => IsEmpty(v) ? stored.All(s => s.Field != v.Field) : stored.Contains(v));
     }
 
+    /// <summary>What is stored with what a completed checklist found out laid over it. Nothing is refused: what doesn't fit its field shows
+    /// on the asset as something to do.</summary>
+    /// <param name="stored">What is filled in.</param>
+    /// <param name="found">What the checklist found out; every one has content.</param>
+    /// <returns>The values after it, and the changed ones.</returns>
+    public static ValuesRead LaidOver(IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> found)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        ArgumentNullException.ThrowIfNull(found);
+        var changed = found.Where(v => !stored.Contains(v)).ToList();
+        return new ValuesRead(ValueProblem.Fits, [.. stored.Select(s => changed.FirstOrDefault(c => c.Field == s.Field) ?? s),
+            .. changed.Where(c => stored.All(s => s.Field != c.Field))], changed);
+    }
+
     /// <summary>What is wrong with a value that is filled in, by the field as it is now.</summary>
     /// <param name="field">The field.</param>
     /// <param name="value">The value.</param>

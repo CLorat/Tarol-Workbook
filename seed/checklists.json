@@ -547,7 +547,7 @@
     {"AddAsset": {"type": "trailer", "number": "HH-TR 103"}, "as": "trailer3"},
     {"SaveAssetValues": {"asset": "trailer3", "type": "trailer", "values": [{"field": "status", "text": "in the workshop"}]}},
     {"CreateChecklist": {"title": "Trailer – handover and return", "description": "Rental trailers, when they leave and when they come back: the worker sees what is known about the trailer."}, "as": "trailer-handover"},
-    {"SaveDraft": {"checklist": "trailer-handover", "draft": "Asset is Trailer\n\n# Handover\n> What was known about the trailer is above: compare it with what you see.\nKind: handover / return\nMileage read: number km\nTail lift works: yes / no, expect yes, optional\nDamage that isn't known yet: yes / no, expect no\n  If yes:\n    Where and what: text\n    Photos of the damage: photo 1..10\nDriver's name: text\n"}},
+    {"SaveDraft": {"checklist": "trailer-handover", "draft": "Asset is Trailer\n\n# Handover\n> What was known about the trailer is above: compare it with what you see.\nKind: handover / return\nMileage read: number km, updates Mileage\nTail lift works: yes / no, expect yes, optional\nDamage that isn't known yet: yes / no, expect no\n  If yes:\n    Where and what: text\n    Photos of the damage: photo 1..10\nTrailer is now: free / rented / in the workshop, updates Status\nRemarks for the next handover: text, optional, updates Remarks\n  > It replaces what is known; write all that still holds.\nDriver's name: text\n"}},
     {"PublishChecklist": {"checklist": "trailer-handover"}}
   ]
 }

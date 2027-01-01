@@ -82,6 +82,8 @@ export interface AssetChange {
   flag: boolean | null;
   reason: Reason | null;
   renumbered: AssetNumber | null;
+  run: IdOfRun | null;
+  reference: Reference | null;
 }
 
 export interface AssetDetails {
@@ -131,6 +133,7 @@ export interface AssetUse {
   type: string;
   show?: string[] | null;
   known?: KnownValue[] | null;
+  updates?: FieldUpdate[] | null;
 }
 
 export interface AssetsRow {
@@ -301,6 +304,15 @@ export type FieldLabel = string;
 
 export type FieldUnit = string;
 
+export interface FieldUpdate {
+  item: string;
+  field: string;
+  label: string;
+  kind: FieldKind;
+  unit?: string | null;
+  choices?: string[] | null;
+}
+
 export interface FieldValue {
   field: FieldKey;
   text: string | null;
@@ -355,6 +367,7 @@ export interface Item {
   sameAs?: string | null;
   acrossRuns?: boolean;
   list?: ValueList | null;
+  updates?: string | null;
 }
 
 export type ItemKey = string;
@@ -460,6 +473,7 @@ export interface RunDetails {
   reference: Reference;
   asset: IdOfAsset | null;
   assetNumber: AssetNumber | null;
+  assetValues: FieldValue[];
   performedBy: PersonName;
   startedBy: string;
   startedAt: string;
@@ -1097,7 +1111,7 @@ export type StartRunCode = "Auth.Forbidden" | "Checklist.NotFound" | "Idempotenc
 export type StartRunInput = StartRun;
 
 /** The codes StartRunOnAsset answers with, as the backend declares them (x-tarol-errors). */
-export type StartRunOnAssetCode = "Asset.NotFound" | "AssetType.NotFound" | "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.AssetFieldMissing" | "Run.AssetNotInUse" | "Run.AssetOfOtherType" | "Run.ChecklistNotPublished" | "Run.ListMissing" | "Run.NoAssetAsked" | "Run.NoVersionInTest" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
+export type StartRunOnAssetCode = "Asset.NotFound" | "AssetType.NotFound" | "Auth.Forbidden" | "Checklist.NotFound" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Run.AssetFieldKind" | "Run.AssetFieldMissing" | "Run.AssetNotInUse" | "Run.AssetOfOtherType" | "Run.ChecklistNotPublished" | "Run.ListMissing" | "Run.NoAssetAsked" | "Run.NoVersionInTest" | "Run.ReferenceInvalid" | "Stream.VersionConflict" | "ValueLists.NotFound";
 
 /** The input of StartRunOnAsset. */
 export type StartRunOnAssetInput = StartRunOnAsset;
@@ -1839,6 +1853,15 @@ export const shapes = {
                 type: "text",
                 nullable: true,
               },
+              run: {
+                type: "id",
+                id: "Run",
+                nullable: true,
+              },
+              reference: {
+                type: "text",
+                nullable: true,
+              },
             },
           },
         },
@@ -2241,6 +2264,34 @@ export const shapes = {
         assetNumber: {
           type: "text",
           nullable: true,
+        },
+        assetValues: {
+          type: "list",
+          of: {
+            type: "record",
+            record: "FieldValue",
+            fields: {
+              field: {
+                type: "text",
+              },
+              text: {
+                type: "text",
+                nullable: true,
+              },
+              number: {
+                type: "number",
+                nullable: true,
+              },
+              date: {
+                type: "date",
+                nullable: true,
+              },
+              flag: {
+                type: "boolean",
+                nullable: true,
+              },
+            },
+          },
         },
         performedBy: {
           type: "text",
@@ -2939,7 +2990,7 @@ export const rules = {
     "type": [{"rule":"Required","code":"Required"}],
     "values": [{"rule":"Required","code":"Required"}, {"rule":"Count","code":"Count","min":1,"max":50}],
     "values[].field": [{"rule":"Required","code":"Required"}, {"rule":"Pattern","code":"Pattern","pattern":"^[a-z][a-z0-9-]{0,59}$"}],
-    "values[].text": [{"rule":"Length","code":"Length","min":1,"max":500}],
+    "values[].text": [{"rule":"Length","code":"Length","min":1,"max":2000}],
     "reason": [{"rule":"Length","code":"Length","min":1,"max":1000}],
   },
   saveDraft: {
@@ -3034,7 +3085,7 @@ export const errors = {
   setRequiredTestRuns: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required", "TestPolicy.TestRunsOutOfRange"],
   setTesterMayRelease: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict", "Tenant.Required"],
   startRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AssetNeeded", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
-  startRunOnAsset: ["Asset.NotFound", "AssetType.NotFound", "Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AssetFieldMissing", "Run.AssetNotInUse", "Run.AssetOfOtherType", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.NoAssetAsked", "Run.NoVersionInTest", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
+  startRunOnAsset: ["Asset.NotFound", "AssetType.NotFound", "Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AssetFieldKind", "Run.AssetFieldMissing", "Run.AssetNotInUse", "Run.AssetOfOtherType", "Run.ChecklistNotPublished", "Run.ListMissing", "Run.NoAssetAsked", "Run.NoVersionInTest", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   startTestRun: ["Auth.Forbidden", "Checklist.NotFound", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Run.AssetNeeded", "Run.ListMissing", "Run.NoVersionInTest", "Run.ReferenceInvalid", "Stream.VersionConflict", "ValueLists.NotFound"],
   summarizeRun: ["Auth.Forbidden", "Run.NotFound"],
   tarolAudit: ["Auth.Forbidden", "Auth.Tenant"],

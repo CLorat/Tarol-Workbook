@@ -293,6 +293,7 @@ public sealed record ValueList(
 /// <param name="AcrossRuns">Whether no other run of the checklist may have given this answer (<c>unique across runs</c>): the
 /// server finds such runs (W-26), the phone warns and asks for a note, the PDF names the run.</param>
 /// <param name="List">For a text or a scan: the value list its answers come from, or are expected to (W-27).</param>
+/// <param name="Updates">The field of the asset its answer updates when the checklist is completed (<c>updates Mileage</c>, W-51).</param>
 /// <param name="Unique">
 /// Whether its answer differs in every instance of its repeats (<c>SSCC: text, unique</c>): an answer an earlier instance gave
 /// already is a deviation, which needs a note.
@@ -322,7 +323,8 @@ public sealed record Item(
     string? To = null,
     string? SameAs = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AcrossRuns = false,
-    ValueList? List = null)
+    ValueList? List = null,
+    string? Updates = null)
 {
     /// <summary>Whether a worker answers it: every kind but a group (a repeat answers with its number of rows).</summary>
     [JsonIgnore]

@@ -159,7 +159,7 @@
       ]
     },
     "Workbook/asset.filled": {
-      "version": 1,
+      "version": 2,
       "fields": [
         {
           "name": "values",
@@ -184,6 +184,16 @@
         {
           "name": "by",
           "type": "User",
+          "pii": false
+        },
+        {
+          "name": "run",
+          "type": "Run?",
+          "pii": false
+        },
+        {
+          "name": "reference",
+          "type": "Reference?",
           "pii": false
         }
       ]
@@ -522,6 +532,41 @@
         {
           "name": "deviation",
           "type": "Bool",
+          "pii": false
+        },
+        {
+          "name": "at",
+          "type": "DateTime",
+          "pii": false
+        },
+        {
+          "name": "by",
+          "type": "User",
+          "pii": false
+        }
+      ]
+    },
+    "Workbook/run.asset_updated": {
+      "version": 1,
+      "fields": [
+        {
+          "name": "asset",
+          "type": "Asset",
+          "pii": false
+        },
+        {
+          "name": "run",
+          "type": "Run",
+          "pii": false
+        },
+        {
+          "name": "reference",
+          "type": "Reference",
+          "pii": false
+        },
+        {
+          "name": "assetValues",
+          "type": "List<FieldValue>",
           "pii": false
         },
         {

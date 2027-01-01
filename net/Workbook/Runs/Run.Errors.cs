@@ -37,6 +37,9 @@ public static class RunErrors
     /// <summary>The checklist shows a field the asset type doesn't have; an admin corrects it in the checklist's text.</summary>
     public const string AssetFieldMissing = "Run.AssetFieldMissing";
 
+    /// <summary>An answer doesn't fit the field it updates; an admin corrects it in the checklist's text.</summary>
+    public const string AssetFieldKind = "Run.AssetFieldKind";
+
     /// <summary>This reference doesn't look as the checklist says.</summary>
     public const string ReferenceInvalid = "Run.ReferenceInvalid";
 

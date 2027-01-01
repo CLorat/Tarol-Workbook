@@ -21,10 +21,10 @@ public enum TrailAction { Started, Answered, Withdrawn, PhotoAdded, PhotoRemoved
 public sealed partial record AssetField(FieldKey Key, FieldLabel Label, FieldKind Kind, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices, bool Retired) : IValidatable;
 
 /// <summary>The value of one field: exactly the member of the field's kind is filled (AssetFields); none empties the field.</summary>
-public sealed partial record FieldValue(FieldKey Field, [Length(1, 500)] Option<string> Text, Option<decimal> Number, Option<DateOnly> Date, Option<bool> Flag) : IValidatable;
+public sealed partial record FieldValue(FieldKey Field, [Length(1, 2000)] Option<string> Text, Option<decimal> Number, Option<DateOnly> Date, Option<bool> Flag) : IValidatable;
 
 /// <summary>One step in an asset's history.</summary>
-public sealed partial record AssetChange(AssetAction Action, DateTimeOffset At, string By, Option<FieldKey> Field, Option<string> Text, Option<decimal> Number, Option<DateOnly> Date, Option<bool> Flag, Option<Reason> Reason, Option<AssetNumber> Renumbered) : IValidatable;
+public sealed partial record AssetChange(AssetAction Action, DateTimeOffset At, string By, Option<FieldKey> Field, Option<string> Text, Option<decimal> Number, Option<DateOnly> Date, Option<bool> Flag, Option<Reason> Reason, Option<AssetNumber> Renumbered, Option<Id<Run>> Run, Option<Reference> Reference) : IValidatable;
 
 /// <summary>The values as a save leaves them, those it changes (one without content is emptied), and what is wrong with what was sent.</summary>
 public sealed partial record ValuesRead(ValueProblem Problem, IReadOnlyList<FieldValue> Values, IReadOnlyList<FieldValue> Changed) : IValidatable;
