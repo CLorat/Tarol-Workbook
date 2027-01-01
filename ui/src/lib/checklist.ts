@@ -1,5 +1,5 @@
 import { normalizeDate, readCode, type ReadError, type Split } from './codes';
-import type { Measure } from './api';
+import type { FieldKind, Measure } from './api';
 // A published checklist as the runner reads it (the run's `definition`, JSON the server's parser wrote) and what answers
 // mean for it: the same rules as the server's ChecklistAnswers (net/Workbook/Language), so the phone shows what the server
 // will decide. The server decides: it refuses an answer that doesn't fit and a run that isn't complete.
@@ -96,6 +96,35 @@ export interface Definition {
     reference?: Item;
     /** What the report calculates at its top (`Summary:`, W-44); the server calculates it (the operation SummarizeRun). */
     summary?: SummaryLine[];
+    /** The asset it is about (`Asset is Trailer`, W-50). */
+    asset?: AssetUse;
+}
+
+/** That a checklist is about an asset: its type's name, the fields it names (none: all that are filled in), and in a run what
+ *  was known when it started (AssetUse). */
+export interface AssetUse {
+    type: string;
+    show?: string[];
+    known?: KnownValue[];
+}
+
+/** One thing known about the asset at the start; without a value it was not filled in. */
+export interface KnownValue {
+    label: string;
+    kind: FieldKind;
+    value?: string;
+    unit?: string;
+}
+
+/** A known value as the PDF writes it too (KnownValue.Shown): `120,500 km`, `Yes`, `not filled in`. */
+export function knownText(known: KnownValue, words: { yes: string; no: string; empty: string }): string {
+    if (known.value === undefined) return words.empty;
+    if (known.kind === 'YesNo') return known.value === 'yes' ? words.yes : words.no;
+    if (known.kind !== 'WholeNumber' && known.kind !== 'DecimalNumber') return known.value;
+    // grouped as text: a number would lose digits
+    const [whole = '', decimals] = known.value.split('.');
+    const number = whole.replace(/\B(?=(\d{3})+$)/g, ',') + (decimals ? `.${decimals}` : '');
+    return known.unit ? `${number} ${known.unit}` : number;
 }
 
 /** A line of the summary: `Total weight: sum of Weight`; `of` and `to` are keys. */

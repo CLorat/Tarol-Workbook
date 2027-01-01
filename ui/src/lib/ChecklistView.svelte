@@ -154,6 +154,12 @@
     </div>
 {:else}
     <div class="view">
+        {#if definition.asset}
+            {@const { type, show } = definition.asset}
+            <p class="hint">
+                {show ? t('preview.assetFields', { type, fields: show.join(', ') }) : t('preview.asset', { type })}
+            </p>
+        {/if}
         {#if definition.summary}
             <section>
                 <h3>{t('summary.title')}</h3>

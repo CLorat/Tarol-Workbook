@@ -17,6 +17,7 @@
     import type { ChangeRequest } from '@clorat/tarol-client';
     import { requests, type RunDetails, type RunId, type RunPhotoId } from './api';
     import ChecklistView from './ChecklistView.svelte';
+    import KnownValues from './KnownValues.svelte';
     import ItemCard from './ItemCard.svelte';
     import { codeOf, keptOf, keptPhotos, withKept, type Kept, type KeptKind } from './offline';
     import { getOffline } from './offline.svelte';
@@ -486,7 +487,9 @@
             {#if r.test}<p class="test">{t('run.testNotice')}</p>{/if}
             <h1>{r.title}</h1>
             <p class="meta">
-                <strong>{r.reference}</strong> · {r.performedBy}{r.customer ? ` · ${r.customer}` : ''}
+                <strong>{r.reference}</strong>{r.assetNumber ? ` · ${r.assetNumber}` : ''} · {r.performedBy}{r.customer
+                    ? ` · ${r.customer}`
+                    : ''}
             </p>
             {#if !closed}
                 <div
@@ -568,6 +571,7 @@
                 {/each}
             </div>
         {/if}
+        {#if definition.asset && r.assetNumber}<KnownValues asset={definition.asset} number={r.assetNumber} />{/if}
         {#if closed}
             {#if definition.summary}<RunSummary run={id as RunId} />{/if}
             <ChecklistView {definition} answers={r.answers} photos={r.photos} />
