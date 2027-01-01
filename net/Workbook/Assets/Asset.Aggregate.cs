@@ -14,7 +14,8 @@ public partial class Asset : AggregateRoot<Asset>
 
     public static Result<Asset> AddAsset(Id<AssetType> type, AssetNumber number, AssetType assetType, string actor, DateTimeOffset now)
     {
-        if (assetType.State != AssetTypeState.Active) return Error.Conflict(AssetErrors.TypeNotInUse);
+        if (assetType.State != AssetTypeState.Active)
+            return Error.Conflict(AssetErrors.TypeNotInUse);
         var asset = new Asset(Id<Asset>.New(now));
         asset.Raise(new Added(type, number, now, actor));
         return asset;
@@ -22,8 +23,10 @@ public partial class Asset : AggregateRoot<Asset>
 
     public Result ChangeAssetNumber(AssetNumber number, string actor, DateTimeOffset now)
     {
-        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
-        if (Number == number) return Result.Success();
+        if (State is AssetState.Retired)
+            return Error.Conflict(AssetErrors.AssetRetired);
+        if (Number == number)
+            return Result.Success();
         return Raise(new NumberChanged(number, now, actor));
     }
 
@@ -33,19 +36,31 @@ public partial class Asset : AggregateRoot<Asset>
     /// </summary>
     public Result SaveAssetValues(Id<AssetType> type, IReadOnlyList<FieldValue> values, Option<Reason> reason, AssetType assetType, string actor, DateTimeOffset now)
     {
-        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
-        if (WorkbookRules.Holds(Values, values)) return Result.Success();
+        if (State is AssetState.Retired)
+            return Error.Conflict(AssetErrors.AssetRetired);
+        if (WorkbookRules.Holds(Values, values))
+            return Result.Success();
         var saved = WorkbookRules.ReadValues(assetType.Fields, Values, values);
-        if (type != Type) return Invalid.Field("type", AssetErrors.OtherType);
-        if (assetType.State != AssetTypeState.Active) return Error.Conflict(AssetErrors.TypeNotInUse);
-        if (saved.Problem == ValueProblem.Unknown) return Invalid.Field("values", AssetErrors.NoSuchField);
-        if (saved.Problem == ValueProblem.Twice) return Invalid.Field("values", AssetErrors.FieldTwice);
-        if (saved.Problem == ValueProblem.Unused) return Invalid.Field("values", AssetErrors.FieldNotUsed);
-        if (saved.Problem == ValueProblem.Kind) return Invalid.Field("values", AssetErrors.WrongKind);
-        if (saved.Problem == ValueProblem.Decimals) return Invalid.Field("values", AssetErrors.NotWhole);
-        if (saved.Problem == ValueProblem.Digits) return Invalid.Field("values", AssetErrors.TooManyDigits);
-        if (saved.Problem == ValueProblem.Limits) return Invalid.Field("values", AssetErrors.OutOfLimits);
-        if (saved.Problem == ValueProblem.Entry) return Invalid.Field("values", AssetErrors.NotAChoice);
+        if (type != Type)
+            return Invalid.Field("type", AssetErrors.OtherType);
+        if (assetType.State != AssetTypeState.Active)
+            return Error.Conflict(AssetErrors.TypeNotInUse);
+        if (saved.Problem == ValueProblem.Unknown)
+            return Invalid.Field("values", AssetErrors.NoSuchField);
+        if (saved.Problem == ValueProblem.Twice)
+            return Invalid.Field("values", AssetErrors.FieldTwice);
+        if (saved.Problem == ValueProblem.Unused)
+            return Invalid.Field("values", AssetErrors.FieldNotUsed);
+        if (saved.Problem == ValueProblem.Kind)
+            return Invalid.Field("values", AssetErrors.WrongKind);
+        if (saved.Problem == ValueProblem.Decimals)
+            return Invalid.Field("values", AssetErrors.NotWhole);
+        if (saved.Problem == ValueProblem.Digits)
+            return Invalid.Field("values", AssetErrors.TooManyDigits);
+        if (saved.Problem == ValueProblem.Limits)
+            return Invalid.Field("values", AssetErrors.OutOfLimits);
+        if (saved.Problem == ValueProblem.Entry)
+            return Invalid.Field("values", AssetErrors.NotAChoice);
         return Raise(new Filled(saved.Values, saved.Changed, reason, now, actor, Option.None, Option.None));
     }
 
@@ -55,7 +70,8 @@ public partial class Asset : AggregateRoot<Asset>
     /// </summary>
     public Result TakeOverAnswers(Id<Run> run, Reference reference, IReadOnlyList<FieldValue> found, DateTimeOffset at, string by)
     {
-        if (WorkbookRules.Holds(Values, found)) return Result.Success();
+        if (WorkbookRules.Holds(Values, found))
+            return Result.Success();
         var after = WorkbookRules.LaidOver(Values, found);
         return Raise(new Filled(after.Values, after.Changed, Option.None, at, by, run, reference));
     }
@@ -69,47 +85,59 @@ public partial class Asset : AggregateRoot<Asset>
 
     public Result AddDamage(DamageText what, string actor, DateTimeOffset now)
     {
-        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
+        if (State is AssetState.Retired)
+            return Error.Conflict(AssetErrors.AssetRetired);
         var after = WorkbookRules.WithDamage(Damages, what, now);
         return Raise(new DamagesNoted(after.Damages, after.Notes, Option.None, now, actor, Option.None, Option.None));
     }
 
     public Result CorrectDamage(int damage, DamageText what, string actor, DateTimeOffset now)
     {
-        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
+        if (State is AssetState.Retired)
+            return Error.Conflict(AssetErrors.AssetRetired);
         var after = WorkbookRules.DescribedDamage(Damages, damage, what);
-        if (!Damages.Any(d => d.Number == damage)) return Error.NotFound(AssetErrors.NoSuchDamage);
+        if (!Damages.Any(d => d.Number == damage))
+            return Error.NotFound(AssetErrors.NoSuchDamage);
         return Raise(new DamagesNoted(after.Damages, after.Notes, Option.None, now, actor, Option.None, Option.None));
     }
 
     public Result RepairDamage(int damage, Option<Reason> reason, string actor, DateTimeOffset now)
     {
-        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
-        if (Damages.Any(d => d.Number == damage && d.Repaired)) return Result.Success();
+        if (State is AssetState.Retired)
+            return Error.Conflict(AssetErrors.AssetRetired);
+        if (Damages.Any(d => d.Number == damage && d.Repaired))
+            return Result.Success();
         var after = WorkbookRules.TurnedDamage(Damages, damage, true);
-        if (!Damages.Any(d => d.Number == damage)) return Error.NotFound(AssetErrors.NoSuchDamage);
+        if (!Damages.Any(d => d.Number == damage))
+            return Error.NotFound(AssetErrors.NoSuchDamage);
         return Raise(new DamagesNoted(after.Damages, after.Notes, reason, now, actor, Option.None, Option.None));
     }
 
     public Result ReopenDamage(int damage, Option<Reason> reason, string actor, DateTimeOffset now)
     {
-        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
-        if (Damages.Any(d => d.Number == damage && !d.Repaired)) return Result.Success();
+        if (State is AssetState.Retired)
+            return Error.Conflict(AssetErrors.AssetRetired);
+        if (Damages.Any(d => d.Number == damage && !d.Repaired))
+            return Result.Success();
         var after = WorkbookRules.TurnedDamage(Damages, damage, false);
-        if (!Damages.Any(d => d.Number == damage)) return Error.NotFound(AssetErrors.NoSuchDamage);
+        if (!Damages.Any(d => d.Number == damage))
+            return Error.NotFound(AssetErrors.NoSuchDamage);
         return Raise(new DamagesNoted(after.Damages, after.Notes, reason, now, actor, Option.None, Option.None));
     }
 
     public Result RetireAsset(string actor, DateTimeOffset now)
     {
-        if (State is AssetState.Retired) return Error.Conflict(AssetErrors.AssetRetired);
-        if (State.RequireTransitionTo(AssetState.Retired).TryGetValue(out Violation? notAllowed)) return notAllowed;
+        if (State is AssetState.Retired)
+            return Error.Conflict(AssetErrors.AssetRetired);
+        if (State.RequireTransitionTo(AssetState.Retired).TryGetValue(out Violation? notAllowed))
+            return notAllowed;
         return Raise(new Retired(now, actor));
     }
 
     public Result ReactivateAsset(string actor, DateTimeOffset now)
     {
-        if (State.RequireTransitionTo(AssetState.InUse).TryGetValue(out Violation? notAllowed)) return notAllowed;
+        if (State.RequireTransitionTo(AssetState.InUse).TryGetValue(out Violation? notAllowed))
+            return notAllowed;
         return Raise(new Reactivated(now, actor));
     }
 

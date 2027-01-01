@@ -13,16 +13,16 @@ public partial class AssetType
     public sealed record Renamed(AssetTypeName Name) : Event;
     private void On(Renamed e) => Name = e.Name;
 
-    public sealed record FieldAdded(FieldKey Key, FieldLabel Label, FieldKind Kind, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices) : Event;
+    public sealed record FieldAdded([property: AuditItem] FieldKey Key, FieldLabel Label, FieldKind Kind, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices) : Event;
     private void On(FieldAdded e) => Fields = [.. Fields, new AssetField(e.Key, e.Label, e.Kind, e.Unit, e.Required, e.Min, e.Max, e.Choices, false)];
 
-    public sealed record FieldChanged(FieldKey Key, FieldLabel Label, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices) : Event;
+    public sealed record FieldChanged([property: AuditItem] FieldKey Key, FieldLabel Label, Option<FieldUnit> Unit, bool Required, Option<decimal> Min, Option<decimal> Max, IReadOnlyList<ChoiceText> Choices) : Event;
     private void On(FieldChanged e) => Fields = [.. Fields.Select(f => f.Key == e.Key ? f with { Label = e.Label, Unit = e.Unit, Required = e.Required, Min = e.Min, Max = e.Max, Choices = e.Choices } : f)];
 
-    public sealed record FieldRetired(FieldKey Key) : Event;
+    public sealed record FieldRetired([property: AuditItem] FieldKey Key) : Event;
     private void On(FieldRetired e) => Fields = [.. Fields.Select(f => f.Key == e.Key ? f with { Retired = true } : f)];
 
-    public sealed record FieldRestored(FieldKey Key) : Event;
+    public sealed record FieldRestored([property: AuditItem] FieldKey Key) : Event;
     private void On(FieldRestored e) => Fields = [.. Fields.Select(f => f.Key == e.Key ? f with { Retired = false } : f)];
 
     public sealed record Retired : Event;

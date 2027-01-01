@@ -1,24 +1,25 @@
 {
   "generator": "tarol",
   "files": {
-    "SKILL.md": "a996d12b51137f2d54372a94a78e1642317ee97363127a387fac6c65129c08bb",
+    "SKILL.md": "d0be7103850aedffaef0e6e056f92a824e00386ff5f1d01f1879d3d326ece4f5",
     "reference/access.md": "82fdf2d745c8fc95941eab4844f8c91caeb21e67a48ee0e0fefdaa30f0e1b50b",
-    "reference/aggregates.md": "3123efa497ca79def91575c0bbc51900261f6477efbcca5a3e63120b61557d69",
+    "reference/aggregates.md": "2ddca7bce93bd602158f89f037c4a7ceba0602627625456f81255bed1cf575f3",
     "reference/calendars.md": "21b700145d65903a820187bd0e73148eb035409cb5e37b283c731cd34af92a76",
-    "reference/cannot-say.md": "95d5eef788a2754790b7e4d446b1cb830cd2425e5e6d05dbd2b5f5131ad3badb",
-    "reference/choosing.md": "e97f3ddb76c4369e5e65b1f5a6985576dfcd1758c25f3967758040ac4575c388",
-    "reference/commands.md": "f1f0f716c50510e7c783b7ad4abfca3fc14e96f7f2c4f570a0ab29cb879dd0d9",
-    "reference/expressions.md": "bbbb235f4a720f1930e2066c87facf694271dc1b4149185ab957f1baad70abe2",
+    "reference/cannot-say.md": "e3dde90ffbdd5af5633e6810ee67cb9058640b8c67c834a1d025ea119af4552e",
+    "reference/choosing.md": "a32a984a378026b4f6f1be27b271f7b954bdbcb1852c4499ecb53f339bb88432",
+    "reference/commands.md": "b70d6d5f62c735997c9bc98e28c4de997f52c6f1b4472391859e7e8313951dbb",
+    "reference/expressions.md": "ade2a0fe41f2d20447c106063c1c26fa385573e925b5f392aa8bc6de741450a0",
     "reference/files-and-types.md": "8b6d66e7fb7aa2283576e1eb84b992c47379a5a38c595b32cf923cc3ed33bcbe",
     "reference/findings.md": "10eec992125db9b3ea5067d61fb741692228098e9c5eb39fba4fec6041cfad13",
-    "reference/lists.md": "76ff192a1ce7d40f641d1ea3f3a9ee76ddb5497e45f43a9f2f08a7940cb05697",
-    "reference/mistakes.md": "77c19ac455343b525d255284cfb1b9f48d6eb69e98d804f4763144d7ef96d7ca",
+    "reference/formatted-text.md": "8752fd9febbb97b331e68e6142039991aad9d43c3fe3c3f13506a1521453bf50",
+    "reference/lists.md": "3110868d630da681d989cc84e472d4d06a340483f6db9822259baecd22f4e7e8",
+    "reference/mistakes.md": "7294b2b5c2ce3b0bd8f7e440d60249e055ad7fb0324f127b0a42afe2134ce85e",
     "reference/navigation.md": "fcf74006a02e6e7dea7ac591917893578747e318a9e679e8589c23aac5996efd",
     "reference/operations.md": "0304a0a016a5d8c2cacf75815a9234d37cd5eddef8d00fb2eb199da102678220",
     "reference/photos.md": "04959d534385181ef22aadda81081fc0f5170da386dce3642b404af559e09e99",
-    "reference/screens.md": "7ead4258915cc03b1e8f47e63ee18428ff10f1aa4aef25d8568f8f7e62da2b38",
-    "reference/search.md": "46525879a1e955b50c807e81c9bcb681c23fbf36826c9486a09c4392f43e71fa",
+    "reference/screens.md": "faf706c4e83234a232e4a0b4c5c514c8cb03442a2f7b29d80a45a23acfb9ce1c",
+    "reference/search.md": "d5f99adb717f6a30543287c133297e06f1186e76e5e797b1cc4ff6ab106bcc30",
     "reference/tasks.md": "64ade115f95e381e3b5c758d31d1b8295eb70472690ef67e25a22262a1a0cf54",
-    "reference/tests.md": "9005c1462394d7c9a14ecad3e01c75e1356c1f853e2a78055105f17e934c9bbb"
+    "reference/tests.md": "0bb6d05e1f09d83b6ff8e8c18133325ee0f235531c4578cd10ff2ce8328cf312"
   }
 }

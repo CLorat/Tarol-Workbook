@@ -31,9 +31,11 @@ public partial class ValueLists : AggregateRoot<ValueLists>, IStartable<ValueLis
     /// <summary>Saves the tenant's lists; the first save starts them.</summary>
     public Result SaveValueLists(ValueListsSource source, string actor, DateTimeOffset now)
     {
-        if (Source == source) return Result.Success();
+        if (Source == source)
+            return Result.Success();
         var text = WorkbookRules.ReadLists(source);
-        if (!text.Valid) return Error.UnprocessableEntity(ValueListsErrors.ListsInvalid);
+        if (!text.Valid)
+            return Error.UnprocessableEntity(ValueListsErrors.ListsInvalid);
         return Raise(new ListsSaved(source, text.Names, text.ListCount, text.ValueCount, now, actor));
     }
 }

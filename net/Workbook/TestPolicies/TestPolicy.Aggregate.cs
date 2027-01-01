@@ -24,15 +24,18 @@ public partial class TestPolicy : AggregateRoot<TestPolicy>, IStartable<TestPoli
 
     public Result SetRequiredTestRuns(int requiredTestRuns, string actor, DateTimeOffset now)
     {
-        if (ChangedAt.IsSome && RequiredTestRuns == requiredTestRuns) return Result.Success();
-        if (!(requiredTestRuns >= 1 && requiredTestRuns <= 20)) return Invalid.Field("requiredTestRuns", TestPolicyErrors.TestRunsOutOfRange);
+        if (ChangedAt.IsSome && RequiredTestRuns == requiredTestRuns)
+            return Result.Success();
+        if (!(requiredTestRuns >= 1 && requiredTestRuns <= 20))
+            return Invalid.Field("requiredTestRuns", TestPolicyErrors.TestRunsOutOfRange);
         return Raise(new RequiredTestRunsSet(requiredTestRuns, now, actor));
     }
 
     /// <summary>Turns the second person on or off: normally whoever did a step of a test run can't release the version (W-46).</summary>
     public Result SetTesterMayRelease(bool testerMayRelease, string actor, DateTimeOffset now)
     {
-        if (TesterMayRelease == testerMayRelease) return Result.Success();
+        if (TesterMayRelease == testerMayRelease)
+            return Result.Success();
         return Raise(new TesterReleaseSet(testerMayRelease, now, actor));
     }
 }
