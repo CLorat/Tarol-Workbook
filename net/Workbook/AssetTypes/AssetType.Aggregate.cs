@@ -18,67 +18,93 @@ public partial class AssetType : AggregateRoot<AssetType>
 
     public Result RenameAssetType(AssetTypeName name)
     {
-        if (State is AssetTypeState.Retired) return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
-        if (Name == name) return Result.Success();
+        if (State is AssetTypeState.Retired)
+            return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
+        if (Name == name)
+            return Result.Success();
         return Raise(new Renamed(name));
     }
 
     public Result AddAssetField(FieldKey key, FieldLabel label, FieldKind kind, Option<FieldUnit> unit, bool required, decimal? min, decimal? max, IReadOnlyList<ChoiceText> choices)
     {
-        if (State is AssetTypeState.Retired) return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
+        if (State is AssetTypeState.Retired)
+            return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
         var numeric = kind == FieldKind.WholeNumber || kind == FieldKind.DecimalNumber;
-        if (Fields.Count >= 50) return Error.Conflict(AssetTypeErrors.TooManyFields);
-        if (Fields.Any(f => f.Key == key)) return Error.Conflict(AssetTypeErrors.FieldKeyTaken);
-        if (!(min is null || max is null || min <= max)) return Invalid.Field("max", AssetTypeErrors.BoundsReversed);
-        if (!(numeric || unit.IsNone)) return Invalid.Field("unit", AssetTypeErrors.OnlyForNumbers);
-        if (!(numeric || min is null && max is null)) return Invalid.Field("min", AssetTypeErrors.OnlyForNumbers);
-        if (!(kind != FieldKind.Choice || choices.Any())) return Invalid.Field("choices", AssetTypeErrors.ChoicesNeeded);
-        if (!(kind == FieldKind.Choice || !choices.Any())) return Invalid.Field("choices", AssetTypeErrors.OnlyForChoices);
+        if (Fields.Count >= 50)
+            return Error.Conflict(AssetTypeErrors.TooManyFields);
+        if (Fields.Any(f => f.Key == key))
+            return Error.Conflict(AssetTypeErrors.FieldKeyTaken);
+        if (!(min is null || max is null || min <= max))
+            return Invalid.Field("max", AssetTypeErrors.BoundsReversed);
+        if (!(numeric || unit.IsNone))
+            return Invalid.Field("unit", AssetTypeErrors.OnlyForNumbers);
+        if (!(numeric || min is null && max is null))
+            return Invalid.Field("min", AssetTypeErrors.OnlyForNumbers);
+        if (!(kind != FieldKind.Choice || choices.Any()))
+            return Invalid.Field("choices", AssetTypeErrors.ChoicesNeeded);
+        if (!(kind == FieldKind.Choice || !choices.Any()))
+            return Invalid.Field("choices", AssetTypeErrors.OnlyForChoices);
         return Raise(new FieldAdded(key, label, kind, unit, required, min.ToOption(), max.ToOption(), choices));
     }
 
     /// <summary>Everything about a field but its key and its kind. Stored values stay as they are, also when they no longer fit.</summary>
     public Result ChangeAssetField(FieldKey key, FieldLabel label, Option<FieldUnit> unit, bool required, decimal? min, decimal? max, IReadOnlyList<ChoiceText> choices)
     {
-        if (State is AssetTypeState.Retired) return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
+        if (State is AssetTypeState.Retired)
+            return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
         var numeric = Fields.Any(f => f.Key == key && (f.Kind == FieldKind.WholeNumber || f.Kind == FieldKind.DecimalNumber));
         var choice = Fields.Any(f => f.Key == key && f.Kind == FieldKind.Choice);
-        if (!Fields.Any(f => f.Key == key)) return Error.UnprocessableEntity(AssetTypeErrors.FieldUnknown);
-        if (!(min is null || max is null || min <= max)) return Invalid.Field("max", AssetTypeErrors.BoundsReversed);
-        if (!(numeric || unit.IsNone)) return Invalid.Field("unit", AssetTypeErrors.OnlyForNumbers);
-        if (!(numeric || min is null && max is null)) return Invalid.Field("min", AssetTypeErrors.OnlyForNumbers);
-        if (!(!choice || choices.Any())) return Invalid.Field("choices", AssetTypeErrors.ChoicesNeeded);
-        if (!(choice || !choices.Any())) return Invalid.Field("choices", AssetTypeErrors.OnlyForChoices);
+        if (!Fields.Any(f => f.Key == key))
+            return Error.UnprocessableEntity(AssetTypeErrors.FieldUnknown);
+        if (!(min is null || max is null || min <= max))
+            return Invalid.Field("max", AssetTypeErrors.BoundsReversed);
+        if (!(numeric || unit.IsNone))
+            return Invalid.Field("unit", AssetTypeErrors.OnlyForNumbers);
+        if (!(numeric || min is null && max is null))
+            return Invalid.Field("min", AssetTypeErrors.OnlyForNumbers);
+        if (!(!choice || choices.Any()))
+            return Invalid.Field("choices", AssetTypeErrors.ChoicesNeeded);
+        if (!(choice || !choices.Any()))
+            return Invalid.Field("choices", AssetTypeErrors.OnlyForChoices);
         return Raise(new FieldChanged(key, label, unit, required, min.ToOption(), max.ToOption(), choices));
     }
 
     /// <summary>The field takes no new value and is asked for no more; what is filled in stays. A field is never deleted.</summary>
     public Result RetireAssetField(FieldKey key)
     {
-        if (State is AssetTypeState.Retired) return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
-        if (Fields.Any(f => f.Key == key && f.Retired)) return Result.Success();
-        if (!Fields.Any(f => f.Key == key)) return Error.UnprocessableEntity(AssetTypeErrors.FieldUnknown);
+        if (State is AssetTypeState.Retired)
+            return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
+        if (Fields.Any(f => f.Key == key && f.Retired))
+            return Result.Success();
+        if (!Fields.Any(f => f.Key == key))
+            return Error.UnprocessableEntity(AssetTypeErrors.FieldUnknown);
         return Raise(new FieldRetired(key));
     }
 
     public Result RestoreAssetField(FieldKey key)
     {
-        if (State is AssetTypeState.Retired) return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
-        if (Fields.Any(f => f.Key == key && !f.Retired)) return Result.Success();
-        if (!Fields.Any(f => f.Key == key)) return Error.UnprocessableEntity(AssetTypeErrors.FieldUnknown);
+        if (State is AssetTypeState.Retired)
+            return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
+        if (Fields.Any(f => f.Key == key && !f.Retired))
+            return Result.Success();
+        if (!Fields.Any(f => f.Key == key))
+            return Error.UnprocessableEntity(AssetTypeErrors.FieldUnknown);
         return Raise(new FieldRestored(key));
     }
 
     public Result RetireAssetType()
     {
-        if (State is AssetTypeState.Retired) return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
-        if (State.RequireTransitionTo(AssetTypeState.Retired).TryGetValue(out Violation? notAllowed)) return notAllowed;
+        if (State is AssetTypeState.Retired)
+            return Error.Conflict(AssetTypeErrors.AssetTypeRetired);
+        if (State.RequireTransitionTo(AssetTypeState.Retired).TryGetValue(out Violation? notAllowed))
+            return notAllowed;
         return Raise(new Retired());
     }
 
     public Result ReactivateAssetType()
     {
-        if (State.RequireTransitionTo(AssetTypeState.Active).TryGetValue(out Violation? notAllowed)) return notAllowed;
+        if (State.RequireTransitionTo(AssetTypeState.Active).TryGetValue(out Violation? notAllowed))
+            return notAllowed;
         return Raise(new Reactivated());
     }
 }

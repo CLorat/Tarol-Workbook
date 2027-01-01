@@ -16,8 +16,10 @@ public partial class RunPhoto : AggregateRoot<RunPhoto>
 
     public static Result<RunPhoto> AddPhoto(Id<Run> run, ItemKey item, FileRef photo, Run runAggregate, string actor, DateTimeOffset now)
     {
-        if (runAggregate.State != RunState.InProgress) return Error.Conflict(RunErrors.RunClosed);
-        if (!WorkbookRules.TakesPhoto(runAggregate.Definition, item, runAggregate.Photos)) return Invalid.Field("item", RunPhotoErrors.NotAPhotoQuestion);
+        if (runAggregate.State != RunState.InProgress)
+            return Error.Conflict(RunErrors.RunClosed);
+        if (!WorkbookRules.TakesPhoto(runAggregate.Definition, item, runAggregate.Photos))
+            return Invalid.Field("item", RunPhotoErrors.NotAPhotoQuestion);
         var runPhoto = new RunPhoto(Id<RunPhoto>.New(now));
         runPhoto.Raise(new PhotoAdded(run, item, photo, actor, now));
         return runPhoto;
@@ -25,10 +27,14 @@ public partial class RunPhoto : AggregateRoot<RunPhoto>
 
     public Result RemovePhoto(Id<Run> run, Reason reason, Run runAggregate, string actor, DateTimeOffset now)
     {
-        if (State is RunPhotoState.Removed) return Error.Conflict(RunPhotoErrors.PhotoGone);
-        if (State.RequireTransitionTo(RunPhotoState.Removed).TryGetValue(out Violation? notAllowed)) return notAllowed;
-        if (run != Run) return Invalid.Field("run", RunPhotoErrors.OtherRun);
-        if (runAggregate.State != RunState.InProgress) return Error.Conflict(RunErrors.RunClosed);
+        if (State is RunPhotoState.Removed)
+            return Error.Conflict(RunPhotoErrors.PhotoGone);
+        if (State.RequireTransitionTo(RunPhotoState.Removed).TryGetValue(out Violation? notAllowed))
+            return notAllowed;
+        if (run != Run)
+            return Invalid.Field("run", RunPhotoErrors.OtherRun);
+        if (runAggregate.State != RunState.InProgress)
+            return Error.Conflict(RunErrors.RunClosed);
         return Raise(new PhotoRemoved(Run, reason, actor, now));
     }
 }
