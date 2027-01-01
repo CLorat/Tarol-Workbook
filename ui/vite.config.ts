@@ -44,7 +44,8 @@ export default defineConfig({
                     groups: [
                         // the sign-in with Entra ID on its own: loaded only where the host names a directory (W-42)
                         { name: 'signin', test: /node_modules.*(tarol-oidc|oauth4webapi)/, priority: 1 },
-                        { name: 'framework', test: /node_modules/ },
+                        // only what the page needs at its start: Tarol's editor of formatted texts loads when a form has such a field
+                        { name: 'framework', test: /node_modules/, tags: ['$initial'] },
                         { name: 'model', test: /src[\\/]lib[\\/](tarol[\\/]|api\.ts)/ },
                     ],
                 },

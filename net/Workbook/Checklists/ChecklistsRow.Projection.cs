@@ -4,7 +4,7 @@ namespace Workbook;
 [Projection("checklists", Version = 2)]
 public sealed partial record ChecklistsRow(Guid Id, [Sort] string Title, string? Customer, int CurrentVersion, int ItemCount, DateTimeOffset? PublishedAt, int? CandidateVersion, int CandidateItemCount, bool InTest, ChecklistState State)
 {
-    public static ChecklistsRow Empty(RecordedEvent r) => new(r.StreamId, "", null, default, default, null, null, default, default, ChecklistState.Draft);
+    public static ChecklistsRow Empty(RecordedEvent r) => new(r.StreamId, "", null, 0, 0, null, null, 0, false, ChecklistState.Draft);
     public ChecklistsRow When(Checklist.Created e) => this with { Title = e.Title.Value, Customer = e.Customer.Map(static v => v.Value).ToNullable(), State = ChecklistState.Draft };
     public ChecklistsRow When(Checklist.Renamed e) => this with { Title = e.Title.Value };
     public ChecklistsRow When(Checklist.Described e) => this with { Customer = e.Customer.Map(static v => v.Value).ToNullable() };

@@ -102,10 +102,16 @@ test('a version is tested by one person and released by another', async ({ brows
     await admin.screenshot({ path: 'test-results/released-detail.png', fullPage: true });
 
     // now it is a checklist to work with, and nothing to test
-    await worker.goto('/#/start');
-    await worker.getByLabel('Find a checklist').fill('E2E test runs');
-    await expect(worker.getByRole('button', { name: new RegExp(title) })).toHaveCount(1);
-    await expect(worker.getByRole('button', { name: new RegExp(`TEST ${title}`) })).toHaveCount(0);
+    // (the lists follow a moment later, and the worker's page doesn't hear of ada's release: it is loaded until they have)
+    await expect(async () => {
+        await worker.goto('/#/start');
+        await worker.reload();
+        await worker.getByLabel('Find a checklist').fill('E2E test runs');
+        await expect(worker.getByRole('button', { name: new RegExp(title) })).toHaveCount(1, { timeout: 1000 });
+        await expect(worker.getByRole('button', { name: new RegExp(`TEST ${title}`) })).toHaveCount(0, {
+            timeout: 1000,
+        });
+    }).toPass({ timeout: 15_000 });
 
     // the test run is not among the completed deliveries
     await admin.goto('/#/runs');
