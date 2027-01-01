@@ -223,6 +223,14 @@ Asset is Trailer, show Mileage / Next inspection / Remarks
     for a choice or a text, a text or a scan for a text. Otherwise the checklist can't be started, and the worker reads why.
   * A number outside the field's limits, or a choice the field doesn't have, is taken over and shows on the asset as something to do.
   * One question updates a field, and it isn't asked in a For each. It needs the line `Asset is …`.
+* `Damage on the trailer: damages` asks about the asset's damages, once in a checklist, on a line of its own kind:
+  * One question for each damage that is open when the run starts, with its photos: `as known`, `worse` or `repaired`. `worse` is a
+    deviation; its note says how it got worse, and it takes photos (optional).
+  * Then whether there is a new one (a deviation too), how many, and for each one where and what, with 1 to 10 photos.
+  * When the checklist is completed, the asset has the new damages, the worse ones say how, and a repaired one is no longer asked
+    about. It stays on the asset's page, and an admin corrects a damage there, adds one, or says it isn't repaired after all.
+  * It takes nothing more (no `optional`, no `expect`), and nothing can depend on it. A note below it shows at the new ones.
+  * A checklist without this line shows the open damages with what is known about the asset, whatever `show` names.
 * A question that starts the same takes its colon: `Asset is clean: yes / no`.
 
 ## Deviations
