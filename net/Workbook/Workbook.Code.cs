@@ -40,10 +40,13 @@ public static partial class WorkbookRules
 
     public static partial bool ShowsFieldsOf(string definition, IReadOnlyList<AssetField> fields) =>
         ChecklistDefinition.FromJson(definition) is var read
-        && (read.Asset?.Show ?? []).Concat(read.AllItems().Select(i => i.Updates).OfType<string>()).All(s => AssetUse.Find(fields, s) is not null);
+        && (read.Asset?.Show ?? []).Concat(read.AllItems().SelectMany(Named)).All(s => AssetUse.Find(fields, s) is not null);
 
     public static partial bool UpdatesFit(string definition, IReadOnlyList<AssetField> fields) =>
-        ChecklistDefinition.FromJson(definition).AllItems().All(i => i.Updates is not { } name || AssetUse.Find(fields, name) is not { } field || AssetUse.Fits(i.Kind, field.Kind));
+        ChecklistDefinition.FromJson(definition).AllItems().All(i => Named(i).All(name => AssetUse.Find(fields, name) is not { } field || AssetUse.Fits(i.Kind, field.Kind)));
+
+    // the asset's fields a question names: the one it updates and the ones it is compared with
+    private static IEnumerable<string> Named(Item item) => (item.Compare ?? []).Select(r => r.Field).Concat(item.Updates is { } updates ? [updates] : []);
 
     public static partial IReadOnlyList<FieldValue> FoundOut(string definition, IReadOnlyList<Answer> answers) =>
         AssetUse.FoundOut(ChecklistDefinition.FromJson(definition), answers.ToDictionary(a => a.Item.Value, a => a.Value.Value, StringComparer.Ordinal));
@@ -69,7 +72,7 @@ public static partial class WorkbookRules
     {
         var read = ChecklistDefinition.FromJson(definition);
         return read.Asset is { } asset
-            ? (DamageQuestions.Write(read, damages) with { Asset = asset.With(fields, values, read.AllItems(), damages) }).ToJson() : definition;
+            ? (DamageQuestions.Write(KnownRules.Write(read, fields, values), damages) with { Asset = asset.With(fields, values, read.AllItems(), damages) }).ToJson() : definition;
     }
 
     public static partial bool HasItem(string definition, ItemKey item) =>
@@ -105,6 +108,8 @@ public static partial class WorkbookRules
         ChecklistAnswers.TakesPhoto(ChecklistDefinition.FromJson(definition), item.Value, photos.Select(p => p.Item.Value));
 
     // an asset's values against the fields an admin defined for its type (W-49)
+    public static partial bool ReadablePattern(FieldPattern pattern) => TextChecks.PatternMistake(pattern.Value) is null;
+
     public static partial ValuesRead ReadValues(IReadOnlyList<AssetField> fields, IReadOnlyList<FieldValue> stored, IReadOnlyList<FieldValue> sent) =>
         AssetFields.Read(fields, stored, sent);
 

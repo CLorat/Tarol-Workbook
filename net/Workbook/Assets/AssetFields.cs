@@ -1,4 +1,5 @@
 using System.Globalization;
+using Workbook.Language;
 
 namespace Workbook;
 
@@ -97,6 +98,8 @@ public static class AssetFields
             return ValueProblem.Kind;
         if (field.Kind == FieldKind.Choice && value.Text.TryGetValue(out string? entry) && !field.Choices.Any(c => c.Value == entry))
             return ValueProblem.Entry;
+        if (FormatOf(field) is { } format && value.Text.TryGetValue(out string? line) && !TextChecks.Matches(format, line))
+            return ValueProblem.Written;
         if (!value.Number.TryGetValue(out decimal amount))
             return ValueProblem.Fits;
         if (field.Kind == FieldKind.WholeNumber && amount != decimal.Truncate(amount))
@@ -105,6 +108,17 @@ public static class AssetFields
             return ValueProblem.Digits;
         return (field.Min.TryGetValue(out decimal min) && amount < min) || (field.Max.TryGetValue(out decimal max) && amount > max)
             ? ValueProblem.Limits : ValueProblem.Fits;
+    }
+
+    /// <summary>How a field's text is written, as a checklist's <c>expect pattern</c> says it (W-53).</summary>
+    /// <param name="field">The field.</param>
+    /// <returns>The format, or <see langword="null"/> when any text goes.</returns>
+    public static Format? FormatOf(AssetField field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return field.Kind == FieldKind.FreeText && field.Pattern.TryGetValue(out FieldPattern pattern)
+            ? new Format(FormatKind.Pattern, [pattern.Value], pattern.Value, field.Meaning.TryGetValue(out PatternMeaning meaning) ? meaning.Value : null, true)
+            : null;
     }
 
     private static bool IsEmpty(FieldValue value) => value.Text.IsNone && value.Number.IsNone && value.Date.IsNone && value.Flag.IsNone;

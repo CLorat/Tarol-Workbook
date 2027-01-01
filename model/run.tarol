@@ -105,7 +105,7 @@ aggregate Run {
   error AssetOfOtherType invalid en "The checklist is about assets of another type."
   error AssetNotInUse conflict en "The asset is no longer used."
   error AssetFieldMissing conflict en "The checklist shows a field the asset type doesn't have; an admin corrects it in the checklist's text."
-  error AssetFieldKind conflict en "An answer doesn't fit the field it updates; an admin corrects it in the checklist's text."
+  error AssetFieldKind conflict en "An answer doesn't fit the field it updates or is compared with; an admin corrects it in the checklist's text."
   error ReferenceInvalid invalid en "This reference doesn't look as the checklist says."
   error NoteRequired invalid en "The answer is a deviation: say what happened in a note."
   error ReasonRequired invalid en "The answer was saved already: say why it changes."

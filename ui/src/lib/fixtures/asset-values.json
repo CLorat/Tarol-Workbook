@@ -1,14 +1,19 @@
 {
   "fields": [
-    { "key": "mileage", "label": "Mileage", "kind": "WholeNumber", "unit": "km", "required": true, "min": 0, "max": 2000000, "choices": [], "retired": false },
-    { "key": "tread", "label": "Tyre tread", "kind": "DecimalNumber", "unit": "mm", "required": false, "min": null, "max": null, "choices": [], "retired": false },
-    { "key": "next-inspection", "label": "Next inspection", "kind": "CalendarDate", "unit": null, "required": false, "min": null, "max": null, "choices": [], "retired": false },
-    { "key": "tail-lift", "label": "Tail lift", "kind": "YesNo", "unit": null, "required": true, "min": null, "max": null, "choices": [], "retired": false },
-    { "key": "status", "label": "Status", "kind": "Choice", "unit": null, "required": true, "min": null, "max": null, "choices": ["free", "rented"], "retired": false },
-    { "key": "remarks", "label": "Remarks", "kind": "FreeText", "unit": null, "required": false, "min": null, "max": null, "choices": [], "retired": false },
-    { "key": "colour", "label": "Colour", "kind": "FreeText", "unit": null, "required": true, "min": null, "max": null, "choices": [], "retired": true }
+    { "key": "mileage", "label": "Mileage", "kind": "WholeNumber", "unit": "km", "required": true, "min": 0, "max": 2000000, "choices": [], "pattern": null, "meaning": null, "retired": false },
+    { "key": "tread", "label": "Tyre tread", "kind": "DecimalNumber", "unit": "mm", "required": false, "min": null, "max": null, "choices": [], "pattern": null, "meaning": null, "retired": false },
+    { "key": "next-inspection", "label": "Next inspection", "kind": "CalendarDate", "unit": null, "required": false, "min": null, "max": null, "choices": [], "pattern": null, "meaning": null, "retired": false },
+    { "key": "tail-lift", "label": "Tail lift", "kind": "YesNo", "unit": null, "required": true, "min": null, "max": null, "choices": [], "pattern": null, "meaning": null, "retired": false },
+    { "key": "status", "label": "Status", "kind": "Choice", "unit": null, "required": true, "min": null, "max": null, "choices": ["free", "rented"], "pattern": null, "meaning": null, "retired": false },
+    { "key": "plate", "label": "Licence plate", "kind": "FreeText", "unit": null, "required": false, "min": null, "max": null, "choices": [], "pattern": "[A-Z]{1,3}-[A-Z]{1,2} [0-9]{1,4}", "meaning": "a German plate", "retired": false },
+    { "key": "remarks", "label": "Remarks", "kind": "FreeText", "unit": null, "required": false, "min": null, "max": null, "choices": [], "pattern": null, "meaning": null, "retired": false },
+    { "key": "colour", "label": "Colour", "kind": "FreeText", "unit": null, "required": true, "min": null, "max": null, "choices": [], "pattern": null, "meaning": null, "retired": true }
   ],
   "cases": [
+    { "value": { "field": "plate", "text": "KS-TR 101", "number": null, "date": null, "flag": null }, "problem": "Fits" },
+    { "value": { "field": "plate", "text": "ks-tr 101", "number": null, "date": null, "flag": null }, "problem": "Fits" },
+    { "value": { "field": "plate", "text": "KS-TR 101x", "number": null, "date": null, "flag": null }, "problem": "Written" },
+    { "value": { "field": "plate", "text": "KSTR 101", "number": null, "date": null, "flag": null }, "problem": "Written" },
     { "value": { "field": "mileage", "text": null, "number": 0, "date": null, "flag": null }, "problem": "Fits" },
     { "value": { "field": "mileage", "text": null, "number": 2000000, "date": null, "flag": null }, "problem": "Fits" },
     { "value": { "field": "mileage", "text": null, "number": 2000001, "date": null, "flag": null }, "problem": "Limits" },

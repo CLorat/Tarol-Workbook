@@ -94,7 +94,8 @@ public sealed class RunOnAssetTests
     {
         static AssetField Field(string label, FieldKind kind, bool retired = false, params string[] choices) =>
             new(FieldKey.Create(ChecklistParser.KeyOf(label)).GetValueOrThrow(), FieldLabel.Create(label).GetValueOrThrow(), kind, Tarol.Options.Option.None, false,
-                Tarol.Options.Option.None, Tarol.Options.Option.None, [.. choices.Select(c => ChoiceText.Create(c).GetValueOrThrow())], retired);
+                Tarol.Options.Option.None, Tarol.Options.Option.None, [.. choices.Select(c => ChoiceText.Create(c).GetValueOrThrow())],
+                Tarol.Options.Option.None, Tarol.Options.Option.None, retired);
         AssetField[] fields =
         [
             Field("Mileage", FieldKind.WholeNumber), Field("Tread", FieldKind.DecimalNumber), Field("Lift", FieldKind.YesNo), Field("Inspection", FieldKind.CalendarDate),
@@ -171,7 +172,7 @@ public sealed class RunOnAssetTests
         {
             await client.Change($"/api/asset-types/{type}/add-asset-field", new JsonObject
             {
-                ["key"] = key, ["label"] = label, ["kind"] = kind, ["unit"] = unit, ["required"] = false, ["min"] = null, ["max"] = null, ["choices"] = new JsonArray(),
+                ["key"] = key, ["label"] = label, ["kind"] = kind, ["unit"] = unit, ["required"] = false, ["min"] = null, ["max"] = null, ["choices"] = new JsonArray(), ["pattern"] = null, ["meaning"] = null,
             });
         }
         var asset = await client.Change("/api/assets", new JsonObject { ["type"] = type, ["number"] = "HH-TR 101" });
@@ -232,7 +233,7 @@ public sealed class RunOnAssetTests
         // the field keeps its key, so the checklist still finds it
         await place.Client.Change($"/api/asset-types/{place.Type}/change-asset-field", new JsonObject
         {
-            ["key"] = "mileage", ["label"] = "Odometer", ["unit"] = "km", ["required"] = false, ["min"] = null, ["max"] = null, ["choices"] = new JsonArray(),
+            ["key"] = "mileage", ["label"] = "Odometer", ["unit"] = "km", ["required"] = false, ["min"] = null, ["max"] = null, ["choices"] = new JsonArray(), ["pattern"] = null, ["meaning"] = null,
         });
 
         var run = await place.Run(await place.Client.Change("/api/runs/on-asset", place.Start(checklist, test: true)));
@@ -333,6 +334,142 @@ public sealed class RunOnAssetTests
         Assert.Equal(88_800, (decimal?)(await AssetOf(place))["values"]!.AsArray().Single(v => (string?)v!["field"] == "mileage")!["number"]);
         // the run still says what it changed
         Assert.Equal(2, (await place.Run(run))["assetValues"]!.AsArray().Count);
+    }
+
+    [Theory]
+    [InlineData("Mileage: number km, at least Mileage")]
+    [InlineData("Mileage: number km ..900000, at least Mileage")]
+    [InlineData("Mileage: count, at least Mileage - 10, at most Mileage + 5000, updates Mileage")]
+    [InlineData("Tread: number mm, at most Tyre tread + 0.5")]
+    [InlineData("Next one: date, at least Next inspection + 30, optional")]
+    [InlineData("Plate: text 4..12, same as known Licence plate")]
+    [InlineData("State: free / rented, same as known Status")]
+    public void AComparisonWithWhatIsKnownIsReadAndPrintedBack(string question)
+    {
+        var source = "Asset is Trailer\n\n" + question + "\n";
+        var parsed = ChecklistParser.Parse(source);
+
+        Assert.Empty(parsed.Diagnostics);
+        Assert.Equal(source, ChecklistPrinter.Print(parsed.Definition!));
+    }
+
+    [Theory]
+    [InlineData("Mileage: number, at least Mileage", 1, "Asset is Trailer")]
+    [InlineData("Asset is Trailer\nMileage: number, at least", 2, "which field")]
+    [InlineData("Asset is Trailer\nMileage: number, at least 5", 2, "are a range")]
+    [InlineData("Asset is Trailer\nMileage: number, at least Mileage, at least Load", 2, "one field at each end")]
+    [InlineData("Asset is Trailer\nMileage: number, at least Mileage, same as known Mileage", 2, "one field at each end")]
+    [InlineData("Asset is Trailer\nMileage: number 5.., at least Mileage", 2, "same end twice")]
+    [InlineData("Asset is Trailer\nNext: date ..today, at most Next", 2, "same end twice")]
+    [InlineData("Asset is Trailer\nPlate: text, at least Plate", 2, "Only a number, a count or a date")]
+    [InlineData("Asset is Trailer\nClean: check, same as known Clean", 2, "aren't compared")]
+    [InlineData("Asset is Trailer\nNext: date, at least Next + 1.5", 2, "whole numbers")]
+    [InlineData("Asset is Trailer\nLift: yes / no, expect yes, same as known Lift", 2, "already")]
+    [InlineData("Asset is Trailer\nPlate: text, like \"AA-99\", same as known Plate", 2, "already")]
+    [InlineData("Asset is Trailer\nReference is text, same as known Plate\nPlate: text", 2, "The reference takes")]
+    public void AMistakeInAComparisonSaysWhatToWrite(string source, int line, string message)
+    {
+        var mistake = Assert.Single(ChecklistParser.Parse(source).Diagnostics);
+        Assert.Equal(line, mistake.Line);
+        Assert.Contains(message, mistake.Message, StringComparison.Ordinal);
+    }
+
+    // every kind, as the run has it: what deviates, and that a field that is empty or no longer used expects nothing
+    [Fact]
+    public void WhatIsKnownBecomesWhatIsExpected()
+    {
+        static AssetField Field(string label, FieldKind kind, bool retired = false) =>
+            new(FieldKey.Create(ChecklistParser.KeyOf(label)).GetValueOrThrow(), FieldLabel.Create(label).GetValueOrThrow(), kind, Tarol.Options.Option.None, false,
+                Tarol.Options.Option.None, Tarol.Options.Option.None, [], Tarol.Options.Option.None, Tarol.Options.Option.None, retired);
+        AssetField[] fields =
+        [
+            Field("Km", FieldKind.WholeNumber), Field("Inspection", FieldKind.CalendarDate), Field("Lift", FieldKind.YesNo),
+            Field("Status", FieldKind.Choice), Field("Plate", FieldKind.FreeText), Field("Empty", FieldKind.WholeNumber), Field("Old", FieldKind.WholeNumber, true),
+        ];
+        var none = new FieldValue(fields[0].Key, Tarol.Options.Option.None, Tarol.Options.Option.None, Tarol.Options.Option.None, Tarol.Options.Option.None);
+        FieldValue[] values =
+        [
+            none with { Number = 100m }, none with { Field = fields[1].Key, Date = new DateOnly(2027, 5, 31) }, none with { Field = fields[2].Key, Flag = true },
+            none with { Field = fields[3].Key, Text = "Free" }, none with { Field = fields[4].Key, Text = "KS-TR (1)" }, none with { Field = fields[6].Key, Number = 7m },
+        ];
+        var definition = KnownRules.Write(ChecklistParser.Parse("""
+            Asset is Trailer
+            Km read: number km, at least Km, at most Km + 50
+              If deviation:
+                Why: text
+            Same km: count, same as known Km
+            Next: date, at least Inspection + 1, at most Inspection + 30
+            Lift works: yes / no, same as known Lift
+            State: free / rented, same as known Status
+            Plate read: text, same as known Plate
+            New: number, at least Empty
+            Gone: number, at least Old
+            """).Definition!, fields, values);
+        // as the run stores it
+        definition = ChecklistDefinition.FromJson(definition.ToJson());
+        bool Deviates(string item, string value) => ChecklistAnswers.Deviates(definition.Find(item)!, value);
+
+        Assert.Equal([true, false, false, true], new[] { "99.9", "100", "150", "151" }.Select(v => Deviates("km-read", v)));
+        Assert.Equal([true, false, true], new[] { "99", "100", "101" }.Select(v => Deviates("same-km", v)));
+        Assert.Equal([true, false, false, true], new[] { "2027-05-31", "2027-06-01", "2027-06-30", "2027-07-01" }.Select(v => Deviates("next", v)));
+        Assert.Equal([false, true], new[] { "yes", "no" }.Select(v => Deviates("lift-works", v)));
+        Assert.Equal([false, true], new[] { "free", "rented" }.Select(v => Deviates("state", v)));
+        // the text as it is, not as a pattern
+        Assert.Equal([false, false, true], new[] { "KS-TR (1)", " ks-tr (1)", "KS-TR 1" }.Select(v => Deviates("plate-read", v)));
+        Assert.Equal([false, false], new[] { "new", "gone" }.Select(i => Deviates(i, "0")));
+        Assert.All(definition.AllItems(), i => Assert.Null(i.Compare));
+    }
+
+    // the owner's example: the mileage isn't less than it was; a lower one is a deviation with a note, and is taken over
+    [Fact]
+    public async Task AMileageBelowTheKnownOneNeedsANote()
+    {
+        await using var place = await Trailer();
+        await place.Known(Value("mileage", number: 120_500));
+        var checklist = await place.InTest("Asset is Trailer\nMileage read: number km, at least Mileage, updates Mileage\n");
+        var run = await place.Client.Change("/api/runs/on-asset", place.Start(checklist, test: true));
+        static JsonObject Read(string value) => new() { ["item"] = "mileage-read", ["value"] = value, ["note"] = null, ["reason"] = null };
+
+        await Refused(place, $"/api/runs/{run}/answer-item", Read("120499"), "NoteRequired");
+        await Answer(place, run, "mileage-read", "12050", "New odometer");
+        Assert.Equal(1, (int)(await place.Run(run))["deviations"]!);
+
+        var next = await place.Client.Change("/api/runs/on-asset", place.Start(checklist, test: true));
+        await Answer(place, next, "mileage-read", "120500");
+        Assert.Equal(0, (int)(await place.Run(next))["deviations"]!);
+    }
+
+    [Theory]
+    [InlineData("Load: number, at least Load", "AssetFieldMissing")]
+    [InlineData("Plate: text, same as known Mileage", "AssetFieldKind")]
+    [InlineData("Day: date, at least Mileage", "AssetFieldKind")]
+    public async Task AComparisonThatCannotBeMadeStartsNoRun(string question, string code)
+    {
+        await using var place = await Trailer();
+        await Refused(place, "/api/runs/on-asset", place.Start(await place.InTest("Asset is Trailer\n" + question + "\n"), test: true), code);
+    }
+
+    // an answer that updates a field is expected to be what the field takes, unless the question says something itself
+    [Fact]
+    public async Task AnUpdateIsExpectedToFitItsField()
+    {
+        await using var place = await Trailer();
+        async Task Change(string key, string label, decimal? min, decimal? max, string? pattern, string? meaning) =>
+            await place.Client.Change($"/api/asset-types/{place.Type}/change-asset-field", new JsonObject
+            {
+                ["key"] = key, ["label"] = label, ["unit"] = null, ["required"] = false, ["min"] = min, ["max"] = max, ["choices"] = new JsonArray(),
+                ["pattern"] = pattern, ["meaning"] = meaning,
+            });
+        await Change("mileage", "Mileage", 10, 2_000_000, null, null);
+        await Change("remarks", "Remarks", null, null, "[A-Z]{2}-[0-9]{2}", "two letters and two digits");
+        var run = await place.Client.Change("/api/runs/on-asset", place.Start(await place.InTest(
+            "Asset is Trailer\nKm: number 5.., updates Mileage\nRemark: text, updates Remarks\n"), test: true));
+        var definition = ChecklistDefinition.FromJson((string)(await place.Run(run))["definition"]!);
+
+        Assert.Equal((5m, 2_000_000m), (definition.Find("km")!.Min, definition.Find("km")!.Max));
+        await Refused(place, $"/api/runs/{run}/answer-item", new JsonObject { ["item"] = "remark", ["value"] = "x", ["note"] = null, ["reason"] = null }, "NoteRequired");
+        await Answer(place, run, "remark", "KS-12");
+        Assert.Equal(0, (int)(await place.Run(run))["deviations"]!);
     }
 
     private static async Task Answer(Place place, string run, string item, string value, string? note = null) =>

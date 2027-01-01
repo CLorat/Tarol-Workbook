@@ -30,4 +30,13 @@ public static class AssetTypeErrors
 
     /// <summary>Only a choice has entries.</summary>
     public const string OnlyForChoices = "AssetType.OnlyForChoices";
+
+    /// <summary>Only a text has a pattern.</summary>
+    public const string OnlyForTexts = "AssetType.OnlyForTexts";
+
+    /// <summary>The pattern can't be read. It is a regular expression without lookaround or backreferences.</summary>
+    public const string PatternUnreadable = "AssetType.PatternUnreadable";
+
+    /// <summary>Say the pattern, too.</summary>
+    public const string PatternMissing = "AssetType.PatternMissing";
 }

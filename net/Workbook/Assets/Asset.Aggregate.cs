@@ -46,6 +46,7 @@ public partial class Asset : AggregateRoot<Asset>
         if (saved.Problem == ValueProblem.Digits) return Invalid.Field("values", AssetErrors.TooManyDigits);
         if (saved.Problem == ValueProblem.Limits) return Invalid.Field("values", AssetErrors.OutOfLimits);
         if (saved.Problem == ValueProblem.Entry) return Invalid.Field("values", AssetErrors.NotAChoice);
+        if (saved.Problem == ValueProblem.Written) return Invalid.Field("values", AssetErrors.WrittenOtherwise);
         return Raise(new Filled(saved.Values, saved.Changed, reason, now, actor, Option.None, Option.None));
     }
 

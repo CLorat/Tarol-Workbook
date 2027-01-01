@@ -205,6 +205,13 @@ public static class ChecklistPrinter
             if (item.SameAs is { } same)
                 parts.Add("same as " + (definition.Find(same) is { } target
                     && definition.AllItems().Count(i => i.Label.Equals(target.Label, StringComparison.OrdinalIgnoreCase)) == 1 ? target.Label : same));
+            foreach (var rule in item.Compare ?? [])
+                parts.Add(rule.Relation switch
+                {
+                    KnownRelation.Same => "same as known " + rule.Field,
+                    KnownRelation.AtLeast => "at least " + rule.Field,
+                    _ => "at most " + rule.Field,
+                } + (rule.By == 0 ? "" : $" {(rule.By < 0 ? '-' : '+')} {Format(Math.Abs(rule.By))}"));
             if (item.Updates is { } field)
                 parts.Add("updates " + field);
             if (item.AcrossRuns)

@@ -46,6 +46,15 @@ public static class TextChecks
         }));
     }
 
+    /// <summary>A format's regular expression for one text as it is.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The pattern, as <see cref="MaskPattern"/> gives it.</returns>
+    public static string ExactPattern(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return string.Concat(text.Trim().Select(Literal));
+    }
+
     // a literal: only the characters that are syntax are escaped, as JavaScript's u flag allows no other escape
     private static string Literal(char c) => @"^$\.*+?()[]{}|/".Contains(c, StringComparison.Ordinal) ? "\\" + c : c.ToString();
 
