@@ -64,5 +64,5 @@
         bind:value={() => text, (v) => (entry = v)}
     />
 {:else}
-    <TextField {label} {error} maxlength={500} bind:value={() => text ?? '', (v) => (entry = v)} />
+    <TextField {label} {error} maxlength={2000} bind:value={() => text ?? '', (v) => (entry = v)} />
 {/if}

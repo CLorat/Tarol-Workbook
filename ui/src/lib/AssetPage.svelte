@@ -225,6 +225,11 @@
                         {names[change.by] ?? change.by},
                         <time datetime={change.at}>{time.format(new Date(change.at))}</time>
                     </span>
+                    {#if change.run}
+                        <a href={`#/runs/${change.run}/fill`}>
+                            {t('assets.fromChecklist', { reference: change.reference ?? '' })}
+                        </a>
+                    {/if}
                     {#if change.reason}<span>{t('trail.reason', { reason: change.reason })}</span>{/if}
                 </li>
             {/each}

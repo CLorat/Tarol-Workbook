@@ -29,6 +29,7 @@
         error,
         notice,
         fills = [],
+        updates,
         duplicate,
         differs,
         elsewhere,
@@ -47,6 +48,8 @@
         notice?: string | undefined;
         /** The questions a scan's code fills (its split), by label. */
         fills?: readonly string[];
+        /** What its answer updates on the asset, as the worker reads it (W-51). */
+        updates?: string | undefined;
         /** For a unique question: where an earlier instance gave this answer already ("Pallet 1"), or undefined. */
         duplicate?: ((value: string) => string | undefined) | undefined;
         /** For a `same as` pair: the other answer given earlier that this one differs from ("SSCC: 3401…"), or undefined. */
@@ -214,6 +217,7 @@
         {/if}
     </header>
     {#if item.hint}<p class="hint">{item.hint}</p>{/if}
+    {#if updates}<p class="hint">{updates}</p>{/if}
     {#if fills.length > 0}
         <p class="hint">
             {t(item.optional ? 'run.fillsHelper' : 'run.fills', { questions: fills.join(', ') })}

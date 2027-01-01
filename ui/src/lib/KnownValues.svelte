@@ -1,22 +1,23 @@
 <!--
   @component
-  What was known about the asset when a run started (W-50): the run's own copy, so it reads the same however the asset changes.
-  Above the questions while the worker checks, and above a closed run's answers.
+  Values of the asset with their labels: what was known when a run started (W-50), above the questions while the worker checks, and
+  what the completed checklist changed (W-51). Both are the run's own copy, so they read the same however the asset changes.
 -->
 <script lang="ts">
     import { getMessages } from '@clorat/tarol-design';
-    import { knownText, type AssetUse } from './checklist';
+    import { knownText, type KnownValue } from './checklist';
 
-    const { asset, number }: { asset: AssetUse; number: string } = $props();
+    const { title, values }: { title: string; values: readonly KnownValue[] } = $props();
+    const id = $props.id();
     const t = getMessages();
     const words = $derived({ yes: t('run.yes'), no: t('run.no'), empty: t('assets.empty') });
 </script>
 
-<section class="known" aria-labelledby="known-title">
-    <h2 id="known-title">{t('run.known', { type: asset.type, number })}</h2>
-    {#if asset.known?.length}
+<section class="known" aria-labelledby={id}>
+    <h2 {id}>{title}</h2>
+    {#if values.length > 0}
         <dl>
-            {#each asset.known as value (value.label)}
+            {#each values as value (value.label)}
                 <div class="line">
                     <dt>{value.label}</dt>
                     <dd class:empty={value.value === undefined}>{knownText(value, words)}</dd>

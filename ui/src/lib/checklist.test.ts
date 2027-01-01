@@ -9,6 +9,7 @@ import {
     readLists,
     toDefinition,
     allItems,
+    changedOn,
     dayOf,
     deviates,
     deviatesAt,
@@ -558,6 +559,27 @@ describe("the preview's definition (an operation writes absent members as null)"
 });
 
 describe('what is known about the asset (W-50)', () => {
+    it('says what a completed checklist changed, by the fields its answers update', () => {
+        const none = { text: null, number: null, date: null, flag: null };
+        const asset = {
+            type: 'Trailer',
+            updates: [
+                { item: 'km', field: 'mileage', label: 'Mileage', kind: 'WholeNumber' as const, unit: 'km' },
+                { item: 'lift', field: 'tail-lift', label: 'Tail lift', kind: 'YesNo' as const },
+            ],
+        };
+        expect(
+            changedOn(asset, [
+                { ...none, field: 'tail-lift', flag: false },
+                { ...none, field: 'mileage', number: 0 },
+                { ...none, field: 'unknown', text: 'x' },
+            ]),
+        ).toEqual([
+            { label: 'Tail lift', kind: 'YesNo', value: 'no' },
+            { label: 'Mileage', kind: 'WholeNumber', value: '0', unit: 'km' },
+        ]);
+    });
+
     // the PDF writes them the same (RunOnAssetTests reads the same cases)
     it.each(knownValuesJson as { known: KnownValue; shown: string }[])('reads $shown', ({ known, shown: wanted }) => {
         expect(knownText(known, { yes: 'Yes', no: 'No', empty: 'not filled in' })).toBe(wanted);

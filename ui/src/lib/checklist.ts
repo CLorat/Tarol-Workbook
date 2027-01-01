@@ -1,5 +1,5 @@
 import { normalizeDate, readCode, type ReadError, type Split } from './codes';
-import type { FieldKind, Measure } from './api';
+import type { FieldKind, FieldValue, Measure } from './api';
 // A published checklist as the runner reads it (the run's `definition`, JSON the server's parser wrote) and what answers
 // mean for it: the same rules as the server's ChecklistAnswers (net/Workbook/Language), so the phone shows what the server
 // will decide. The server decides: it refuses an answer that doesn't fit and a run that isn't complete.
@@ -72,6 +72,8 @@ export interface Item {
     acrossRuns?: boolean;
     /** The value list the answers come from (`from Carriers`), or are expected to (W-27); a run has its values copied in. */
     list?: ValueList;
+    /** The field of the asset its answer updates when the checklist is completed (`updates Mileage`, W-51). */
+    updates?: string;
 }
 
 /** A text's format: masks (`like "AA-9999"`) or a pattern, whole and case ignored. */
@@ -106,6 +108,28 @@ export interface AssetUse {
     type: string;
     show?: string[];
     known?: KnownValue[];
+    /** In a run: the fields its answers update when it is completed (W-51). */
+    updates?: FieldUpdate[];
+}
+
+/** An answer that updates a field of the asset: the question's key, and the field as it was when the run started. */
+export interface FieldUpdate {
+    item: string;
+    field: string;
+    label: string;
+    kind: FieldKind;
+    unit?: string;
+}
+
+/** What a completed checklist changed on the asset (AssetUse.Changed). */
+export function changedOn(asset: AssetUse, values: readonly FieldValue[]): KnownValue[] {
+    return values.flatMap((v): KnownValue[] => {
+        const update = asset.updates?.find((u) => u.field === v.field);
+        const content = v.text ?? v.number ?? v.date ?? (v.flag === null ? null : v.flag ? 'yes' : 'no');
+        if (!update || content === null) return [];
+        const known = { label: update.label, kind: update.kind, value: String(content) };
+        return [update.unit === undefined ? known : { ...known, unit: update.unit }];
+    });
 }
 
 /** One thing known about the asset at the start; without a value it was not filled in. */

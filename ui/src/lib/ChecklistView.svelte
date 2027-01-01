@@ -93,6 +93,9 @@
             </div>
             {#if range}<span class="hint">{t('run.expected', { range })}</span>{/if}
             {#if rules.length > 0}<span class="hint">{t('run.rules', { rules: rules.join(', ') })}</span>{/if}
+            {#if item.updates}
+                <span class="hint">{t('preview.updates', { field: item.updates })}</span>
+            {/if}
             {#if item.hint}<span class="hint">{item.hint}</span>{/if}
             {#if item.children.length > 0}
                 <ul>

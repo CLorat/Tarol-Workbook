@@ -42,6 +42,7 @@
         rows,
         showing,
         showingIn,
+        changedOn,
         splitCode,
         type Split,
         type SplitError,
@@ -337,6 +338,12 @@
     }
 
     // the labels of the questions a split fills
+    function updateOf(item: string): string | undefined {
+        const asset = definition.asset;
+        const field = asset?.updates?.find((u) => u.item === item);
+        return asset && field ? t('run.updates', { type: asset.type, field: field.label }) : undefined;
+    }
+
     function fills(split: Split | undefined): string[] {
         if (!split) return [];
         const items = new Map(allItems(definition).map((i) => [i.key, i.label]));
@@ -571,7 +578,16 @@
                 {/each}
             </div>
         {/if}
-        {#if definition.asset && r.assetNumber}<KnownValues asset={definition.asset} number={r.assetNumber} />{/if}
+        {#if definition.asset && r.assetNumber}
+            {@const which = { type: definition.asset.type, number: r.assetNumber }}
+            <KnownValues
+                title={t(closed ? 'run.knownThen' : 'run.known', which)}
+                values={definition.asset.known ?? []}
+            />
+            {#if r.assetValues.length > 0}
+                <KnownValues title={t('run.changed', which)} values={changedOn(definition.asset, r.assetValues)} />
+            {/if}
+        {/if}
         {#if closed}
             {#if definition.summary}<RunSummary run={id as RunId} />{/if}
             <ChecklistView {definition} answers={r.answers} photos={r.photos} />
@@ -646,6 +662,7 @@
                                             error={errors[key]}
                                             notice={notices[key]}
                                             fills={fills(row.asked.item.split)}
+                                            updates={updateOf(row.asked.item.key)}
                                             duplicate={row.asked.item.unique
                                                 ? (value: string) => twinOf(key, value)
                                                 : undefined}
