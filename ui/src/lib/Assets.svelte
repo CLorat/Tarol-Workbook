@@ -119,6 +119,9 @@
                                     {#if open > 0}<span class="todo">
                                             {t('assets.toDoCount', { count: open })}
                                         </span>{/if}
+                                    {#if asset.openDamages > 0}<span class="todo">
+                                            {t('damages.count', { count: asset.openDamages })}
+                                        </span>{/if}
                                 </th>
                                 {#each cells as cell, i (fields[i]?.key)}<td>{cell}</td>{/each}
                             </tr>

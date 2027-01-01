@@ -8,6 +8,7 @@
     import { action, getTarol, query } from '@clorat/tarol-svelte';
     import { limits, requests, type AssetChange, type AssetDetails, type AssetId, type AssetTypeDetails } from './api';
     import { changesOf, entryOf, problemOf, toDos, written, type Entry } from './assets';
+    import AssetDamages from './AssetDamages.svelte';
     import FieldInput from './FieldInput.svelte';
 
     const { id, admin, locale }: { id: string; admin: boolean; locale: string } = $props();
@@ -105,6 +106,8 @@
 
     function what(change: AssetChange): string {
         if (change.action === 'NumberChanged') return t('assets.renumbered', { number: change.renumbered ?? '' });
+        if (change.damage !== null)
+            return `${t(`enum.AssetAction.${change.action}`)}: ${t('damages.one', { number: change.damage, what: change.text ?? '' })}`;
         if (change.action !== 'Filled') return t(`enum.AssetAction.${change.action}`);
         const field = fields.find((f) => f.key === change.field);
         const label = field?.label ?? change.field ?? '';
@@ -216,6 +219,13 @@
                 {/if}
             {/if}
         {/if}
+        <AssetDamages
+            {asset}
+            damages={d.damages}
+            editable={admin && inUse}
+            {locale}
+            onchange={() => details.refresh()}
+        />
         <h2>{t('field.Asset.history')}</h2>
         <ol class="history">
             {#each history as change, i (history.length - i)}

@@ -16,7 +16,9 @@ export type ItemKind =
     | 'OneOf'
     | 'ManyOf'
     | 'Group'
-    | 'Repeat';
+    | 'Repeat'
+    /** The asset's damages (W-52); a run has the questions in its place (DamageQuestions). */
+    | 'Damages';
 
 /**
  * When an item shows: the answer it looks at (its parent's, or `of`'s) is one of `values`, in the range, or a deviation;
@@ -74,6 +76,8 @@ export interface Item {
     list?: ValueList;
     /** The field of the asset its answer updates when the checklist is completed (`updates Mileage`, W-51). */
     updates?: string;
+    /** In a run: the known damage it asks about, with its photos (RunPhoto). */
+    damage?: { number: number; photos: string[] };
 }
 
 /** A text's format: masks (`like "AA-9999"`) or a pattern, whole and case ignored. */
@@ -234,7 +238,9 @@ export function allItems(definition: Definition): Item[] {
 
 /** Whether a worker answers it: every kind but a group (a repeat answers with its number of rows). */
 export function answered(item: Item): boolean {
-    return item.kind !== 'Group' && (item.kind !== 'Repeat' || item.repeat?.source === 'Rows');
+    return (
+        item.kind !== 'Group' && item.kind !== 'Damages' && (item.kind !== 'Repeat' || item.repeat?.source === 'Rows')
+    );
 }
 
 /** The most instances a repeat has: a larger count or more rows ask no more. */
@@ -451,6 +457,7 @@ export function fits(item: Item, value: string): boolean {
             return rows !== null && rows <= BigInt(maxInstances);
         }
         case 'Group':
+        case 'Damages':
         case 'Photo':
             return false;
         case 'Text':

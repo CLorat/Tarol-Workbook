@@ -6,6 +6,8 @@
 -->
 <script lang="ts">
     import { Button, getMessages, ScanInput } from '@clorat/tarol-design';
+    import type { RunPhotoId } from './api';
+    import PhotoThumbs from './PhotoThumbs.svelte';
     import {
         deviates,
         done,
@@ -217,6 +219,9 @@
         {/if}
     </header>
     {#if item.hint}<p class="hint">{item.hint}</p>{/if}
+    {#if item.damage}
+        <PhotoThumbs photos={item.damage.photos as RunPhotoId[]} label={item.label} />
+    {/if}
     {#if updates}<p class="hint">{updates}</p>{/if}
     {#if fills.length > 0}
         <p class="hint">
