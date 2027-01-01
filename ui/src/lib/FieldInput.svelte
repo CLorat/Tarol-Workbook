@@ -6,7 +6,8 @@
 <script lang="ts">
     import { DateField, getMessages, NumberField, Select, TextField } from '@clorat/tarol-design';
     import type { AssetField } from './api';
-    import { codes, entryOf, problemOf, valueOf, type Entry } from './assets';
+    import { formatText } from './checklist';
+    import { codes, entryOf, formatOf, problemOf, valueOf, type Entry } from './assets';
 
     let { field, entry = $bindable() }: { field: AssetField; entry: Entry } = $props();
     const t = getMessages();
@@ -28,6 +29,7 @@
     const choices = $derived(
         typeof entry === 'string' && !field.choices.includes(entry) ? [entry, ...field.choices] : field.choices,
     );
+    const format = $derived(formatOf(field));
     const text = $derived(typeof entry === 'string' ? entry : null);
 </script>
 
@@ -64,5 +66,11 @@
         bind:value={() => text, (v) => (entry = v)}
     />
 {:else}
-    <TextField {label} {error} maxlength={2000} bind:value={() => text ?? '', (v) => (entry = v)} />
+    <TextField
+        {label}
+        hint={format && formatText(format)}
+        {error}
+        maxlength={2000}
+        bind:value={() => text ?? '', (v) => (entry = v)}
+    />
 {/if}

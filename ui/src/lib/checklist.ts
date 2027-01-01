@@ -78,11 +78,21 @@ export interface Item {
     updates?: string;
     /** In a run: the known damage it asks about, with its photos (RunPhoto). */
     damage?: { number: number; photos: string[] };
+    /** How its answer compares with what is known about the asset (W-53); a run has the values in min, from, expect or format. */
+    compare?: KnownRule[];
+}
+
+/** `at least Mileage`, `at most Mileage + 5000` or `same as known Licence plate`; `by` in the unit, or days for a date. */
+export interface KnownRule {
+    relation: 'AtLeast' | 'AtMost' | 'Same';
+    field: string;
+    by?: number;
 }
 
 /** A text's format: masks (`like "AA-9999"`) or a pattern, whole and case ignored. */
 export interface Format {
-    kind: 'Like' | 'Pattern';
+    /** `Exactly` only in a run: the text known about the asset (W-53). */
+    kind: 'Like' | 'Pattern' | 'Exactly';
     written: string[];
     pattern: string;
     description?: string;
@@ -846,8 +856,18 @@ export function deviatesAt(
     );
 }
 
-/** The range an item expects, as text ("2 to 8 °C"), or null. */
+/** What an item expects, as text ("2 to 8 °C", "at least the known Mileage"), or null. */
 export function expected(item: Item, day?: string): string | null {
+    const parts = [written(item, day), ...(item.compare ?? []).map(compared)].filter((p) => p !== null);
+    return parts.length > 0 ? parts.join(', ') : null;
+}
+
+function compared({ relation, field, by = 0 }: KnownRule): string {
+    const how = { AtLeast: 'at least the', AtMost: 'at most the', Same: 'the' }[relation];
+    return `${how} known ${field}${by === 0 ? '' : ` ${by < 0 ? '−' : '+'} ${Math.abs(by)}`}`;
+}
+
+function written(item: Item, day?: string): string | null {
     const unit = item.unit ? ` ${item.unit}` : '';
     if (item.kind === 'Number' || item.kind === 'Count') {
         if (item.min !== undefined && item.max !== undefined) return `${item.min} to ${item.max}${unit}`;
@@ -871,6 +891,7 @@ export function expected(item: Item, day?: string): string | null {
 
 /** A format as a worker reads it: `like AA-9999 or AAA-999`, or what the pattern means. */
 export function formatText(format: Format): string {
+    if (format.kind === 'Exactly') return format.written.join(' or ');
     return format.kind === 'Like' ? `like ${format.written.join(' or ')}` : (format.description ?? format.pattern);
 }
 

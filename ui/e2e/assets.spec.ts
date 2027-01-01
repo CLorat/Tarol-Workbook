@@ -50,6 +50,18 @@ test('an admin defines a type, and an asset of it is filled in and read', async 
     await dialog.getByLabel('Choices').fill('straight\nbent\n');
     await dialog.getByRole('button', { name: 'Add a field' }).click();
     await expect(admin.getByText('Choice · straight / bent')).toBeVisible();
+    // a text with a pattern: one that can't be read is refused in words, and people read what it means (W-53)
+    await admin.getByRole('button', { name: 'Add a field' }).click();
+    await dialog.getByLabel('Label').fill('Serial number');
+    await dialog.getByLabel('Pattern').fill('SN-[0-9');
+    await dialog.getByLabel('What it means').fill('SN- and five digits');
+    await dialog.getByRole('button', { name: 'Add a field' }).click();
+    await expect(dialog.getByRole('alert')).toContainText("The pattern can't be read");
+    await dialog.getByLabel('Pattern').fill('SN-[0-9]{5}');
+    await accessible(admin);
+    await admin.screenshot({ path: 'test-results/asset-field-pattern.png' });
+    await dialog.getByRole('button', { name: 'Add a field' }).click();
+    await expect(admin.getByText('Text · SN- and five digits')).toBeVisible();
     await accessible(admin);
     await admin.screenshot({ path: 'test-results/asset-type.png' });
 
@@ -61,6 +73,12 @@ test('an admin defines a type, and an asset of it is filled in and read', async 
     await dialog.getByLabel('Number').fill('FL 7');
     await dialog.getByRole('button', { name: 'New asset' }).click();
     await expect(admin.getByRole('heading', { name: 'FL 7' })).toBeVisible();
+    await admin.getByRole('button', { name: 'Edit' }).click();
+    await admin.getByLabel('Serial number').fill('SN-12');
+    await expect(admin.getByText("This isn't written as the field asks.")).toBeVisible();
+    await admin.getByLabel('Serial number').fill('SN-12345');
+    await expect(admin.getByText("This isn't written as the field asks.")).toHaveCount(0);
+    await admin.getByRole('button', { name: 'Cancel' }).click();
     await expect(admin.getByText('Operating hours is not filled in.')).toBeVisible();
 
     await admin.getByRole('button', { name: 'Edit' }).click();

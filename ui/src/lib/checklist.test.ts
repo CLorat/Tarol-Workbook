@@ -118,6 +118,17 @@ describe('checklist', () => {
         expect(expected(temperature)).toBe('2 to 8 °C');
         expect(expected(seal)).toBe('yes');
         expect(expected(remarks)).toBeNull();
+        // in a checklist by the field's name; a run has the values in min, from, expect or format (W-53)
+        expect(
+            expected({
+                ...remarks,
+                kind: 'Number',
+                max: 9,
+                compare: [{ relation: 'AtLeast', field: 'Mileage', by: -10 }],
+            }),
+        ).toBe('at most 9, at least the known Mileage − 10');
+        const exactly = { kind: 'Exactly' as const, written: ['KS-TR 1'], pattern: 'KS-TR 1', expected: true };
+        expect(expected({ ...remarks, format: exactly })).toBe('KS-TR 1');
         expect(shown(temperature, '4.5')).toBe('4.5 °C');
         expect(shown(seal, 'no')).toBe('No');
         expect(normalizeNumber(' 4,5 ')).toBe('4.5');
