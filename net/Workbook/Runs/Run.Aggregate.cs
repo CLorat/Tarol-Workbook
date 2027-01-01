@@ -32,22 +32,27 @@ public partial class Run : AggregateRoot<Run>
     /// <summary>The run notes the photo, so completing it can count the photos of each question.</summary>
     public Result NotePhoto(Id<RunPhoto> photo, ItemKey item, DateTimeOffset at, string by)
     {
-        if (State is RunState.Completed or RunState.Cancelled) return Result.Success();
+        if (State is RunState.Completed or RunState.Cancelled)
+            return Result.Success();
         return Raise(new PhotoNoted(photo, item, at, by));
     }
 
     public Result ForgetPhoto(Id<RunPhoto> photo, Option<Reason> reason, string? by, DateTimeOffset? at)
     {
-        if (State is RunState.Completed or RunState.Cancelled || !Photos.Any(p => p.Photo == photo)) return Result.Success();
+        if (State is RunState.Completed or RunState.Cancelled || !Photos.Any(p => p.Photo == photo))
+            return Result.Success();
         return Raise(new PhotoForgotten(photo, WorkbookRules.ItemOf(Photos, photo), reason, at.ToOption(), by.ToOption()));
     }
 
     public static Result<Run> StartRun(Id<Checklist> checklist, Reference reference, PersonName performedBy, Checklist checklistAggregate, ValueLists valueLists, string actor, DateTimeOffset now)
     {
         var withValues = WorkbookRules.WithLists(checklistAggregate.Definition, valueLists.Source);
-        if (checklistAggregate.State != ChecklistState.Published) return Error.Conflict(RunErrors.ChecklistNotPublished);
-        if (!WorkbookRules.ListsKnown(checklistAggregate.Definition, valueLists.Source)) return Error.Conflict(RunErrors.ListMissing);
-        if (!WorkbookRules.ReferenceFits(withValues, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
+        if (checklistAggregate.State != ChecklistState.Published)
+            return Error.Conflict(RunErrors.ChecklistNotPublished);
+        if (!WorkbookRules.ListsKnown(checklistAggregate.Definition, valueLists.Source))
+            return Error.Conflict(RunErrors.ListMissing);
+        if (!WorkbookRules.ReferenceFits(withValues, reference))
+            return Invalid.Field("reference", RunErrors.ReferenceInvalid);
         var run = new Run(Id<Run>.New(now));
         run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.CurrentVersion, withValues, reference, performedBy, actor, now, false));
         return run;
@@ -57,9 +62,12 @@ public partial class Run : AggregateRoot<Run>
     public static Result<Run> StartTestRun(Id<Checklist> checklist, Reference reference, PersonName performedBy, Checklist checklistAggregate, ValueLists valueLists, string actor, DateTimeOffset now)
     {
         var withValues = WorkbookRules.WithLists(checklistAggregate.CandidateDefinition, valueLists.Source);
-        if (!checklistAggregate.InTest) return Error.Conflict(RunErrors.NoVersionInTest);
-        if (!WorkbookRules.ListsKnown(checklistAggregate.CandidateDefinition, valueLists.Source)) return Error.Conflict(RunErrors.ListMissing);
-        if (!WorkbookRules.ReferenceFits(withValues, reference)) return Invalid.Field("reference", RunErrors.ReferenceInvalid);
+        if (!checklistAggregate.InTest)
+            return Error.Conflict(RunErrors.NoVersionInTest);
+        if (!WorkbookRules.ListsKnown(checklistAggregate.CandidateDefinition, valueLists.Source))
+            return Error.Conflict(RunErrors.ListMissing);
+        if (!WorkbookRules.ReferenceFits(withValues, reference))
+            return Invalid.Field("reference", RunErrors.ReferenceInvalid);
         var run = new Run(Id<Run>.New(now));
         run.Raise(new Started(checklist, checklistAggregate.Title, checklistAggregate.Customer, checklistAggregate.LastVersion, withValues, reference, performedBy, actor, now, true));
         return run;
@@ -67,40 +75,58 @@ public partial class Run : AggregateRoot<Run>
 
     public Result AnswerItem(ItemKey item, AnswerValue value, Option<Note> note, Option<Reason> reason, string actor, DateTimeOffset now)
     {
-        if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
-        if (WorkbookRules.Repeats(Answers, item, value, note)) return Result.Success();
-        if (!WorkbookRules.HasItem(Definition, item)) return Invalid.Field("item", RunErrors.UnknownItem);
-        if (!WorkbookRules.Fits(Definition, item, value)) return Invalid.Field("value", RunErrors.AnswerInvalid);
-        if (!(!WorkbookRules.Deviates(Definition, Answers, StartedAt, item, value) || note.IsSome)) return Invalid.Field("note", RunErrors.NoteRequired);
-        if (!(!WorkbookRules.Overwrites(Definition, Answers, item, value, note) || reason.IsSome)) return Invalid.Field("reason", RunErrors.ReasonRequired);
-        if (WorkbookRules.Overwrites(Definition, Answers, item, value, note) && reason.IsSome) Raise(new AnswerWithdrawn(item, reason.GetValueOrThrow(), now, actor));
-        if (Answers.Any(a => a.Item == item)) Raise(new Cleared(item));
+        if (State is (RunState.Completed or RunState.Cancelled))
+            return Error.Conflict(RunErrors.RunClosed);
+        if (WorkbookRules.Repeats(Answers, item, value, note))
+            return Result.Success();
+        if (!WorkbookRules.HasItem(Definition, item))
+            return Invalid.Field("item", RunErrors.UnknownItem);
+        if (!WorkbookRules.Fits(Definition, item, value))
+            return Invalid.Field("value", RunErrors.AnswerInvalid);
+        if (!(!WorkbookRules.Deviates(Definition, Answers, StartedAt, item, value) || note.IsSome))
+            return Invalid.Field("note", RunErrors.NoteRequired);
+        if (!(!WorkbookRules.Overwrites(Definition, Answers, item, value, note) || reason.IsSome))
+            return Invalid.Field("reason", RunErrors.ReasonRequired);
+        if (WorkbookRules.Overwrites(Definition, Answers, item, value, note) && reason.IsSome)
+            Raise(new AnswerWithdrawn(item, reason.GetValueOrThrow(), now, actor));
+        if (Answers.Any(a => a.Item == item))
+            Raise(new Cleared(item));
         return Raise(new Answered(item, value, note, WorkbookRules.Deviates(Definition, Answers, StartedAt, item, value), now, actor));
     }
 
     public Result ClearAnswer(ItemKey item, Option<Reason> reason, string actor, DateTimeOffset now)
     {
-        if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
-        if (!Answers.Any(a => a.Item == item)) return Result.Success();
-        if (reason.IsNone) return Invalid.Field("reason", RunErrors.ReasonRequired);
-        if (reason.IsSome) Raise(new AnswerWithdrawn(item, reason.GetValueOrThrow(), now, actor));
+        if (State is (RunState.Completed or RunState.Cancelled))
+            return Error.Conflict(RunErrors.RunClosed);
+        if (!Answers.Any(a => a.Item == item))
+            return Result.Success();
+        if (reason.IsNone)
+            return Invalid.Field("reason", RunErrors.ReasonRequired);
+        if (reason.IsSome)
+            Raise(new AnswerWithdrawn(item, reason.GetValueOrThrow(), now, actor));
         return Raise(new Cleared(item));
     }
 
     public Result CompleteRun(string actor, DateTimeOffset now)
     {
-        if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
-        if (State.RequireTransitionTo(RunState.Completed).TryGetValue(out Violation? notAllowed)) return notAllowed;
-        if (!WorkbookRules.IsComplete(Definition, Answers, Photos, StartedAt)) return Error.Conflict(RunErrors.Incomplete);
+        if (State is (RunState.Completed or RunState.Cancelled))
+            return Error.Conflict(RunErrors.RunClosed);
+        if (State.RequireTransitionTo(RunState.Completed).TryGetValue(out Violation? notAllowed))
+            return notAllowed;
+        if (!WorkbookRules.IsComplete(Definition, Answers, Photos, StartedAt))
+            return Error.Conflict(RunErrors.Incomplete);
         Raise(new Completed(now, actor));
-        if (Test) Raise(new TestCompleted(Checklist, Id, ChecklistVersion, Reference, PerformedBy, WorkbookRules.TestersOf(Trail, actor), Deviations, now));
+        if (Test)
+            Raise(new TestCompleted(Checklist, Id, ChecklistVersion, Reference, PerformedBy, WorkbookRules.TestersOf(Trail, actor), Deviations, now));
         return Result.Success();
     }
 
     public Result CancelRun(Reason reason, string actor, DateTimeOffset now)
     {
-        if (State is (RunState.Completed or RunState.Cancelled)) return Error.Conflict(RunErrors.RunClosed);
-        if (State.RequireTransitionTo(RunState.Cancelled).TryGetValue(out Violation? notAllowed)) return notAllowed;
+        if (State is (RunState.Completed or RunState.Cancelled))
+            return Error.Conflict(RunErrors.RunClosed);
+        if (State.RequireTransitionTo(RunState.Cancelled).TryGetValue(out Violation? notAllowed))
+            return notAllowed;
         return Raise(new Cancelled(reason, actor, now));
     }
 

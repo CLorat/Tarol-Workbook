@@ -53,7 +53,10 @@
           "request": "cancelRun",
           "label": "command.CancelRun",
           "aggregate": "Run",
-          "kind": "change"
+          "kind": "change",
+          "states": [
+            "InProgress"
+          ]
         }
       ],
       "roles": [
@@ -130,28 +133,43 @@
           "request": "renameChecklist",
           "label": "command.RenameChecklist",
           "aggregate": "Checklist",
-          "kind": "change"
+          "kind": "change",
+          "states": [
+            "Draft",
+            "Published"
+          ]
         },
         {
           "operation": "DescribeChecklist",
           "request": "describeChecklist",
           "label": "command.DescribeChecklist",
           "aggregate": "Checklist",
-          "kind": "change"
+          "kind": "change",
+          "states": [
+            "Draft",
+            "Published"
+          ]
         },
         {
           "operation": "RetireChecklist",
           "request": "retireChecklist",
           "label": "command.RetireChecklist",
           "aggregate": "Checklist",
-          "kind": "change"
+          "kind": "change",
+          "states": [
+            "Draft",
+            "Published"
+          ]
         },
         {
           "operation": "ReactivateChecklist",
           "request": "reactivateChecklist",
           "label": "command.ReactivateChecklist",
           "aggregate": "Checklist",
-          "kind": "change"
+          "kind": "change",
+          "states": [
+            "Retired"
+          ]
         }
       ],
       "roles": [

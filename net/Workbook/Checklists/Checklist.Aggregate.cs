@@ -41,7 +41,8 @@ public partial class Checklist : AggregateRoot<Checklist>
     {
         var checklist = new Checklist(Id<Checklist>.New(now));
         var draft = ChecklistSource.Create("# Arrival\nDelivery note number: text\n");
-        if (draft.TryGetValue(out Violation? draftInvalid)) return draftInvalid;
+        if (draft.TryGetValue(out Violation? draftInvalid))
+            return draftInvalid;
         checklist.Raise(new Created(title, customer, description, draft.GetValueOrThrow()));
         return checklist;
     }
@@ -55,21 +56,26 @@ public partial class Checklist : AggregateRoot<Checklist>
 
     public Result RenameChecklist(ChecklistTitle title)
     {
-        if (State is ChecklistState.Retired) return Error.Conflict(ChecklistErrors.ChecklistRetired);
-        if (Title == title) return Result.Success();
+        if (State is ChecklistState.Retired)
+            return Error.Conflict(ChecklistErrors.ChecklistRetired);
+        if (Title == title)
+            return Result.Success();
         return Raise(new Renamed(title));
     }
 
     public Result DescribeChecklist(Option<CustomerName> customer, Option<Description> description)
     {
-        if (State is ChecklistState.Retired) return Error.Conflict(ChecklistErrors.ChecklistRetired);
+        if (State is ChecklistState.Retired)
+            return Error.Conflict(ChecklistErrors.ChecklistRetired);
         return Raise(new Described(customer, description));
     }
 
     public Result SaveDraft(ChecklistSource draft)
     {
-        if (State is ChecklistState.Retired) return Error.Conflict(ChecklistErrors.ChecklistRetired);
-        if (Draft == draft) return Result.Success();
+        if (State is ChecklistState.Retired)
+            return Error.Conflict(ChecklistErrors.ChecklistRetired);
+        if (Draft == draft)
+            return Result.Success();
         return Raise(new DraftSaved(draft));
     }
 
@@ -79,18 +85,23 @@ public partial class Checklist : AggregateRoot<Checklist>
     /// </summary>
     public Result ReleaseForTesting(string actor, DateTimeOffset now)
     {
-        if (State is ChecklistState.Retired) return Error.Conflict(ChecklistErrors.ChecklistRetired);
+        if (State is ChecklistState.Retired)
+            return Error.Conflict(ChecklistErrors.ChecklistRetired);
         var parsed = WorkbookRules.ParseDraft(Draft);
-        if (PublishedSource.IsSome && PublishedSource.GetValueOrThrow() == Draft) return Error.Conflict(ChecklistErrors.NothingToPublish);
-        if (CandidateSource.IsSome && CandidateSource.GetValueOrThrow() == Draft) return Error.Conflict(ChecklistErrors.AlreadyInTest);
-        if (parsed.Definition.IsNone) return Error.UnprocessableEntity(ChecklistErrors.DraftInvalid);
+        if (PublishedSource.IsSome && PublishedSource.GetValueOrThrow() == Draft)
+            return Error.Conflict(ChecklistErrors.NothingToPublish);
+        if (CandidateSource.IsSome && CandidateSource.GetValueOrThrow() == Draft)
+            return Error.Conflict(ChecklistErrors.AlreadyInTest);
+        if (parsed.Definition.IsNone)
+            return Error.UnprocessableEntity(ChecklistErrors.DraftInvalid);
         return Raise(new TestStarted(LastVersion + 1, Draft, parsed.Definition.GetValueOrThrow(), parsed.ItemCount, now, actor, LastVersion + 1));
     }
 
     /// <summary>Notes a completed test run. One of a version that is no longer in test (a newer one is, or it was released) counts for nothing.</summary>
     public Result NoteTestRun(Id<Run> run, int version, Reference reference, PersonName performedBy, IReadOnlyList<string> testers, int deviations, DateTimeOffset completedAt)
     {
-        if (!InTest || LastVersion != version || TestRuns.Any(t => t.Run == run)) return Result.Success();
+        if (!InTest || LastVersion != version || TestRuns.Any(t => t.Run == run))
+            return Result.Success();
         return Raise(new TestRunNoted(run, version, reference, performedBy, testers, deviations, completedAt));
     }
 
@@ -101,37 +112,51 @@ public partial class Checklist : AggregateRoot<Checklist>
     /// </summary>
     public Result ReleaseVersion(int version, IReadOnlyList<Id<Run>> seen, TestPolicy testPolicy, string actor, DateTimeOffset now)
     {
-        if (State is ChecklistState.Retired) return Error.Conflict(ChecklistErrors.ChecklistRetired);
-        if (State is not (ChecklistState.Draft or ChecklistState.Published)) return Error.Conflict("ChecklistState.NotAllowed", $"{State} -> Published");
-        if (!(InTest && LastVersion == version)) return Error.Conflict(ChecklistErrors.NotInTest);
-        if (!(testPolicy.RequiredTestRuns >= 1 && TestRuns.Count >= testPolicy.RequiredTestRuns)) return Error.Conflict(ChecklistErrors.TestRunsMissing);
-        if (!(testPolicy.TesterMayRelease || !WorkbookRules.Tested(TestRuns, actor))) return Error.Forbidden(ChecklistErrors.TesterReleases);
-        if (!WorkbookRules.SameRuns(TestRuns, seen)) return Error.Conflict(ChecklistErrors.TestRunsNotSeen);
+        if (State is ChecklistState.Retired)
+            return Error.Conflict(ChecklistErrors.ChecklistRetired);
+        if (State is not (ChecklistState.Draft or ChecklistState.Published))
+            return Error.Conflict("ChecklistState.NotAllowed", $"{State} -> Published");
+        if (!(InTest && LastVersion == version))
+            return Error.Conflict(ChecklistErrors.NotInTest);
+        if (!(testPolicy.RequiredTestRuns >= 1 && TestRuns.Count >= testPolicy.RequiredTestRuns))
+            return Error.Conflict(ChecklistErrors.TestRunsMissing);
+        if (!(testPolicy.TesterMayRelease || !WorkbookRules.Tested(TestRuns, actor)))
+            return Error.Forbidden(ChecklistErrors.TesterReleases);
+        if (!WorkbookRules.SameRuns(TestRuns, seen))
+            return Error.Conflict(ChecklistErrors.TestRunsNotSeen);
         return Raise(new Published(version, CandidateSource, CandidateDefinition, CandidateItemCount, now, actor));
     }
 
     /// <summary>Publishes the draft without test runs: only for the example data (WorkbookSeed), so it has no HTTP entry.</summary>
     public Result PublishChecklist(string actor, DateTimeOffset now)
     {
-        if (State is ChecklistState.Retired) return Error.Conflict(ChecklistErrors.ChecklistRetired);
-        if (State is not (ChecklistState.Draft or ChecklistState.Published)) return Error.Conflict("ChecklistState.NotAllowed", $"{State} -> Published");
+        if (State is ChecklistState.Retired)
+            return Error.Conflict(ChecklistErrors.ChecklistRetired);
+        if (State is not (ChecklistState.Draft or ChecklistState.Published))
+            return Error.Conflict("ChecklistState.NotAllowed", $"{State} -> Published");
         var parsed = WorkbookRules.ParseDraft(Draft);
-        if (PublishedSource.IsSome && PublishedSource.GetValueOrThrow() == Draft) return Error.Conflict(ChecklistErrors.NothingToPublish);
-        if (parsed.Definition.IsNone) return Error.UnprocessableEntity(ChecklistErrors.DraftInvalid);
+        if (PublishedSource.IsSome && PublishedSource.GetValueOrThrow() == Draft)
+            return Error.Conflict(ChecklistErrors.NothingToPublish);
+        if (parsed.Definition.IsNone)
+            return Error.UnprocessableEntity(ChecklistErrors.DraftInvalid);
         return Raise(new Published(LastVersion + 1, Draft, parsed.Definition.GetValueOrThrow(), parsed.ItemCount, now, actor));
     }
 
     public Result RetireChecklist()
     {
-        if (State is ChecklistState.Retired) return Error.Conflict(ChecklistErrors.ChecklistRetired);
-        if (State.RequireTransitionTo(ChecklistState.Retired).TryGetValue(out Violation? notAllowed)) return notAllowed;
+        if (State is ChecklistState.Retired)
+            return Error.Conflict(ChecklistErrors.ChecklistRetired);
+        if (State.RequireTransitionTo(ChecklistState.Retired).TryGetValue(out Violation? notAllowed))
+            return notAllowed;
         return Raise(new Retired());
     }
 
     public Result ReactivateChecklist()
     {
-        if (State is not ChecklistState.Retired) return Error.Conflict("ChecklistState.NotAllowed", $"{State} -> Published");
-        if (CurrentVersion <= 0) return Error.Conflict(ChecklistErrors.NeverPublished);
+        if (State is not ChecklistState.Retired)
+            return Error.Conflict("ChecklistState.NotAllowed", $"{State} -> Published");
+        if (CurrentVersion <= 0)
+            return Error.Conflict(ChecklistErrors.NeverPublished);
         return Raise(new Reactivated());
     }
 }

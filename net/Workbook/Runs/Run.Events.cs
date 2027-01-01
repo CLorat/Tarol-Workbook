@@ -21,7 +21,7 @@ public partial class Run
         State = RunState.InProgress;
     }
 
-    public sealed record Answered(ItemKey Item, AnswerValue Value, Option<Note> Note, bool Deviation, DateTimeOffset At, string By) : Event;
+    public sealed record Answered([property: AuditItem] ItemKey Item, AnswerValue Value, Option<Note> Note, bool Deviation, DateTimeOffset At, string By) : Event;
     private void On(Answered e)
     {
         Answers = [.. Answers, new Answer(e.Item, e.Value, e.Note, e.Deviation, e.At, e.By)];
@@ -32,11 +32,12 @@ public partial class Run
     public sealed record AnswerWithdrawn(ItemKey Item, Reason Reason, DateTimeOffset At, string By) : Event;
     private void On(AnswerWithdrawn e) => Trail = [.. Trail, new TrailEntry(TrailAction.Withdrawn, e.At, e.By, e.Item, Option.None, Option.None, Option.None, e.Reason)];
 
-    public sealed record Cleared(ItemKey Item) : Event;
+    [AuditRemoved]
+    public sealed record Cleared([property: AuditItem] ItemKey Item) : Event;
     private void On(Cleared e) => Answers = [.. Answers.Where(a => !(a.Item == e.Item))];
 
     [EventType("run.photo_noted", 2)]
-    public sealed record PhotoNoted(Id<RunPhoto> Photo, ItemKey Item, Option<DateTimeOffset> At, Option<string> By) : Event;
+    public sealed record PhotoNoted([property: AuditItem] Id<RunPhoto> Photo, ItemKey Item, Option<DateTimeOffset> At, Option<string> By) : Event;
     private void On(PhotoNoted e)
     {
         Photos = [.. Photos, new PhotoOf(e.Photo, e.Item)];
@@ -44,7 +45,7 @@ public partial class Run
     }
 
     [EventType("run.photo_forgotten", 2)]
-    public sealed record PhotoForgotten(Id<RunPhoto> Photo, Option<ItemKey> Item, Option<Reason> Reason, Option<DateTimeOffset> At, Option<string> By) : Event;
+    public sealed record PhotoForgotten([property: AuditItem] Id<RunPhoto> Photo, Option<ItemKey> Item, Option<Reason> Reason, Option<DateTimeOffset> At, Option<string> By) : Event;
     private void On(PhotoForgotten e)
     {
         Photos = [.. Photos.Where(p => !(p.Photo == e.Photo))];

@@ -4,7 +4,7 @@ namespace Workbook;
 [Projection("runs", Version = 2)]
 public sealed partial record RunsRow(Guid Id, [Sort] string Title, bool Test, string? Customer, Guid Checklist, int ChecklistVersion, [Sort] string Reference, [Sort] string PerformedBy, [Sort] DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, IReadOnlyList<Answer> Answers, RunState State)
 {
-    public static RunsRow Empty(RecordedEvent r) => new(r.StreamId, "", default, null, default, default, "", "", default, null, [], RunState.InProgress);
+    public static RunsRow Empty(RecordedEvent r) => new(r.StreamId, "", false, null, default, default, "", "", default, null, [], RunState.InProgress);
     public RunsRow When(Run.Started e) => this with { Title = e.Title.Value, Test = e.Test, Customer = e.Customer.Map(static v => v.Value).ToNullable(), Checklist = e.Checklist.Value, ChecklistVersion = e.ChecklistVersion, Reference = e.Reference.Value, PerformedBy = e.PerformedBy.Value, StartedAt = e.StartedAt, State = RunState.InProgress };
     public RunsRow When(Run.Answered e) => this with { Answers = [.. Answers, new Answer(e.Item, e.Value, e.Note, e.Deviation, e.At, e.By)] };
     public RunsRow When(Run.Cleared e) => this with { Answers = [.. Answers.Where(a => !(a.Item == e.Item))] };

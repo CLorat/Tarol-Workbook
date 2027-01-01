@@ -94,4 +94,10 @@ namespace Workbook;
 [JsonSerializable(typeof(Reason))]
 [JsonSerializable(typeof(Reference))]
 [JsonSerializable(typeof(ValueListsSource))]
+[JsonSerializable(typeof(AnswerValue))]
+[JsonSerializable(typeof(DateTimeOffset))]
+[JsonSerializable(typeof(Id<RunPhoto>))]
+[JsonSerializable(typeof(Note))]
+[JsonSerializable(typeof(int))]
+[JsonSerializable(typeof(string))]
 public sealed partial class WorkbookJson : JsonSerializerContext;

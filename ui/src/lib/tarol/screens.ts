@@ -55,7 +55,10 @@ export const screens = [
         request: "cancelRun",
         label: "command.CancelRun",
         aggregate: "Run",
-        kind: "change"
+        kind: "change",
+        states: [
+          "InProgress"
+        ]
       }
     ],
     roles: [
@@ -132,28 +135,43 @@ export const screens = [
         request: "renameChecklist",
         label: "command.RenameChecklist",
         aggregate: "Checklist",
-        kind: "change"
+        kind: "change",
+        states: [
+          "Draft",
+          "Published"
+        ]
       },
       {
         operation: "DescribeChecklist",
         request: "describeChecklist",
         label: "command.DescribeChecklist",
         aggregate: "Checklist",
-        kind: "change"
+        kind: "change",
+        states: [
+          "Draft",
+          "Published"
+        ]
       },
       {
         operation: "RetireChecklist",
         request: "retireChecklist",
         label: "command.RetireChecklist",
         aggregate: "Checklist",
-        kind: "change"
+        kind: "change",
+        states: [
+          "Draft",
+          "Published"
+        ]
       },
       {
         operation: "ReactivateChecklist",
         request: "reactivateChecklist",
         label: "command.ReactivateChecklist",
         aggregate: "Checklist",
-        kind: "change"
+        kind: "change",
+        states: [
+          "Retired"
+        ]
       }
     ],
     roles: [
@@ -185,7 +203,7 @@ export function actions(screen: Screen, roles: readonly string[]): Screen['actio
   return screen.actions.filter(a => may(a.request as Operation, roles));
 }
 
-/** Per read (keys as tarol-codegen's `requests`): its aggregate, a list's visible columns, and the columns that refer to another aggregate. */
+/** Per read (keys as tarol-codegen's `requests`): its aggregate, a list's columns (`hidden`: in the row, not in the default list), and the columns that refer to another aggregate. */
 export const reads = {
   checklistDetails: {
     kind: "view",
